@@ -190,14 +190,29 @@
     return ORDER.filter(k => need.has(k) && (!SLOTS[k].when || SLOTS[k].when(facts))).map(k => ({ key: k, usedBy: need.get(k) }));
   }
 
+  // 只用来排查争议点的是非题（大多数人都答「没有」），合成一道多选题一次问完，少问几轮
+  const RISK_GROUP = {
+    signed_exit_doc: '离开时签过离职协议或离职申请',
+    hr_role: '我负责人事，或者是公司管理层',
+    refused_to_sign: '公司书面通知过签合同，我没签',
+  };
   // 下一个要问的事实。uncertain 记录用户已答「不确定」的次数：1 次换问法，2 次跳过。
   function nextSlot(facts, uncertain = {}) {
-    for (const { key, usedBy } of neededSlots(facts)) {
-      if (isFilled(facts[key])) continue;
-      if ((uncertain[key] || 0) >= 2) continue;
-      return { key, ...SLOTS[key], usedBy: [...new Set(usedBy)], useAlt: (uncertain[key] || 0) === 1 };
+    const open = neededSlots(facts).filter(({ key }) => !isFilled(facts[key]) && (uncertain[key] || 0) < 2);
+    if (!open.length) return null;
+    const { key, usedBy } = open[0];
+    if (RISK_GROUP[key]) {
+      const group = open.filter(s => RISK_GROUP[s.key]);
+      if (group.length > 1) {
+        const keys = group.map(s => s.key);
+        return { key: 'risk_check', keys, type: 'multi', label: '可能的争议点',
+          ask: '下面这些情况有没有？有的点一下，可以多选；都没有就直接点「都没有」。',
+          alt: '换个问法：下面哪一条和你的情况一样？都不一样就点「都没有」。',
+          options: keys.map(k => ({ label: RISK_GROUP[k], value: k })),
+          usedBy: [...new Set(group.flatMap(s => s.usedBy))], useAlt: keys.some(k => (uncertain[k] || 0) === 1) };
+      }
     }
-    return null;
+    return { key, ...SLOTS[key], usedBy: [...new Set(usedBy)], useAlt: (uncertain[key] || 0) === 1 };
   }
 
   function progress(facts) {
@@ -243,8 +258,8 @@
       if (m) { out.company_offer = parseFloat(m[1]) * (m[2] === '万' ? 10000 : m[2] === '千' ? 1000 : 1); break; }
     }
 
-    if (/辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退/.test(t)) out.separation = 'company_terminated';
-    else if (/我辞职|自己辞职|主动离职|提了离职/.test(t)) out.separation = 'resigned';
+    if (/辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职/.test(t)) out.separation = 'company_terminated';
+    else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职/.test(t)) out.separation = 'resigned';
     else if (/协商离职|协商一致/.test(t)) out.separation = 'mutual';
     else if (/还在职|仍在职|现在还在/.test(t)) out.separation = 'still_employed';
 
@@ -265,7 +280,8 @@
     if (/欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/.test(t)) {
       out.wages_owed = 'yes';
       const cn = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
-      const months = t.match(/(\d+|[一两二三四五六七八九十])\s*个月/);
+      // 先找挨着「欠」「没发」的月数，避免把「工资 7000 一个月」当成欠了一个月
+      const months = t.match(/(?:欠|拖|没发)[^，。\d]{0,4}(\d+|[一两二三四五六七八九十])\s*个月/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月[^，。]{0,4}(?:工资)?(?:没发|没给|欠)/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月/);
       if (months && /欠|没发|拖/.test(t)) out.wages_owed_months = cn[months[1]] || +months[1];
       const per = t.match(/每(?:个)?月[^\d]{0,6}(\d+(?:\.\d+)?)\s*(万)?/);
       if (per && out.wages_owed_months) out.wages_owed_per_month = parseFloat(per[1]) * (per[2] ? 10000 : 1);
@@ -274,9 +290,15 @@
     }
 
     // 日期
-    const dates = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].map(m => iso(+m[1], +m[2], m[3] ? +m[3] : 1));
-    if (/入职/.test(t) && dates[0]) out.start_date = dates[0];
-    if (dates.length >= 2) { out.start_date = out.start_date || dates[0]; out.end_date = dates[1]; }
+    // 入职日期：紧挨着「入职、开始上班」的日期，没有就取第一个；补签日期：紧挨着「补签」的；离职日期：剩下的最后一个
+    const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10) }));
+    const startHit = found.find(x => /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/.test(x.after));
+    const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
+    const startD = startHit || (found.length ? found[0] : null);
+    if (startD && (startHit || /入职/.test(t) || found.length >= 2)) out.start_date = startD.date;
+    if (signHit && signHit !== startD) out.contract_signed_date = signHit.date;
+    const rest = found.filter(x => x !== startD && x !== signHit && !/^[^，。]{0,2}(工资|的工资)/.test(x.after));
+    if (startD && rest.length) out.end_date = rest[rest.length - 1].date;
 
     const ref = today || new Date().toISOString().slice(0, 10);
     if (!out.end_date && out.separation && out.separation !== 'still_employed') {
@@ -293,7 +315,9 @@
 
     if (/加班/.test(t)) issues.push('overtime');
     if (/年假/.test(t)) issues.push('annual_leave');
-    if (/社保|五险/.test(t)) issues.push('social_insurance');
+    // 社保：说没交才算一个问题；说交了的，是证明劳动关系的材料
+    if (/(没|没有|未|不|少|断)(给我)?(交|缴|买)(过)?(社保|五险)|(社保|五险)[^，。]{0,4}(没|没有|未|不)(交|缴|买)|没有?(社保|五险)/.test(t)) issues.push('social_insurance');
+    else if (/(有|交了|缴了|交过|买了)(社保|五险)|(有|给|帮)(我)?(交|缴|买)(了)?(社保|五险)|(社保|五险)[^，。]{0,3}(有交|交了|有缴|一直交)/.test(t)) out.labor_proof = 'social';
     if (/受伤|工伤|摔伤|砸伤|骨折|职业病/.test(t)) issues.push('work_injury');
     if (/外卖|骑手|网约车|跑腿|平台派单|平台接单|外包/.test(t)) issues.push('platform_work');
     if (/劳务派遣|派遣/.test(t)) issues.push('dispatch');
@@ -346,7 +370,7 @@ other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury
     return `你是劳动争议咨询助手，只做一件事：从劳动者的话里抽取事实，输出 JSON。
 今天是 ${today}。相对时间（上个月、去年）换算成具体日期。
 只输出用户明确说了或能直接推出的字段，没提到的不要输出，不要猜。不要给法律结论，不要算金额。
-${currentSlot ? `刚才问用户的问题是：「${currentSlot.ask}」（对应字段 ${currentSlot.key}）。\n` : ''}已知事实：${JSON.stringify(facts || {})}
+${currentSlot ? `刚才问用户的问题是：「${currentSlot.ask}」（对应字段 ${currentSlot.keys ? currentSlot.keys.join('、') + '；用户说都没有就全部输出 no' : currentSlot.key}）。\n` : ''}已知事实：${JSON.stringify(facts || {})}
 字段与取值：
 ${SLOT_SCHEMA}
 ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据，只能从这个清单里选：${evidenceOptions.join('、')}\n输出格式：{"facts": {...}, "evidence": [...]}` : '输出格式：{"facts": {...}}'}
@@ -354,7 +378,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
 用户说：${text}`;
   }
 
-  const api = { SLOT_SCHEMA, extractPrompt, derive, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
+  const api = { RISK_GROUP, SLOT_SCHEMA, extractPrompt, derive, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { facts: api });
 })(this);

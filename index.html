@@ -272,7 +272,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <div class="msg" :class="m.role">{{ m.text }}
             <div v-if="m.usedBy && m.usedBy.length" class="used-by">用于判断：{{ m.usedBy.join('、') }}</div>
             <div v-if="m.role === 'ai' && m.slot && i === st.chat.length - 1 && next && next.key === m.slot" class="opts">
-              <template v-if="m.options"><button v-for="o in m.options" :key="o.value" class="chip" @click="pick(m.slot, o)">{{ o.label }}</button></template>
+              <template v-if="m.type === 'multi'"><button v-for="o in m.options" :key="o.value" class="chip" :class="{on: (ui.multi[m.slot] || []).includes(o.value)}" @click="toggleMulti(m.slot, o.value)">{{ o.label }}</button><button class="chip multi-done" @click="pickMulti(m)">{{ (ui.multi[m.slot] || []).length ? '就这些' : '都没有' }}</button></template>
+              <template v-else-if="m.options"><button v-for="o in m.options" :key="o.value" class="chip" @click="pick(m.slot, o)">{{ o.label }}</button></template>
               <input v-else-if="m.type === 'date'" type="date" :id="'d-' + m.slot" @change="e => e.target.value && answer(e.target.value)">
               <button class="chip" @click="notSure(m.slot)">不确定</button>
             </div>

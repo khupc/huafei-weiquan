@@ -128,7 +128,7 @@
       "id": "C16", "group": "daily", "title": "外卖骑手、没有任何材料",
       "today": "2025-05-15",
       "narrative": "我在广州跑外卖，2024年8月1日开始的，站点没签合同也没社保，每月大概7000。2025年4月30日站长说我不用跑了，没理由。",
-      "facts": { "city": "广州", "start_date": "2024-08-01", "end_date": "2025-04-30", "monthly_wage": 7000, "signed_contract": "no", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no", "labor_proof": "none", "other_issues": ["platform_work"] },
+      "facts": { "city": "广州", "start_date": "2024-08-01", "end_date": "2025-04-30", "monthly_wage": 7000, "signed_contract": "no", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no", "labor_proof": "none", "other_issues": ["social_insurance", "platform_work"] },
       "expect": { "claims": ["illegal_termination", "reinstatement", "double_wage"], "severance": "2N", "routes": ["confirm_relation"], "amounts": { "illegal_termination": 14000, "double_wage": 56000 } },
       "why": "要先确认劳动关系；如果认定，8 个多月 N=1，二倍工资 2024-09 至 2025-04 共 8 个整月"
     },
