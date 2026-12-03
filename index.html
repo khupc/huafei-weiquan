@@ -679,7 +679,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <button class="btn plain" @click="save('送达地址确认书.docx', serviceAddressDoc())">只下送达地址确认书</button>
           <button v-if="st.app.agent.on" class="btn plain" @click="save('授权委托书.docx', powerOfAttorneyDoc())">只下授权委托书</button>
         </div>
-        <p class="sub">打印包里依次是：打印与提交清单、申请书、证据清单、送达地址确认书{{ st.app.agent.on ? '、授权委托书' : '' }}。证据复印件和身份证复印件用你上传的照片直接打印，按证据清单的顺序排好、每页右下角写页码。{{ hasRecording ? '录音证据要刻光盘或存 U 盘，并附文字稿。' : '' }}</p>
+        <button v-if="evImages.length" id="dl-copies" class="btn ghost block" @click="saveEvidenceCopies">下载证据复印件（Word，照片按清单顺序排好、带页码）</button>
+        <p class="sub">打印包里依次是：打印与提交清单、申请书、证据清单、送达地址确认书{{ st.app.agent.on ? '、授权委托书' : '' }}。{{ evImages.length ? '证据复印件单独一个文件，身份证照片附在最后。' : '证据复印件和身份证复印件用你上传的照片直接打印，按证据清单的顺序排好、每页右下角写页码。' }}{{ hasRecording ? '录音证据要刻光盘或存 U 盘，并附文字稿。' : '' }}</p>
       </section>
       <section class="card stack">
         <h3>开庭时要带的原件</h3>
