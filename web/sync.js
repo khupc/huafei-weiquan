@@ -34,20 +34,22 @@
     for (const [field, to] of Object.entries(cur.submission || {})) {
       if (to && !same((sent.submission || {})[field], to)) events.push({ type: 'procedure', actor: 'user', stage, payload: { field, to } });
     }
+    // 结果回填：裁决/调解每项金额、被驳回的请求、没被采信的证据（用真实结果校准规则）
+    if (cur.outcome && !same(sent.outcome, cur.outcome)) events.push({ type: 'outcome', actor: 'user', stage, rule_version: cur.ruleVersion, payload: cur.outcome });
     return events;
   }
 
   // 从页面状态里取出要比较的部分
-  function view(st, calc, model) {
+  function view(st, calc, model, outcome) {
     const facts = Object.fromEntries(Object.entries(st.facts).filter(([k]) => !PII_FACTS.includes(k)));
     return {
       stage: st.page,
-      facts, sources: st.sources, submission: st.submission, calc, ruleVersion: calc && calc.ruleVersion, model: model || '',
+      facts, sources: st.sources, submission: st.submission, calc, ruleVersion: calc && calc.ruleVersion, model: model || '', outcome: outcome || null,
       pii: { applicant: st.app.applicant, respondent: st.app.respondent, agent: st.app.agent, company_name: st.facts.company_name || '' },
     };
   }
 
-  function attach({ st, getCalc, getModel, watch, base, onError }) {
+  function attach({ st, getCalc, getModel, getOutcome, watch, base, onError }) {
     if (!base) return null;
     const api = (method, path, body) => fetch(base + path, {
       method,
@@ -63,7 +65,7 @@
       try {
         const c = st.cloud;
         if (!c.id) Object.assign(c, await api('POST', '/cases', { consent: { version: c.consent, improve: c.improve } }));
-        const cur = JSON.parse(JSON.stringify(view(st, getCalc(), getModel && getModel())));
+        const cur = JSON.parse(JSON.stringify(view(st, getCalc(), getModel && getModel(), getOutcome && getOutcome())));
         const events = diff(c.sent, cur);
         if (events.length) {
           await api('POST', `/cases/${c.id}/events`, {
@@ -73,7 +75,7 @@
         }
         const piiChanged = !same(c.sent.pii, cur.pii);
         if (piiChanged) await api('PUT', `/cases/${c.id}/pii`, { data: cur.pii });
-        if (events.length || piiChanged) c.sent = { facts: cur.facts, calc: cur.calc, submission: cur.submission, pii: cur.pii };
+        if (events.length || piiChanged) c.sent = { facts: cur.facts, calc: cur.calc, submission: cur.submission, outcome: cur.outcome, pii: cur.pii };
       } catch (e) {
         if (onError) onError(e);            // 失败不丢：sent 没更新，下次改动时整批重发
       } finally {

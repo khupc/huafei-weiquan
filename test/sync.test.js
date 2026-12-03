@@ -51,3 +51,11 @@ test('从模型回答里取 JSON：代码块、前后多余文字都能处理', 
   assert.deepStrictEqual(parseJson('好的，结果如下：{"a":[1,2]} 以上'), { a: [1, 2] });
   assert.throws(() => parseJson('没有'));
 });
+
+test('结果回填：裁决结果变了记一条 outcome 事件，没变不重复记', () => {
+  const outcome = { kind: 'award', final: false, stage: 'wait_effective', items: [{ id: 'illegal_termination', claimed: 63000, awarded: 31500, result: 'partial' }], not_accepted_evidence: ['通话录音'], company_args: '' };
+  const cur = { stage: 'P10', facts: {}, sources: {}, submission: {}, calc: null, ruleVersion: '2026.12.04', outcome };
+  const ev = S.diff({ facts: {}, calc: null, submission: {} }, cur);
+  assert.deepStrictEqual(ev, [{ type: 'outcome', actor: 'user', stage: 'P10', rule_version: '2026.12.04', payload: outcome }]);
+  assert.strictEqual(S.diff({ facts: {}, calc: null, submission: {}, outcome }, cur).length, 0);
+});

@@ -791,6 +791,61 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <p v-if="hearingStale" class="sub">案件信息有变化，可以重新生成。</p>
         </template>
         <button v-if="!st.hearing || hearingStale" id="gen-hearing" class="btn ghost" :disabled="ui.hearBusy" @click="genHearing">{{ ui.hearBusy ? '正在准备…' : (st.hearing ? '重新生成' : '生成开庭问答') }}</button>
+        <details id="hearing-steps">
+          <summary>开庭当天的顺序（{{ hearingSteps.length }} 步）</summary>
+          <ol class="path"><li v-for="h in hearingSteps" :key="h.title"><b>{{ h.title }}</b><small>{{ h.tip }}{{ h.law ? '（' + h.law + '）' : '' }}</small></li></ol>
+        </details>
+        <p v-if="chosen.some(c => c.id === 'unpaid_wages')" class="sub">公司欠工资、你生活困难的，开庭前可以向仲裁庭申请先予执行，劳动者申请不用提供担保（调解仲裁法第 44 条）。</p>
+      </section>
+      <button id="to-result" class="btn block" @click="go('P10')">拿到裁决书或调解书了 →</button>
+    </template>
+
+    <!-- P10 结果与执行：金额比对、生效和期限、强制执行申请书全部由代码给出 -->
+    <template v-if="st.page === 'P10'">
+      <section class="card stack">
+        <h2>仲裁结果</h2>
+        <p class="sub">拍裁决书或调解书，我读出每项金额，你核对一遍就行；也可以直接填。</p>
+        <button id="award-upload" class="btn ghost" :disabled="ui.awardBusy" @click="uploadAward">{{ ui.awardBusy ? '正在读…' : '拍裁决书 / 调解书' }}</button>
+        <div class="row"><button class="chip" :class="{on: st.outcome.kind === 'award'}" @click="st.outcome.kind = 'award'">裁决书</button><button class="chip" :class="{on: st.outcome.kind === 'mediation'}" @click="st.outcome.kind = 'mediation'">调解书</button></div>
+        <div class="params" v-if="st.outcome.kind">
+          <label class="f">{{ st.outcome.kind === 'mediation' ? '签收调解书的日期' : '收到裁决书的日期' }}<input id="award-date" type="date" v-model="st.submission.awardReceived"></label>
+          <label class="f">文书写的付款期限（生效后几日内，选填）<input id="pay-days" type="number" min="0" v-model="st.outcome.payDays"></label>
+          <label v-if="st.outcome.kind === 'award'" class="check"><input type="checkbox" v-model="st.submission.finalAward"> 裁决书写明是终局裁决</label>
+        </div>
+        <p v-if="st.outcome.read" class="warn">下面的金额是从照片读出来的，请对照文书逐项核对。</p>
+      </section>
+      <section v-if="st.outcome.kind" class="card stack">
+        <h3>每项结果</h3>
+        <div v-for="r in outcomeView.items" :key="r.id" class="calc-line">
+          <div class="row"><b class="grow">{{ r.title }}</b><span v-if="r.result" class="tier" :class="{ solid: r.result === 'full', need: r.result === 'partial', dispute: r.result === 'rejected' }">{{ RESULT_LABEL[r.result] }}</span></div>
+          <div class="row"><span class="formula grow">你请求 {{ r.claimed != null ? E.yuan(r.claimed) + ' 元' : '—' }}</span>
+            <label class="f" style="max-width:10em">{{ st.outcome.kind === 'mediation' ? '调解' : '裁决' }}金额（元）<input class="award-amt" inputmode="decimal" :value="r.awarded" @change="e => setAwarded(r, e.target.value)" placeholder="驳回填 0"></label></div>
+        </div>
+        <div class="calc-line"><div class="row"><b class="grow">合计</b><span class="amount" style="font-size:15px">{{ E.yuan(outcomeView.awarded) }} 元</span></div>
+          <span v-if="outcomeView.claimed" class="formula">你请求合计 {{ E.yuan(outcomeView.claimed) }} 元</span></div>
+        <label class="f">公司已经付了多少（元，没付填 0）<input id="paid" inputmode="decimal" v-model="st.outcome.paid"></label>
+        <label class="check"><input type="checkbox" v-model="st.outcome.sued"> 我或公司已经向法院起诉</label>
+      </section>
+      <section v-if="outcomeView.stage !== 'none'" class="card stack" id="next-step">
+        <h2>{{ { wait_effective: '等它生效', wait_pay: '等公司付钱', enforce: '可以申请强制执行', done: '案子结束了', sued: '转到法院' }[outcomeView.stage] }}</h2>
+        <p class="sub">{{ outcomeView.effectiveNote }}</p>
+        <p v-for="(t, i) in outcomeView.steps" :key="i">{{ t }}</p>
+        <button v-if="['wait_effective', 'wait_pay', 'enforce'].includes(outcomeView.stage)" class="btn ghost block" @click="saveEnforceIcs">期限加到手机日历</button>
+      </section>
+      <section v-if="['wait_pay', 'enforce'].includes(outcomeView.stage)" class="card stack" id="enforce">
+        <h2>强制执行</h2>
+        <p class="sub">向公司住所地或财产所在地的法院执行立案窗口申请，法院级别各地分工不同，先打电话问（待核）。申请时不用交执行费，执行到位后由公司负担。</p>
+        <label class="f">交给哪个法院（选填，会写进申请书）<input v-model="st.outcome.court" placeholder="如：苏州市姑苏区"></label>
+        <label class="f">案号（选填）<input v-model="st.outcome.caseNo"></label>
+        <ol class="path"><li v-for="m in enforceList" :key="m">{{ m }}</li></ol>
+        <button id="dl-enforce" class="btn block" :disabled="!outcomeView.unpaid" @click="save('强制执行申请书.docx', enforcementDoc())">下载强制执行申请书（Word）</button>
+        <p class="sub">申请书里的当事人信息、仲裁委、金额都从前面带过来，金额只按你核对过的结果算。</p>
+      </section>
+      <section v-if="st.outcome.kind && evItems.length" class="card stack" id="feedback">
+        <h3>帮我们改进（选填）</h3>
+        <p class="sub">哪些证据仲裁没采信？对方主要怎么反驳的？这些会帮下一个人少走弯路。</p>
+        <div class="row" style="flex-wrap:wrap"><button v-for="it in evItems" :key="it.tag" class="chip" :class="{on: st.outcome.notAccepted.includes(it.tag)}" @click="toggleNotAccepted(it.tag)">{{ it.tag }}</button></div>
+        <textarea v-model="st.outcome.companyArgs" style="min-height:60px" maxlength="500" placeholder="对方主要说了什么（不要写姓名电话）"></textarea>
       </section>
     </template>
 
