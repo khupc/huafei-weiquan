@@ -239,7 +239,7 @@
   }
 
   function keywordExtract(text, today) {
-    const t = text.replace(/\s+/g, '');
+    let t = text.replace(/\s+/g, '');
     const out = {};
     const issues = [];
     const N = '(\\d+|[一二两三四五六七八九十半]+)';
@@ -249,6 +249,10 @@
       let v = parseFloat(wage[1]);
       if (wage[2] === '万') v *= 10000; else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;
       out.monthly_wage = v;
+    } else {
+      // 口语金额：「一个月七千五」「月薪八千」「工资一万二」
+      const cw = t.match(/(?:月薪|工资|月工资|每月|一个月)[^一二两三四五六七八九十]{0,3}([一二两三四五六七八九])(千|万)([一二两三四五六七八九])?/);
+      if (cw) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const unit = cw[2] === '万' ? 10000 : 1000; out.monthly_wage = n[cw[1]] * unit + (cw[3] ? n[cw[3]] * unit / 10 : 0); }
     }
 
     // 公司开价：「公司/老板/HR…给/出/开…5万」且同一句里提到补偿、赔偿、协议或方案
@@ -258,8 +262,8 @@
       if (m) { out.company_offer = parseFloat(m[1]) * (m[2] === '万' ? 10000 : m[2] === '千' ? 1000 : 1); break; }
     }
 
-    if (/辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职/.test(t)) out.separation = 'company_terminated';
-    else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职/.test(t)) out.separation = 'resigned';
+    if (/辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/.test(t)) out.separation = 'company_terminated';
+    else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职|为由辞职|提出辞职/.test(t)) out.separation = 'resigned';
     else if (/协商离职|协商一致/.test(t)) out.separation = 'mutual';
     else if (/还在职|仍在职|现在还在/.test(t)) out.separation = 'still_employed';
 
@@ -267,13 +271,13 @@
       if (/口头|当面|电话/.test(t)) out.termination_form = 'oral';
       else if (/微信|短信|消息/.test(t) && /通知|说/.test(t)) out.termination_form = 'chat';
       else if (/书面|通知书|解除通知/.test(t)) out.termination_form = 'written';
-      if (/没.{0,2}理由|无理由|没说为什么/.test(t)) out.termination_reason = 'none';
+      if (/没.{0,4}理由|无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t)) out.termination_reason = 'none';
       else if (/违纪|违反.*制度/.test(t)) out.termination_reason = 'misconduct';
       else if (/不胜任|业绩不达标/.test(t)) out.termination_reason = 'incompetence';
       else if (/裁员|经营困难/.test(t)) out.termination_reason = 'layoff';
     }
 
-    if (/没签.{0,3}合同|没有.{0,2}合同|未签.{0,3}合同|没订.{0,3}合同/.test(t)) out.signed_contract = 'no';
+    if (/没签.{0,3}合同|没有.{0,2}合同|未签.{0,3}合同|没订.{0,3}合同|合同[^，。]{0,3}没签/.test(t)) out.signed_contract = 'no';
     else if (/补签/.test(t)) out.signed_contract = 'later';
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
 
@@ -291,6 +295,9 @@
 
     // 日期
     // 入职日期：紧挨着「入职、开始上班」的日期，没有就取第一个；补签日期：紧挨着「补签」的；离职日期：剩下的最后一个
+    // 「去年3月」「今年2月」换成具体年份再找日期
+    const yNow = +(today || new Date().toISOString()).slice(0, 4);
+    t = t.replace(/(前年|去年|今年)(\d{1,2})月/g, (m, w, mo) => `${yNow - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
     const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10) }));
     const startHit = found.find(x => /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/.test(x.after));
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
