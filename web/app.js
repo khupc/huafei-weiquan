@@ -947,6 +947,8 @@
         total: pendingKeys.value.length ? null : E.yuan(totals.value.total) + ' 元',
         eligibility: eligible.value.items.map(i => `${i.label}：${i.note}`),
         arbitration: arbitration.value,
+        // 拿到结果以后，生效日、付款期限、执行期限由代码算好给问答引用（问答不自己算天数）
+        ...(outcomeView.value.stage !== 'none' ? { outcome: { effective: outcomeView.value.effective, pay_by: outcomeView.value.payBy, enforce_by: outcomeView.value.enforceBy, sue_by: outcomeView.value.sueBy || null, unpaid: E.yuan(outcomeView.value.unpaid) + ' 元' } } : {}),
       }));
       async function askQA(q) {
         const question = String(q || ui.qaInput).trim();
@@ -967,7 +969,8 @@
         }
         ui.qaBusy = false;
       }
-      const QA_CHIPS = ['仲裁要花钱吗', '要不要请律师', '仲裁要多久', '证据都在公司手里怎么办', '赢了公司不给钱怎么办'];
+      // 推荐问题跟着所在环节走：交完申请以后问的是开庭、裁决和执行
+      const QA_CHIPS = computed(() => ['P9', 'P10'].includes(st.page) ? ['开庭不去会怎样', '裁决书什么时候生效', '不服裁决怎么办', '强制执行有期限吗'] : ['仲裁要花钱吗', '要不要请律师', '仲裁要多久', '证据都在公司手里怎么办', '赢了公司不给钱怎么办']);
 
       const evTimeline = computed(() => A.evidenceTimeline(st.recognized));
 
