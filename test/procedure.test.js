@@ -141,3 +141,26 @@ test('裁决书照片：没请求过的「二倍工资」不会误对到「拖�
   assert.deepStrictEqual(r.awarded, {});
   assert.deepStrictEqual(r.extra, [{ title: '二倍工资差额', awarded: 1000 }]);
 });
+
+test('断点续办：没提交时按离职日算离时效截止的天数；已提交时取最近的期限', () => {
+  const c = { page: 'P3', chat: [{ role: 'user', text: '被辞退了' }], facts: { separation: 'company_terminated' } };
+  const r = P.resume(c, { today: '2026-12-04', limitation: { deadline: '2027-03-01', expired: false } });
+  assert.strictEqual(r.page, 'P3');
+  assert.match(r.next, /算出金额/);
+  assert.strictEqual(r.daysLeft, 87);
+  assert.strictEqual(P.resume({ chat: [{ role: 'ai', text: '你好' }] }, {}), null);
+  const s = P.resume({ page: 'P9', chat: [{ role: 'user', text: 'x' }], submission: { submitted: '2026-12-01', accepted: '2026-12-03', hearing: '2026-12-20' } }, { today: '2026-12-04' });
+  assert.strictEqual(s.kind, 'timeline');
+  assert.strictEqual(s.deadline, '2026-12-16');   // 申请延期开庭的最后一天（12-20 是周日，往前数 3 个工作日）
+});
+
+test('求助摘要：金额只用传进来的代码结果；参数没确认时不出金额；不含身份信息', () => {
+  const x = { today: '2026-12-04', city: '北京', company: '某某科技有限公司', facts: [['入职日期', '2023-01-01'], ['身份证', '未填']],
+    claims: [{ title: '违法解除赔偿金', tier: '需补证', amount: '40,000.00', formula: '2 × 2 × 10000', toSolid: ['解除通知'], disputes: [] }], total: '40,000.00', evidence: ['劳动合同'], eligibility: [] };
+  const text = JSON.stringify(P.helpSummary(x));
+  assert.match(text, /40,000\.00 元/);
+  assert.match(text, /12348/);
+  assert.doesNotMatch(text, /身份证/);
+  const pending = JSON.stringify(P.helpSummary({ ...x, pending: true }));
+  assert.doesNotMatch(pending, /40,000/);
+});

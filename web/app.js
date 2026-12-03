@@ -610,6 +610,27 @@
       const materialList = computed(() => P.materials({ copies: copyCount.value, hasAgent: st.app.agent.on, evidenceCount: evItems.value.length, evidencePages: evPages.value }));
       const checkItems = computed(() => P.checklist({ copies: copyCount.value, hasAgent: st.app.agent.on, hasRecording: hasRecording.value }));
       const events = computed(() => P.timeline(st.submission));
+      // 断点续办：新开的空案件，如果本机有没办完的案子，提示上次停在哪、下一步、离截止几天（全部代码算）
+      const resumeCard = computed(() => {
+        if (ui.resumeHidden || st.chat.some(m => m.role === 'user')) return null;
+        const c = ui.cases.find(x => x.id !== st.id);
+        if (!c) return null;
+        const r = P.resume(c, { today: today(), limitation: E.analyze(c.facts || {}, null, c.evidence || {}, today()).limitation });
+        if (!r) return null;
+        const label = c.title || ((c.facts && c.facts.city) || '未选城市') + ' · ' + ((c.chat.find(m => m.role === 'user') || {}).text || '').slice(0, 18);
+        return { ...r, c, label, pageName: (PAGES.find(p => p.id === r.page) || {}).name || '对话' };
+      });
+      // 求助摘要：带去法律援助、工会、律师，不用重讲（金额只取代码算好的结果）
+      const helpBlocks = computed(() => P.helpSummary({
+        today: today(), city: st.facts.city, company: st.app.respondent.name || st.facts.company_name, arbitration: arbitration.value,
+        facts: factRows.value.map(r => [r.label, display(r.key, r.value)]),
+        claims: chosen.value.map(c => ({ title: c.title, tier: c.tier, amount: c.calc && c.calc.amount != null ? E.yuan(c.calc.amount) : null, formula: c.calc && c.calc.formula, toSolid: c.tier === '基本稳' ? [] : c.toSolid, disputes: c.disputes })),
+        pending: pendingKeys.value.length > 0, total: E.yuan(totals.value.total), ruleVersion: R.VERSION,
+        evidence: evItems.value.map(i => i.tag), eligibility: eligible.value.items, events: events.value,
+      }));
+      const blocksText = blocks => blocks.map(b => b.table ? b.table.map(r => r.join('\t')).join('\n') : (b.label || '') + (b.text || '')).join('\n');
+      function copyHelp() { copyText(blocksText(helpBlocks.value)); }
+      function saveHelp() { save('案情摘要（带去咨询用）.docx', helpBlocks.value); }
       // ---------- 结果与执行（P10）：裁决/调解金额由用户填或从文书照片读出后确认，比对、期限、执行全部由代码给出 ----------
       const hearingSteps = computed(() => P.hearingSteps({ evidence: evItems.value.map(i => i.tag) }));
       const outcomeRows = computed(() => [
@@ -775,7 +796,7 @@
         st.page = p; window.scrollTo(0, 0);
       }
 
-      function newCase() { Object.assign(st, blankCase()); ui.drawer = false; }
+      function newCase() { Object.assign(st, blankCase()); ui.drawer = false; ui.resumeHidden = true; }
       // 重命名历史案件：名字存进案件本身（title）
       function startRename(c) { ui.delId = ''; ui.renameId = c.id; ui.renameText = c.title || ''; nextTick(() => { const el = document.querySelector('.case-rename'); if (el) el.focus(); }); }
       function renameCase(id) {
@@ -817,6 +838,7 @@
         if (st.app.step === 3 && !st.app.reasons) draft();
       }
       function exportApp() { if (validate(3)) save('劳动人事争议仲裁申请书.docx', applicationDoc()); }
+      function exportMediation() { if (validate(3)) save('劳动人事争议调解申请书.docx', mediationDoc()); }
       async function draft() {
         ui.busy = true;
         st.app.reasons = await draftReasons(st, chosen.value, record.value, evItems.value.map(i => i.tag));
@@ -910,6 +932,26 @@
           { text: '申请人（签名或盖章）：____________', align: 'right' }, { text: '____年____月____日', align: 'right' },
           { text: `附：证据材料清单（第____页）` },
           ...(appFormat.value.print_note ? [{ text: '注：' + appFormat.value.print_note }] : []),
+        ];
+      }
+      // 调解申请书：北京官方模板（/mnt/project-files/labor/templates-beijing/劳动人事争议调解申请书.docx）。和仲裁申请书同一份信息，不用重填
+      function mediationDoc() {
+        const a = st.app.applicant, r = st.app.respondent, f = st.facts;
+        const place = [f.city, f.district && (f.district === '经开区' ? '经济技术开发区' : f.district + '区')].filter(Boolean).join('');
+        const rows = [
+          ['申请人', ''], ['姓名', a.name], ['性别', a.gender], ['民族', a.ethnicity], ['身份证件类型及证件号码', `${a.id_type || '居民身份证'} ${a.id_no}`], ['出生日期', a.birth],
+          ['工作单位及职务', r.name], ['联系电话', a.phone], ['通讯地址', a.service_address || a.address], ['劳动合同履行地', place],
+          ['被申请人', ''], ['单位名称', r.name], ['法定代表人姓名及职务', [r.legal_rep, r.legal_rep_title].filter(Boolean).join(' ')], ['单位住所地', r.address],
+          ['办公地或经营地', r.office_address], ['联系人', [r.contact, r.contact_title].filter(Boolean).join(' ')], ['联系电话', r.phone],
+        ];
+        return [
+          { text: '劳动人事争议调解申请书', bold: true, size: 36, align: 'center' },
+          { table: rows, plain: true },
+          { label: '请求事项：', text: '' },
+          ...requestLines().map((l, i) => ({ text: `${i + 1}. ${l}；` })),
+          { label: '事实和理由：', text: '' },
+          ...st.app.reasons.split('\n').filter(Boolean).map(t => ({ text: t })),
+          { text: '申请人（签字）：____________', align: 'right' }, { text: '____年____月____日', align: 'right' },
         ];
       }
       function serviceAddressDoc() {
@@ -1132,6 +1174,7 @@
 
       return { cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
         answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
+        resumeCard, copyHelp, saveHelp, exportMediation, HELP_CHANNELS: P.HELP_CHANNELS,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },
   }).mount('#app');

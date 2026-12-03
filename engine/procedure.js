@@ -228,7 +228,74 @@
     return out.kind || out.date || Object.keys(out.awarded).length || out.extra.length ? out : null;
   }
 
-  const api = { addWorkdays, shiftWorkdays, eligibility, copies, materials, checklist, timeline, ics, hearingSteps, itemResult, outcome, enforceMaterials, awardPrompt, readAward };
+  // ---------- ⑥ 断点续办（纯代码）：打开时提示上次停在哪、下一步、离截止还有几天 ----------
+  // 借鉴英国 Yerty 的数据：被驳回的劳动案件多数是当事人中途放弃，所以重新打开时主动把人接回来。
+  const RESUME_NEXT = {
+    P1: '把事情说完，我接着问', P2: '勾选要主张的请求', P3: '确认工资等参数，算出金额', P4: '看完报告，补正证据',
+    P5: '上传证据', P6: '填完申请书并导出', P7: '打印整套材料', P8: '把材料交到仲裁委', P9: '按时间线准备开庭', P10: '登记裁决结果，跟进付款',
+  };
+  // c = 保存的案件；x = { today, limitation（engine.analyze 算出的 { deadline, expired }） }
+  function resume(c, x) {
+    if (!c || !(c.chat || []).some(m => m.role === 'user')) return null;
+    const today = x && x.today;
+    const out = { page: c.page || 'P1', next: RESUME_NEXT[c.page] || RESUME_NEXT.P1, daysLeft: null, deadline: null };
+    const sub = c.submission || {};
+    if (sub.submitted) {
+      // 已提交：下一步取时间线上最近一个还没到的期限
+      const due = timeline(sub).filter(e => e.due && e.date && (!today || e.date >= today)).sort((a, b) => a.date < b.date ? -1 : 1)[0];
+      if (due) { out.next = due.title; out.deadline = due.date; out.daysLeft = today ? Math.round((d(due.date) - d(today)) / DAY) : null; out.kind = 'timeline'; }
+      return out;
+    }
+    const lim = x && x.limitation;
+    if (lim && !lim.expired && (c.facts || {}).separation !== 'still_employed') {
+      out.deadline = lim.deadline; out.daysLeft = today ? Math.round((d(lim.deadline) - d(today)) / DAY) : null; out.kind = 'limitation';
+    }
+    return out;
+  }
+
+  // ---------- ⑦ 求助摘要（纯代码）：带去法律援助、工会、律师，不用把事情重讲一遍 ----------
+  // 借鉴 LawTalk、典典等「交给真人」的环节。只用信息链里已有的数据；不放身份证号、手机号、住址。
+  // x = { company, city, arbitration, facts: [[label, value]], claims: [{ title, tier, amount, formula, disputes, toSolid }], total,
+  //       pending（参数还没确认）, evidence: [名称], eligibility: [{ label, status, note }], events: [{ date, title }], ruleVersion, today }
+  const HELP_CHANNELS = [
+    '法律援助：拨 12348 或到当地公共法律服务中心。经济困难的可以申请免费律师，具体条件以当地为准。',
+    '工会：职工服务热线 12351，可以咨询，也可以申请工会法律援助。',
+    '人社：12333，问仲裁流程、受理范围和去哪交。',
+    '律师：带上这份摘要，咨询时不用从头讲。',
+  ];
+  function helpSummary(x) {
+    const blocks = [{ text: '劳动争议案情摘要', bold: true, size: 32, align: 'center' }];
+    blocks.push({ text: `整理日期 ${x.today || ''}${x.city ? ' · 工作地 ' + x.city : ''}${x.company ? ' · 对方 ' + x.company : ''}` });
+    if (x.arbitration) blocks.push({ text: `管辖：${x.arbitration}` });
+    blocks.push({ label: '一、基本事实', text: '' });
+    (x.facts || []).filter(r => r[1] && r[1] !== '未填').forEach(r => blocks.push({ text: `${r[0]}：${r[1]}` }));
+    blocks.push({ label: '二、打算主张的请求', text: '' });
+    if (!(x.claims || []).length) blocks.push({ text: '还没选定请求。' });
+    (x.claims || []).forEach((c, i) => {
+      const money = x.pending ? '金额待确认参数' : c.amount != null ? `${c.amount} 元` : '不涉及金额';
+      blocks.push({ text: `${i + 1}. ${c.title}（${c.tier}）：${money}${!x.pending && c.formula ? '；' + c.formula : ''}` });
+      (c.toSolid || []).forEach(t => blocks.push({ text: `   还差：${t}` }));
+      (c.disputes || []).forEach(t => blocks.push({ text: `   争议点：${t}` }));
+    });
+    if (!x.pending && x.total != null) blocks.push({ text: `合计 ${x.total} 元（程序按法定标准计算，规则版本 ${x.ruleVersion || ''}，以仲裁委认定为准）` });
+    blocks.push({ label: '三、手上的证据：', text: (x.evidence || []).length ? (x.evidence || []).join('、') : '还没整理' });
+    const watch = (x.eligibility || []).filter(i => i.status === 'risk' || i.status === 'route');
+    blocks.push({ label: '四、要注意：', text: watch.length ? '' : '暂未发现时效、劳动关系方面的风险。' });
+    watch.forEach(i => blocks.push({ text: `${i.label}：${i.note}` }));
+    if ((x.events || []).length) {
+      blocks.push({ label: '五、进度', text: '' });
+      x.events.filter(e => e.date).forEach(e => blocks.push({ text: `${e.date} ${e.title}` }));
+    }
+    blocks.push({ label: '我想问的问题：', text: '' });
+    const asks = (x.claims || []).filter(c => c.tier !== '基本稳').map(c => `「${c.title}」${c.tier === '有争议' ? '有争议，能不能主张、怎么举证？' : '还缺证据，怎么补？'}`);
+    asks.forEach(t => blocks.push({ text: '□ ' + t }));
+    blocks.push({ text: '□ ______________________________' });
+    blocks.push({ label: '免费求助渠道', text: '' });
+    HELP_CHANNELS.forEach(t => blocks.push({ text: t }));
+    return blocks;
+  }
+
+  const api = { addWorkdays, shiftWorkdays, eligibility, copies, materials, checklist, timeline, ics, hearingSteps, itemResult, outcome, enforceMaterials, awardPrompt, readAward, resume, helpSummary, HELP_CHANNELS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { procedure: api });
 })(this);

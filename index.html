@@ -239,6 +239,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <li><b>谁来处理：</b>整理对话、识别材料时，内容会发给 AI 模型（{{ ui.hasCloud ? '境内大模型服务，经我们的服务器转发' : 'Claude，由 Anthropic 提供' }}）；金额由程序计算。打字说的身份证号、手机号在本机识别后直接填进申请书，发给 AI 前会遮掉，写事实与理由时你的名字换成「申请人」。证件照片要靠 AI 读字，会发给模型。</li>
         <li><b>存在哪：</b>案件记录默认只存在这台设备的浏览器里，原始文件不保存<template v-if="ui.hasCloud">；你选择「保存到云端」后才会存到境内服务器</template>。</li>
         <li><b>怎么删：</b>菜单里能随时删除单个或全部案件。</li>
+        <li><b>能做什么：</b>帮你理清事实、按法律规定算金额、生成申请材料、提醒期限。<b>不能做什么：</b>不保证结果，不代替律师出庭，金额以仲裁委认定为准。</li>
       </ul>
       <div v-if="ui.hasCloud" class="cloud stack">
         <template v-if="!st.cloud">
@@ -263,6 +264,12 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     </section>
     <!-- P1 事实问答 -->
     <template v-if="st.page === 'P1'">
+      <!-- 断点续办：本机有没办完的案子时，提示上次停在哪、下一步、离截止几天（代码算） -->
+      <section v-if="resumeCard" class="card stack" id="resume">
+        <b>接着办上次的案子？</b>
+        <span class="sub">「{{ resumeCard.label }}」停在「{{ resumeCard.pageName }}」。下一步：{{ resumeCard.next }}<template v-if="resumeCard.daysLeft != null">，{{ resumeCard.kind === 'timeline' ? '还有' : '离申请截止还剩' }} {{ resumeCard.daysLeft }} 天（{{ resumeCard.deadline }}）</template>。</span>
+        <div class="row"><button id="resume-open" class="btn grow" @click="openCase(resumeCard.c)">接着办</button><button class="btn plain" @click="ui.resumeHidden = true">办新的</button></div>
+      </section>
       <section v-if="st.chat.some(m => m.role === 'user')" class="stack">
         <div class="row"><span class="sub grow">已了解 {{ prog.done }} / {{ prog.total }} 项事实</span><button class="btn plain" @click="toAnalysis">先看分析 →</button></div>
         <div class="progress"><i :style="{width: (prog.done / prog.total * 100) + '%'}"></i></div>
@@ -504,6 +511,13 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         </template>
         <button v-if="negoMoney && (!st.negotiation || negoStale)" id="gen-nego" class="btn ghost" :disabled="ui.negoBusy" @click="genNegotiation">{{ ui.negoBusy ? '正在准备…' : (st.negotiation ? '重新生成' : '帮我准备谈的要点') }}</button>
       </section>
+      <!-- 求助摘要：带去法律援助、工会、律师，不用重讲 -->
+      <section class="card stack" id="help">
+        <h2>想找人帮你看看？</h2>
+        <p class="sub">把事实、请求、金额、证据整理成一页，带去咨询时不用从头讲。不含身份证号、手机号和住址。</p>
+        <ul class="stack" style="margin:0;padding-left:1.2em"><li v-for="t in HELP_CHANNELS" :key="t" class="sub">{{ t }}</li></ul>
+        <div class="row"><button id="help-save" class="btn grow" @click="saveHelp">下载案情摘要（Word）</button><button id="help-copy" class="btn ghost" @click="copyHelp">复制文字</button></div>
+      </section>
       <p class="sub promise">有依据：每笔金额都列出公式和规则版本。可撤回：记录随时能删。不越界：不预测输赢，不代替律师和仲裁委。</p>
       <button class="btn block" @click="go('P5')">补正证据和细节</button>
     </template>
@@ -659,6 +673,12 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         </div>
       </section>
       <button v-if="st.app.step === 3" id="to-package" class="btn block" @click="go('P7')">申请书没问题，生成整套提交材料 →</button>
+      <!-- 调解：同一份信息出调解申请书，不用重填（北京官方模板） -->
+      <details v-if="st.app.step === 3" class="card" id="mediation">
+        <summary>想先调解？</summary>
+        <p class="sub">调解不是必经程序，可以直接申请仲裁。想先调解的，把调解申请书交给公司的劳动争议调解委员会、街道（乡镇）的调解组织，或仲裁委的调解窗口；15 日内没调成，可以再申请仲裁（调解仲裁法第 14 条）。离申请截止不到 60 天的，建议直接申请仲裁。</p>
+        <button id="export-mediation" class="btn ghost block" @click="exportMediation">导出调解申请书（Word）</button>
+      </details>
     </template>
 
     <!-- P7 提交包：整套材料、份数、签名位置、原件清单 -->
