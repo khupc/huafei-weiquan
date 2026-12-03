@@ -236,7 +236,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <h3 id="pv-title">你的信息怎么处理</h3>
       <ul class="stack">
         <li><b>收集什么：</b>你说的工作情况，和你自己选择上传的合同、截图、证件。只用来算钱和写申请书。</li>
-        <li><b>谁来处理：</b>整理对话、识别材料时，内容会发给 AI 模型（{{ ui.hasCloud ? '境内大模型服务，经我们的服务器转发' : 'Claude，由 Anthropic 提供' }}）；金额由程序计算。</li>
+        <li><b>谁来处理：</b>整理对话、识别材料时，内容会发给 AI 模型（{{ ui.hasCloud ? '境内大模型服务，经我们的服务器转发' : 'Claude，由 Anthropic 提供' }}）；金额由程序计算。打字说的身份证号、手机号在本机识别后直接填进申请书，发给 AI 前会遮掉，写事实与理由时你的名字换成「申请人」。证件照片要靠 AI 读字，会发给模型。</li>
         <li><b>存在哪：</b>案件记录默认只存在这台设备的浏览器里，原始文件不保存<template v-if="ui.hasCloud">；你选择「保存到云端」后才会存到境内服务器</template>。</li>
         <li><b>怎么删：</b>菜单里能随时删除单个或全部案件。</li>
       </ul>

@@ -143,3 +143,11 @@ test('测试题集：题号唯一，请求和字段都是规则里有的', () =>
     for (const id of [...c.expect.claims, ...Object.keys(c.expect.amounts)]) assert.ok(R.CLAIMS[id], `${c.id} 请求 ${id}`);
   }
 });
+
+test('身份信息不交给模型：身份证号、手机号、邮箱遮掉，本人姓名换成「申请人」', () => {
+  const t = W.maskPII('我叫王小明，电话+86 13912345678，身份证 32050019900101123X，邮箱 a.b@qq.com，王小明在仓库上班', [['王小明', '申请人']]);
+  assert.strictEqual(t, '我叫申请人，电话[电话略]，身份证 [身份证号略]，邮箱 [邮箱略]，申请人在仓库上班');
+  const rec = W.buildRecord({ facts: {}, chat: [{ role: 'user', text: '我叫王小明，手机13912345678' }], app: { applicant: { name: '王小明' }, agent: {} } });
+  assert.deepStrictEqual(rec.user_words, ['我叫申请人，手机[电话略]']);
+  assert.strictEqual(W.maskPII('工号 2023001 入职 2023-01-01'), '工号 2023001 入职 2023-01-01');
+});

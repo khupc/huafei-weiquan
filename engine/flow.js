@@ -102,14 +102,26 @@
       .replace(/(月薪|工资|底薪|薪水|欠|赔偿?|补偿|发了|给了)\s*(大概|大约|约|是|了|我)?\s*[\d一二三四五六七八九十两百千万,.]+\s*(万|千|k|K)?\s*(元|块钱?)?/g, '$1[金额略]')
       .replace(/[\d,.]+\s*(万|千)?\s*(元|块钱?)/g, '[金额略]');
   }
+  // 身份信息不交给模型（数据最小化）：身份证号、手机号、邮箱用正则在本机认出来、直接填进申请书；
+  // 交给模型总结的文字里换成占位，本人和代理人的名字换成「申请人」「代理人」
+  function maskPII(t, names) {
+    let s = String(t == null ? '' : t)
+      .replace(/(?<![\dA-Za-z])\d{17}[\dXx](?![\dA-Za-z])/g, '[身份证号略]')
+      .replace(/(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d{9}(?!\d)/g, '[电话略]')
+      .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[邮箱略]');
+    for (const [name, as] of names || []) if (name && String(name).trim().length >= 2) s = s.split(String(name).trim()).join(as);
+    return s;
+  }
   function buildRecord(c) {
+    const app = c.app || {};
+    const names = [[(app.applicant || {}).name, '申请人'], [(app.agent || {}).name, '代理人']];
     const pending = c.pending || {};
     const facts = Object.fromEntries(Object.entries(c.facts || {}).filter(([k, v]) => !pending[k] && !MONEY_KEYS.includes(k) && v != null && v !== ''));
     const words = [
       // 回答金额类追问的那句（例如只答了「9000」）整句不放
       ...(c.chat || []).filter((m, i, all) => m.role === 'user' && !(all[i - 1] && all[i - 1].type === 'number')).map(m => m.text),
       ...(c.supplements || []).map(s => s.text),
-    ].map(t => redactMoney(String(t || '').trim())).filter(Boolean);
+    ].map(t => maskPII(redactMoney(String(t || '').trim()), names)).filter(Boolean);
     return {
       confirmed_facts: facts,
       user_words: words,
@@ -119,7 +131,7 @@
     };
   }
 
-  const api = { CALC_KEYS, unconfirmed, gates, REQUIRED, requiredMissing, requestLines, checkReasons, buildRecord, redactMoney, SUGGESTED, suggestedMissing, fromIdNo };
+  const api = { maskPII, CALC_KEYS, unconfirmed, gates, REQUIRED, requiredMissing, requestLines, checkReasons, buildRecord, redactMoney, SUGGESTED, suggestedMissing, fromIdNo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { flow: api });
 })(this);

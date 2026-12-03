@@ -47,10 +47,10 @@
     return out;
   }
   const PARTY_KEYS = ['applicant_name', 'applicant_gender', 'applicant_phone', 'applicant_id_no', 'applicant_address', 'company_name', 'company_address', 'legal_rep'];
-  const pickParties = o => Object.fromEntries(PARTY_KEYS.filter(k => typeof o[k] === 'string' && o[k].trim()).map(k => [k, o[k].trim()]));
+  const pickParties = o => Object.fromEntries(PARTY_KEYS.filter(k => typeof o[k] === 'string' && o[k].trim() && !/略\]/.test(o[k])).map(k => [k, o[k].trim()]));
   function keywordParties(text) {
     const out = {};
-    const phone = text.match(/(?<!\d)1[3-9]\d{9}(?!\d)/); if (phone) out.applicant_phone = phone[0];
+    const phone = text.match(/(?<!\d)(?:\+?86[-\s]?)?(1[3-9]\d{9})(?!\d)/); if (phone) out.applicant_phone = phone[1];
     const id = text.match(/(?<!\d)\d{17}[\dXx](?!\d)/); if (id) out.applicant_id_no = id[0].toUpperCase();
     const name = text.match(/我叫([\u4e00-\u9fa5]{2,4}?)(?=[，。,\s]|$)/); if (name) out.applicant_name = name[1];
     return out;
@@ -58,11 +58,12 @@
   async function extract(text, facts, currentSlot, evidenceOptions) {
     const sample = await samplePromise;
     if (sample) {
-      const prompt = F.extractPrompt(text, facts, today(), currentSlot, evidenceOptions);
+      const prompt = F.extractPrompt(W.maskPII(text), facts, today(), currentSlot, evidenceOptions);
       try {
         const r = await sample.json(prompt, { modelTier: 'quick' });
+        const local = keywordParties(text);   // 身份证号、电话在本机认，不交给模型（见下方 prompt 用的是遮掉后的原话）
         model.status = serverModel ? '服务器模型（境内）' : 'Claude';
-        if (r && typeof r === 'object') return { facts: { ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail) }, parties: pickParties(r.facts || {}), claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
+        if (r && typeof r === 'object') return { facts: { ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail) }, parties: { ...pickParties(r.facts || {}), ...['applicant_phone', 'applicant_id_no'].reduce((o, k) => local[k] ? { ...o, [k]: local[k] } : o, {}) }, claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
       } catch (e) {
         if (e && e.code === 'not_granted') { model.ok = false; model.status = '关键词版（你没有授权使用 Claude）'; }
       }
@@ -958,7 +959,7 @@
           const sample = await samplePromise;
           if (!sample) throw { code: 'no_sample' };
           const ctx = qaContext.value, entries = kbEntries.value;
-          let res = A.checkAnswer(await sample.json(A.qaPrompt(question, entries, ctx, st.qa.slice(0, -1).map(x => ({ q: x.q, a: x.a }))), { modelTier: 'quick', cache: false }), entries, ctx);
+          let res = A.checkAnswer(await sample.json(A.qaPrompt(W.maskPII(question, [[st.app.applicant.name, '申请人']]), entries, ctx, st.qa.slice(0, -1).map(x => ({ q: W.maskPII(x.q, [[st.app.applicant.name, '申请人']]), a: x.a }))), { modelTier: 'quick', cache: false }), entries, ctx);
           if (!res.ok) res = { ok: true, answer: '这个我这里没有可靠的依据，建议拨打当地 12333 或咨询律师。金额以测算页代码算出的为准。', sources: [], pending: [] };
           Object.assign(it, { a: res.answer, sources: res.sources.map(id => (entries.find(e => e.id === id) || {}).title).filter(Boolean), pending: res.pending });
         } catch (e) {
@@ -993,7 +994,8 @@
         try {
           const sample = await samplePromise;
           if (!sample) throw { code: 'no_sample' };
-          ui.recQuotes = A.checkQuotes(await sample.json(A.transcriptPrompt(text, record.value.confirmed_facts), { modelTier: 'quick' }), text);
+          const masked = W.maskPII(text, [[st.app.applicant.name, '申请人']]);   // 录音稿里的电话、身份证号、本人姓名不交给模型
+          ui.recQuotes = A.checkQuotes(await sample.json(A.transcriptPrompt(masked, record.value.confirmed_facts), { modelTier: 'quick' }), masked);
           ui.recQuotes.forEach((q, i) => { ui.recPick[i] = true; });
           if (!ui.recQuotes.length) flash('没有找到和仲裁有关的原话');
         } catch (e) { flash(e && e.code === 'not_granted' ? '没有授权使用 Claude' : '摘取没有成功，可以直接在下面的补充框里说'); }
