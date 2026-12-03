@@ -37,3 +37,17 @@ test('金额结果或规则版本变了才记一条计算事件；程序节点�
   const ev = S.diff({ facts: {}, calc, submission: { submitted: '' } }, { ...base, submission: { submitted: '2026-12-10', receiptNo: '' } });
   assert.deepStrictEqual(ev, [{ type: 'procedure', actor: 'user', stage: 'P3', payload: { field: 'submitted', to: '2026-12-10' } }]);
 });
+
+test('AI 提取的事件记下当时用的模型名；用户修改不记', () => {
+  const ev = S.diff({ facts: {} }, { stage: 'P1', model: 'qwen-flash', facts: { city: '苏州', monthly_wage: 9000 }, sources: { city: '对话', monthly_wage: '你改的' } });
+  assert.strictEqual(ev[0].model, 'qwen-flash');
+  assert.strictEqual(ev[1].model, undefined);
+});
+
+test('从模型回答里取 JSON：代码块、前后多余文字都能处理', () => {
+  const { parseJson } = require('../web/model.js');
+  assert.deepStrictEqual(parseJson('{"a":1}'), { a: 1 });
+  assert.deepStrictEqual(parseJson('```json\n{"a":1}\n```'), { a: 1 });
+  assert.deepStrictEqual(parseJson('好的，结果如下：{"a":[1,2]} 以上'), { a: [1, 2] });
+  assert.throws(() => parseJson('没有'));
+});

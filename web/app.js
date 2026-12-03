@@ -10,7 +10,10 @@
   // ---------- 模型（Claude，经 artifact 的 sample 能力；不可用时退回关键词） ----------
   const model = reactive({ status: '连接中…', ok: false });
   let samplePromise = Promise.resolve(null);
-  if (window.claude && window.claude.use) samplePromise = window.claude.use('sample').catch(() => null);
+  // 部署在自己服务器上（配置了 LA_API_BASE）时走后端模型代理，否则用页面自带的模型接口
+  const serverModel = window.LA_API_BASE && window.LA.model ? window.LA.model.create(window.LA_API_BASE) : null;
+  if (serverModel) samplePromise = Promise.resolve(serverModel);
+  else if (window.claude && window.claude.use) samplePromise = window.claude.use('sample').catch(() => null);
   let dictationPromise = Promise.resolve(null);
   if (window.claude && window.claude.use) dictationPromise = window.claude.use('dictation').catch(() => null);
   // 图片识别能力：只有 artifact 声明了 sample.images 且当前环境支持时才有
@@ -19,7 +22,7 @@
     const l = s && await s.limits().catch(() => null);
     if (l && l.images) { imgCaps.ok = true; imgCaps.accept = l.images.mediaTypes.join(','); imgCaps.max = l.images.maxCount; }
   });
-  samplePromise.then(s => { model.ok = !!s; model.status = s ? 'Claude（首次调用会请你授权）' : '关键词版（当前环境用不了模型）'; });
+  samplePromise.then(s => { model.ok = !!s; model.status = serverModel ? '服务器模型（境内）' : s ? 'Claude（首次调用会请你授权）' : '关键词版（当前环境用不了模型）'; });
 
   const SLOT_SCHEMA = `city: 工作所在城市，写地级市名（如 苏州、深圳），不带「市」
 separation: company_terminated|resigned|mutual|contract_expired|still_employed
@@ -86,7 +89,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
 用户说：${text}`;
       try {
         const r = await sample.json(prompt, { modelTier: 'quick' });
-        model.status = 'Claude';
+        model.status = serverModel ? '服务器模型（境内）' : 'Claude';
         if (r && typeof r === 'object') return { facts: { ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail) }, parties: pickParties(r.facts || {}), claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
       } catch (e) {
         if (e && e.code === 'not_granted') { model.ok = false; model.status = '关键词版（你没有授权使用 Claude）'; }
@@ -285,6 +288,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       // 保存到云端（可选，见 web/sync.js）：只有配置了后端地址才出现
       const cloud = window.LA.sync && window.LA.sync.attach({
         st, watch, base: window.LA_API_BASE || '',
+        getModel: () => serverModel ? serverModel.info.last : '',
         getCalc: () => chosen.value.length && !Object.keys(st.pending).length ? {
           ruleVersion: R.VERSION, total: totals.value.total,
           claims: chosen.value.map(c => ({ id: c.id, tier: c.tier, amount: c.calc ? c.calc.amount : null, formula: c.calc ? c.calc.formula || null : null })),

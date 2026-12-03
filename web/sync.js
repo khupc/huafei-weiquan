@@ -25,7 +25,8 @@
       const from = (sent.facts || {})[field];
       if (same(from, to)) continue;
       const source = (cur.sources || {})[field] || '';
-      events.push({ ...kindOf(source), stage, payload: { field, from: from === undefined ? null : from, to, source } });
+      const k = kindOf(source);
+      events.push({ ...k, stage, ...(k.actor === 'ai' && cur.model ? { model: cur.model } : {}), payload: { field, from: from === undefined ? null : from, to, source } });
     }
     if (cur.calc && cur.calc.claims.length && !same(sent.calc, cur.calc)) {
       events.push({ type: 'code_calc', actor: 'code', stage, rule_version: cur.ruleVersion, payload: cur.calc });
@@ -37,16 +38,16 @@
   }
 
   // 从页面状态里取出要比较的部分
-  function view(st, calc) {
+  function view(st, calc, model) {
     const facts = Object.fromEntries(Object.entries(st.facts).filter(([k]) => !PII_FACTS.includes(k)));
     return {
       stage: st.page,
-      facts, sources: st.sources, submission: st.submission, calc, ruleVersion: calc && calc.ruleVersion,
+      facts, sources: st.sources, submission: st.submission, calc, ruleVersion: calc && calc.ruleVersion, model: model || '',
       pii: { applicant: st.app.applicant, respondent: st.app.respondent, agent: st.app.agent, company_name: st.facts.company_name || '' },
     };
   }
 
-  function attach({ st, getCalc, watch, base, onError }) {
+  function attach({ st, getCalc, getModel, watch, base, onError }) {
     if (!base) return null;
     const api = (method, path, body) => fetch(base + path, {
       method,
@@ -62,7 +63,7 @@
       try {
         const c = st.cloud;
         if (!c.id) Object.assign(c, await api('POST', '/cases', { consent: { version: c.consent, improve: c.improve } }));
-        const cur = JSON.parse(JSON.stringify(view(st, getCalc())));
+        const cur = JSON.parse(JSON.stringify(view(st, getCalc(), getModel && getModel())));
         const events = diff(c.sent, cur);
         if (events.length) {
           await api('POST', `/cases/${c.id}/events`, {

@@ -14,6 +14,23 @@
 
 用户删除案件时，三张表里的记录一起删掉。
 
+## 模型代理 `/api/model`
+
+部署在自己的服务器上时，H5 的模型请求先发到后端，再由后端转发给大模型，模型密钥只放在服务器上。转发走 OpenAI 兼容接口，换模型只需要改环境变量：
+
+| 环境变量 | 作用 | 默认 |
+| --- | --- | --- |
+| `MODEL_BASE_URL` | 接口地址 | 百炼 `https://dashscope.aliyuncs.com/compatible-mode/v1` |
+| `MODEL_API_KEY` | 密钥（百炼控制台「API-KEY」里创建） | 不设就不能用模型，H5 退回关键词提取 |
+| `MODEL_QUICK` | 快速档：提取事实、问答、风险提醒 | `qwen-flash` |
+| `MODEL_DEFAULT` | 默认档：事实与理由、开庭准备、协商 | `qwen-plus` |
+| `MODEL_VISION` | 看图：证据照片、回执 | `qwen-vl-plus` |
+| `MODEL_RATE_PER_HOUR` | 每个 IP 每小时最多调用多少次，防止额度被刷光 | `120` |
+
+模型名以百炼控制台里实际能用的为准。免费额度用完后，可以换成智谱：`MODEL_BASE_URL=https://open.bigmodel.cn/api/paas/v4`，三档都填 `glm-4-flash`，看图档填智谱的视觉模型名。也可以换成硅基流动：`https://api.siliconflow.cn/v1`。换完之后先跑一遍测试题集。
+
+后端不记录提示词的内容，出错时只记下模型名和错误码。AI 提取类事件会记下当时用的是哪个模型。
+
 ## 本地运行与测试
 
 ```bash
@@ -29,14 +46,14 @@ TEST_DATABASE_URL=postgres://la:la@localhost/la_test npm test
 2. **办备案**：在阿里云控制台用个人名义办 ICP 备案。网站名称取中性的，不要带「法律」「仲裁」。备案通过前域名不能解析到这台服务器。
 3. **装软件**：安装 Node 22、PostgreSQL 16、Nginx。
 4. **建库**：`sudo -u postgres createuser la -P && sudo -u postgres createdb la -O la`
-5. **密钥**：执行 `openssl rand -base64 32` 生成 `DATA_KEY`，和 `DATABASE_URL` 一起写进 `/etc/labor-server.env`，再执行 `chmod 600`。密钥要另外保存一份到安全的地方。**密钥丢了，身份信息就解不开了。**
+5. **密钥**：执行 `openssl rand -base64 32` 生成 `DATA_KEY`，和 `DATABASE_URL`、`MODEL_API_KEY` 一起写进 `/etc/labor-server.env`，再执行 `chmod 600`。密钥要另外保存一份到安全的地方。**密钥丢了，身份信息就解不开了。**
 6. **启动**：用 systemd 运行 `node server.js`，配置里写 `EnvironmentFile=/etc/labor-server.env`。启动前先执行一次 `npm run migrate`。
-7. **Nginx**：同一个域名下，`/` 指向仓库根目录（H5 静态文件），`/api/` 转发到 `127.0.0.1:8080`。HTTPS 证书用阿里云的免费证书。前后端同域名，所以不用设置 `ALLOWED_ORIGIN`。
-8. **打开 H5 的云端保存**：把 `index.html` 里的 `window.LA_API_BASE = ''` 改成 `'/api'`。
+7. **Nginx**：同一个域名下，`/` 指向仓库根目录（H5 静态文件），`/api/` 转发到 `127.0.0.1:8080`。转发时要加上 `proxy_set_header X-Real-IP $remote_addr;`（限流按真实 IP 计算）和 `client_max_body_size 10m;`（上传证据照片要用）。HTTPS 证书用阿里云的免费证书。前后端同域名，所以不用设置 `ALLOWED_ORIGIN`。
+8. **让 H5 用服务器**：把 `index.html` 里的 `window.LA_API_BASE = ''` 改成 `'/api'`，这样「保存到云端」和服务器模型就都打开了。
 9. **备份**：每天用 `pg_dump` 导出一次，传到同地域的 OSS。导出文件里的身份信息仍是密文。
 
 ## 还没做的
 
-- **模型代理**：H5 现在调用的是 Claude 页面自带的模型接口，部署到自己的服务器后用不了，会退回关键词提取。下一步要在后端加一个 `/api/model` 接口转发到阿里云百炼，模型密钥只放在服务器上。这个接口要能通过配置替换模型。
+- **录音转文字**：部署到自己的服务器后，页面自带的语音输入就用不了了，话筒按钮会隐藏。以后可以接百炼的语音识别。
 - **自动清理**：结案约 1 年后自动删除身份信息。
 - **其他事件**：文书生成和风险提醒事件，以及律师复盘后台。
