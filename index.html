@@ -224,7 +224,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     <div class="modal-mask" @click="ui.delId = ''"></div>
     <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="del-title">
       <h3 id="del-title">{{ ui.delId === 'all' ? '清空后，所有历史案件将不可恢复' : '删除后，该案件将不可恢复' }}</h3>
-      <p class="sub">只删除这台设备浏览器里的记录，已下载的文书不受影响。</p>
+      <p class="sub">删除这台设备上的记录<template v-if="ui.hasCloud">；保存过云端的，云端记录也一并删除</template>。已下载的文书不受影响。</p>
       <button id="del-confirm" class="btn modal-danger" @click="deleteCase(ui.delId)">{{ ui.delId === 'all' ? '清空全部' : '删除该案件' }}</button>
       <button class="btn plain" @click="ui.delId = ''">取消</button>
     </div>
@@ -236,10 +236,21 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <h3 id="pv-title">你的信息怎么处理</h3>
       <ul class="stack">
         <li><b>收集什么：</b>你说的工作情况，和你自己选择上传的合同、截图、证件。只用来算钱和写申请书。</li>
-        <li><b>谁来处理：</b>整理对话、识别材料时，内容会发给 AI 模型（Claude，由 Anthropic 提供）；金额由程序计算。</li>
-        <li><b>存在哪：</b>案件记录只存在这台设备的浏览器里，原始文件不保存，刷新页面就没了。</li>
+        <li><b>谁来处理：</b>整理对话、识别材料时，内容会发给 AI 模型（{{ ui.hasCloud ? '境内大模型服务，经我们的服务器转发' : 'Claude，由 Anthropic 提供' }}）；金额由程序计算。</li>
+        <li><b>存在哪：</b>案件记录默认只存在这台设备的浏览器里，原始文件不保存<template v-if="ui.hasCloud">；你选择「保存到云端」后才会存到境内服务器</template>。</li>
         <li><b>怎么删：</b>菜单里能随时删除单个或全部案件。</li>
       </ul>
+      <div v-if="ui.hasCloud" class="cloud stack">
+        <template v-if="!st.cloud">
+          <p><b>想换手机也能接着办？</b>勾选后，本案会保存到境内服务器。姓名、身份证号、电话等身份信息单独加密保存；删除案件时，云端记录会一并删除。</p>
+          <label><input type="checkbox" v-model="ui.cloudImprove"> 同时允许去掉身份信息后用于改进产品（可不选，不影响使用）</label>
+          <button id="cloud-on" class="btn" @click="cloudOn">保存本案到云端</button>
+        </template>
+        <template v-else>
+          <p>本案已保存到云端（编号 {{ st.cloud.id || '保存中' }}）。{{ ui.cloudErr ? '最近一次同步失败，下次修改时会自动重试。' : '' }}</p>
+          <label><input type="checkbox" v-model="st.cloud.improve" @change="cloudImprove"> 允许去掉身份信息后用于改进产品</label>
+        </template>
+      </div>
       <button class="btn" @click="ui.privacyOpen = false">知道了</button>
     </div>
   </template>
@@ -817,4 +828,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 <script src="engine/flow.js"></script>
 <script src="engine/procedure.js"></script>
 <script src="engine/assist.js"></script>
+<script>window.LA_API_BASE = ''; /* 部署到自己的服务器时填后端地址，同域名下填 '/api'；留空则不出现「保存到云端」 */</script>
+<script src="web/model.js"></script>
+<script src="web/sync.js"></script>
 <script src="web/app.js"></script>

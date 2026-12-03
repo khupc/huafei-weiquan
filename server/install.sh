@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# 一键安装：在阿里云轻量应用服务器（Ubuntu 24.04）上，用 root 运行
+#   curl -fsSL https://raw.githubusercontent.com/khupc/huafei-weiquan/main/server/install.sh -o install.sh && bash install.sh
+# 会安装 Node 22、PostgreSQL、Nginx，下载代码，生成数据库密码和 DATA_KEY，
+# 问你要域名和百炼 API-KEY（输入时不显示），然后启动服务。可以重复运行，已有的密钥不会被覆盖。
+set -euo pipefail
+
+APP_DIR=/opt/labor
+ENV_FILE=/etc/labor-server.env
+REPO=${LA_REPO:-https://github.com/khupc/huafei-weiquan.git}
+BRANCH=${LA_BRANCH:-main}
+
+[ "$(id -u)" = 0 ] || { echo "请用 root 运行：sudo bash install.sh"; exit 1; }
+
+read -rp "网站域名（还没备案好可以先回车，用服务器公网 IP 测试）： " DOMAIN
+read -rsp "百炼 API-KEY（输入时不显示，没有可以先回车，之后再填）： " MODEL_KEY; echo
+
+echo "==> 安装软件"
+apt-get update -y
+apt-get install -y ca-certificates curl git nginx postgresql openssl
+if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  apt-get install -y nodejs
+fi
+
+echo "==> 下载代码"
+if [ -d "$APP_DIR/.git" ]; then git -C "$APP_DIR" pull --ff-only; else git clone --depth 1 -b "$BRANCH" "$REPO" "$APP_DIR"; fi
+id labor >/dev/null 2>&1 || useradd --system --home "$APP_DIR" --shell /usr/sbin/nologin labor
+(cd "$APP_DIR/server" && npm ci --omit=dev)
+
+echo "==> 数据库与密钥"
+if [ ! -f "$ENV_FILE" ]; then
+  DB_PASS=$(openssl rand -hex 16)
+  if sudo -u postgres psql -tAc "select 1 from pg_roles where rolname='la'" | grep -q 1; then
+    sudo -u postgres psql -v ON_ERROR_STOP=1 -c "alter user la with password '$DB_PASS';"
+  else
+    sudo -u postgres psql -v ON_ERROR_STOP=1 -c "create user la with password '$DB_PASS';"
+  fi
+  sudo -u postgres psql -tAc "select 1 from pg_database where datname='la'" | grep -q 1 || sudo -u postgres createdb la -O la
+  umask 077
+  cat > "$ENV_FILE" <<EOF
+DATABASE_URL=postgres://la:$DB_PASS@127.0.0.1/la
+DATA_KEY=$(openssl rand -base64 32)
+PORT=8080
+MODEL_API_KEY=$MODEL_KEY
+MODEL_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+MODEL_QUICK=qwen-flash
+MODEL_DEFAULT=qwen-plus
+MODEL_VISION=qwen-vl-plus
+EOF
+  chown root:labor "$ENV_FILE"; chmod 640 "$ENV_FILE"
+  echo "!!! 请把 $ENV_FILE 里的 DATA_KEY 另外抄一份保存好，丢了身份信息就解不开了 !!!"
+elif [ -n "$MODEL_KEY" ]; then
+  sed -i "s|^MODEL_API_KEY=.*|MODEL_API_KEY=$MODEL_KEY|" "$ENV_FILE"
+fi
+set -a; . "$ENV_FILE"; set +a
+(cd "$APP_DIR/server" && node migrate.js)
+
+echo "==> 打开 H5 的服务器模式"
+sed -i "s|window.LA_API_BASE = ''|window.LA_API_BASE = '/api'|" "$APP_DIR/index.html"
+
+echo "==> 后端服务"
+cat > /etc/systemd/system/labor-server.service <<EOF
+[Unit]
+Description=labor-server
+After=network.target postgresql.service
+
+[Service]
+User=labor
+WorkingDirectory=$APP_DIR/server
+EnvironmentFile=$ENV_FILE
+ExecStart=/usr/bin/node server.js
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable --now labor-server
+systemctl restart labor-server
+
+echo "==> Nginx"
+cat > /etc/nginx/sites-available/labor <<EOF
+server {
+  listen 80;
+  server_name ${DOMAIN:-_};
+  root $APP_DIR;
+  index index.html;
+  client_max_body_size 10m;
+  location ~ /\. { deny all; }
+  location /server/ { deny all; }
+  location /api/ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_read_timeout 120s;
+  }
+}
+EOF
+ln -sf /etc/nginx/sites-available/labor /etc/nginx/sites-enabled/labor
+rm -f /etc/nginx/sites-enabled/default
+nginx -t && systemctl reload nginx
+
+echo "==> 每天备份数据库（保留 14 天）"
+mkdir -p /var/backups/labor && chown postgres /var/backups/labor
+cat > /etc/cron.daily/labor-backup <<'EOF'
+#!/bin/sh
+sudo -u postgres pg_dump -Fc la > /var/backups/labor/la-$(date +%F).dump
+find /var/backups/labor -name 'la-*.dump' -mtime +14 -delete
+EOF
+chmod +x /etc/cron.daily/labor-backup
+
+sleep 1
+curl -fsS http://127.0.0.1:8080/api/health >/dev/null && echo "==> 完成：后端已启动" || { echo "后端没起来，看日志：journalctl -u labor-server -n 50"; exit 1; }
+[ -n "${MODEL_API_KEY:-}" ] || echo "提醒：还没填百炼 API-KEY，填好后再运行一次本脚本，或改 $ENV_FILE 后 systemctl restart labor-server"
+echo "打开 http://${DOMAIN:-服务器公网IP}/ 试用。备案通过后再配 HTTPS 证书（阿里云免费证书，或 apt install certbot python3-certbot-nginx && certbot --nginx）。"

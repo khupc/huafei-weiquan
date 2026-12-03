@@ -1,0 +1,14 @@
+{
+  "name": "labor-server",
+  "private": true,
+  "version": "0.1.0",
+  "description": "劳动仲裁助手后端：案件记录、事件流、身份信息加密存储",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "migrate": "node migrate.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "pg": "^8.13.1" }
+}

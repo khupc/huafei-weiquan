@@ -10,7 +10,10 @@
   // ---------- 模型（Claude，经 artifact 的 sample 能力；不可用时退回关键词） ----------
   const model = reactive({ status: '连接中…', ok: false });
   let samplePromise = Promise.resolve(null);
-  if (window.claude && window.claude.use) samplePromise = window.claude.use('sample').catch(() => null);
+  // 部署在自己服务器上（配置了 LA_API_BASE）时走后端模型代理，否则用页面自带的模型接口
+  const serverModel = window.LA_API_BASE && window.LA.model ? window.LA.model.create(window.LA_API_BASE) : null;
+  if (serverModel) samplePromise = Promise.resolve(serverModel);
+  else if (window.claude && window.claude.use) samplePromise = window.claude.use('sample').catch(() => null);
   let dictationPromise = Promise.resolve(null);
   if (window.claude && window.claude.use) dictationPromise = window.claude.use('dictation').catch(() => null);
   // 图片识别能力：只有 artifact 声明了 sample.images 且当前环境支持时才有
@@ -19,7 +22,7 @@
     const l = s && await s.limits().catch(() => null);
     if (l && l.images) { imgCaps.ok = true; imgCaps.accept = l.images.mediaTypes.join(','); imgCaps.max = l.images.maxCount; }
   });
-  samplePromise.then(s => { model.ok = !!s; model.status = s ? 'Claude（首次调用会请你授权）' : '关键词版（当前环境用不了模型）'; });
+  samplePromise.then(s => { model.ok = !!s; model.status = serverModel ? '服务器模型（境内）' : s ? 'Claude（首次调用会请你授权）' : '关键词版（当前环境用不了模型）'; });
 
   const SLOT_SCHEMA = `city: 工作所在城市，写地级市名（如 苏州、深圳），不带「市」
 separation: company_terminated|resigned|mutual|contract_expired|still_employed
@@ -86,7 +89,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
 用户说：${text}`;
       try {
         const r = await sample.json(prompt, { modelTier: 'quick' });
-        model.status = 'Claude';
+        model.status = serverModel ? '服务器模型（境内）' : 'Claude';
         if (r && typeof r === 'object') return { facts: { ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail) }, parties: pickParties(r.facts || {}), claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
       } catch (e) {
         if (e && e.code === 'not_granted') { model.ok = false; model.status = '关键词版（你没有授权使用 Claude）'; }
@@ -189,7 +192,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       app: { applicant: { name: '', gender: '', ethnicity: '', birth: '', hukou: '', id_type: '居民身份证', id_no: '', address: '', phone: '', service_address: '', email: '' },
         respondent: { name: '', company_type: '', credit_code: '', legal_rep: '', legal_rep_title: '', address: '', office_address: '', contact: '', contact_title: '', phone: '' }, reasons: '', step: 1,
         agent: { on: false, type: 'general', name: '', gender: '', age: '', work: '', residence: '', phone: '' } },
-      qa: [], hashes: [], recordings: [], aiRisks: null, hearing: null, negotiation: null,
+      cloud: null, qa: [], hashes: [], recordings: [], aiRisks: null, hearing: null, negotiation: null,
       checked: {}, submission: { submitted: '', receiptNo: '', accepted: '', evidenceDeadline: '', hearing: '', awardReceived: '', finalAward: false },
     };
   }
@@ -204,7 +207,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
   createApp({
     setup() {
       const st = reactive(blankCase());
-      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, privacyOpen: false });
+      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, privacyOpen: false, cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
       let dictObj = null;
       dictationPromise.then(d => { dictObj = d; ui.canDictate = !!d; });
 
@@ -282,6 +285,18 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         }, 500);
       }
       watch(st, persist, { deep: true });
+      // 保存到云端（可选，见 web/sync.js）：只有配置了后端地址才出现
+      const cloud = window.LA.sync && window.LA.sync.attach({
+        st, watch, base: window.LA_API_BASE || '',
+        getModel: () => serverModel ? serverModel.info.last : '',
+        getCalc: () => chosen.value.length && !Object.keys(st.pending).length ? {
+          ruleVersion: R.VERSION, total: totals.value.total,
+          claims: chosen.value.map(c => ({ id: c.id, tier: c.tier, amount: c.calc ? c.calc.amount : null, formula: c.calc ? c.calc.formula || null : null })),
+        } : null,
+        onError: e => { ui.cloudErr = true; console.warn('云端同步失败', e); },
+      });
+      async function cloudOn() { ui.cloudErr = false; await cloud.enable(ui.cloudImprove); if (!ui.cloudErr) flash('已保存到云端，可随时删除'); }
+      function cloudImprove() { if (st.cloud) cloud.setImprove(st.cloud.improve); }
       window.addEventListener('pagehide', () => { if (persistTimer && st.chat.some(m => m.role === 'user')) { clearTimeout(persistTimer); const list = loadCases().filter(c => c.id !== st.id); list.unshift(JSON.parse(JSON.stringify(st))); saveCases(list.slice(0, 20)); } });
 
       // ---------- 信息链：所有来源（对话、补正、照片、点选、手改）都写进同一份案件数据，并记下来源 ----------
@@ -715,7 +730,9 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       // 删除历史案件（只删这台设备上的）；删的是当前案件就换成一个新的空案件
       function deleteCase(id) {
         clearTimeout(persistTimer); persistTimer = null;
-        const list = id === 'all' ? [] : loadCases().filter(c => c.id !== id);
+        const all = loadCases();
+        if (cloud) for (const c of [...all, st]) if ((id === 'all' || c.id === id) && c.cloud) cloud.remove(c.cloud);
+        const list = id === 'all' ? [] : all.filter(c => c.id !== id);
         saveCases(list); ui.cases = list; ui.delId = '';
         if (id === 'all' || id === st.id) Object.assign(st, blankCase());
         flash(id === 'all' ? '已清空全部历史案件' : '已删除');
@@ -1005,7 +1022,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       const stdOrigin = k => { const w = stdOf(st.facts.city, st.avgWage, st.minWage); return w ? w.origin[k] : '待补'; };
       const pct = k => totals.value.total ? (totals.value[k] / totals.value.total * 100) + '%' : '0%';
 
-      return { setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
+      return { cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
         answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },
