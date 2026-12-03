@@ -189,7 +189,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       app: { applicant: { name: '', gender: '', ethnicity: '', birth: '', hukou: '', id_type: '居民身份证', id_no: '', address: '', phone: '', service_address: '', email: '' },
         respondent: { name: '', company_type: '', credit_code: '', legal_rep: '', legal_rep_title: '', address: '', office_address: '', contact: '', contact_title: '', phone: '' }, reasons: '', step: 1,
         agent: { on: false, type: 'general', name: '', gender: '', age: '', work: '', residence: '', phone: '' } },
-      qa: [], hashes: [], recordings: [], aiRisks: null, hearing: null, negotiation: null,
+      cloud: null, qa: [], hashes: [], recordings: [], aiRisks: null, hearing: null, negotiation: null,
       checked: {}, submission: { submitted: '', receiptNo: '', accepted: '', evidenceDeadline: '', hearing: '', awardReceived: '', finalAward: false },
     };
   }
@@ -204,7 +204,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
   createApp({
     setup() {
       const st = reactive(blankCase());
-      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, privacyOpen: false });
+      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, privacyOpen: false, cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
       let dictObj = null;
       dictationPromise.then(d => { dictObj = d; ui.canDictate = !!d; });
 
@@ -282,6 +282,17 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         }, 500);
       }
       watch(st, persist, { deep: true });
+      // 保存到云端（可选，见 web/sync.js）：只有配置了后端地址才出现
+      const cloud = window.LA.sync && window.LA.sync.attach({
+        st, watch, base: window.LA_API_BASE || '',
+        getCalc: () => chosen.value.length && !Object.keys(st.pending).length ? {
+          ruleVersion: R.VERSION, total: totals.value.total,
+          claims: chosen.value.map(c => ({ id: c.id, tier: c.tier, amount: c.calc ? c.calc.amount : null, formula: c.calc ? c.calc.formula || null : null })),
+        } : null,
+        onError: e => { ui.cloudErr = true; console.warn('云端同步失败', e); },
+      });
+      async function cloudOn() { ui.cloudErr = false; await cloud.enable(ui.cloudImprove); if (!ui.cloudErr) flash('已保存到云端，可随时删除'); }
+      function cloudImprove() { if (st.cloud) cloud.setImprove(st.cloud.improve); }
       window.addEventListener('pagehide', () => { if (persistTimer && st.chat.some(m => m.role === 'user')) { clearTimeout(persistTimer); const list = loadCases().filter(c => c.id !== st.id); list.unshift(JSON.parse(JSON.stringify(st))); saveCases(list.slice(0, 20)); } });
 
       // ---------- 信息链：所有来源（对话、补正、照片、点选、手改）都写进同一份案件数据，并记下来源 ----------
@@ -715,7 +726,9 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       // 删除历史案件（只删这台设备上的）；删的是当前案件就换成一个新的空案件
       function deleteCase(id) {
         clearTimeout(persistTimer); persistTimer = null;
-        const list = id === 'all' ? [] : loadCases().filter(c => c.id !== id);
+        const all = loadCases();
+        if (cloud) for (const c of [...all, st]) if ((id === 'all' || c.id === id) && c.cloud) cloud.remove(c.cloud);
+        const list = id === 'all' ? [] : all.filter(c => c.id !== id);
         saveCases(list); ui.cases = list; ui.delId = '';
         if (id === 'all' || id === st.id) Object.assign(st, blankCase());
         flash(id === 'all' ? '已清空全部历史案件' : '已删除');
@@ -1005,7 +1018,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       const stdOrigin = k => { const w = stdOf(st.facts.city, st.avgWage, st.minWage); return w ? w.origin[k] : '待补'; };
       const pct = k => totals.value.total ? (totals.value[k] / totals.value.total * 100) + '%' : '0%';
 
-      return { setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
+      return { cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
         answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },
