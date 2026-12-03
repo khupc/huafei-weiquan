@@ -128,3 +128,18 @@ test('身份证号推出生日期和性别；北京加项只算建议填', () =>
   assert.ok(W.suggestedMissing(app).includes('户口性质'));
   assert.ok(!W.suggestedMissing(app).includes('民族'));
 });
+
+// 测试题集格式检查（答案对不对由 eval/run.js 跑分，这里只保证题目本身写得对）
+test('测试题集：题号唯一，请求和字段都是规则里有的', () => {
+  const bank = require('../eval/cases.json');
+  const R = require('../rules/rules.js');
+  const F = require('../engine/facts.js');
+  const ids = new Set();
+  for (const c of bank.cases) {
+    assert.ok(!ids.has(c.id), '题号重复 ' + c.id); ids.add(c.id);
+    assert.ok(['daily', 'holdout'].includes(c.group), c.id);
+    assert.ok(c.narrative && c.today && c.why, c.id);
+    for (const k of Object.keys(c.facts)) assert.ok(F.SLOTS[k] || F.PARAM_SLOTS[k] || k === 'other_issues', `${c.id} 字段 ${k}`);
+    for (const id of [...c.expect.claims, ...Object.keys(c.expect.amounts)]) assert.ok(R.CLAIMS[id], `${c.id} 请求 ${id}`);
+  }
+});

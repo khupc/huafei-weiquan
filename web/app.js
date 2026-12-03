@@ -24,26 +24,6 @@
   });
   samplePromise.then(s => { model.ok = !!s; model.status = serverModel ? '服务器模型（境内）' : s ? 'Claude（首次调用会请你授权）' : '关键词版（当前环境用不了模型）'; });
 
-  const SLOT_SCHEMA = `city: 工作所在城市，写地级市名（如 苏州、深圳），不带「市」
-separation: company_terminated|resigned|mutual|contract_expired|still_employed
-start_date / end_date / contract_signed_date: YYYY-MM-DD（只知道月份就写该月 01 日）
-monthly_wage / wages_owed_amount: 数字（元）；wages_owed_amount 只在用户直接说了欠薪总数时输出
-wages_owed_months / wages_owed_per_month: 用户按月说欠薪时（如「欠了 3 个月，每月 9000」）分别输出月数和每月金额，不要自己相乘
-wages_owed_detail: 用户逐月说了欠多少时输出数组 [{"month":"YYYY-MM","amount":数字}]，不要自己加总
-signed_contract: yes|no|later（later=入职很久后补签）
-termination_form: written|chat|oral
-termination_reason: none|misconduct|incompetence|layoff|other
-wages_owed: yes|no
-signed_exit_doc: yes|no（离开时是否签过离职协议/申请等文件）
-hr_role: yes|no（职务是否负责人事或属于管理层）
-refused_to_sign: yes|no（公司是否书面通知签合同而本人没签）
-company_name: 字符串
-labor_proof: social|payroll|badge|chat|none（没签合同时，能证明劳动关系的最有力材料：社保记录 / 单位账户发的工资流水 / 工牌工作证或考勤 / 只有工作群聊天 / 都没有）
-applicant_name / applicant_gender(男|女) / applicant_phone / applicant_id_no / applicant_address: 劳动者本人的姓名、性别、电话、身份证号、住址（用户说了才输出）
-company_address / legal_rep: 公司地址、法定代表人姓名（用户说了才输出）
-company_offer: 公司提出给劳动者的补偿或赔偿总金额（数字，元）；只在用户说了公司开的价时输出，用户自己想要的金额不算
-user_claims: 数组，用户自己已经得出的主张（比如问过别的 AI 或律师），每项 {"claim": illegal_termination（违法解除赔偿金/2N）|economic_compensation（经济补偿/N）|notice_pay（代通知金/N+1 里的 1）|double_wage（未签合同二倍工资）|unpaid_wages（拖欠工资）|reinstatement（恢复劳动关系）, "amount": 用户自己说的金额数字或 null}；用户没提自己的主张就不输出
-other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|subcontract（挂靠、包工头、违法转包分包）`;
 
   // evidenceOptions：补正时传入证据清单，模型顺带说出用户提到了哪些证据
   function owedDetail(arr) {
@@ -78,15 +58,7 @@ other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury
   async function extract(text, facts, currentSlot, evidenceOptions) {
     const sample = await samplePromise;
     if (sample) {
-      const prompt = `你是劳动争议咨询助手，只做一件事：从劳动者的话里抽取事实，输出 JSON。
-今天是 ${today()}。相对时间（上个月、去年）换算成具体日期。
-只输出用户明确说了或能直接推出的字段，没提到的不要输出，不要猜。不要给法律结论，不要算金额。
-${currentSlot ? `刚才问用户的问题是：「${currentSlot.ask}」（对应字段 ${currentSlot.key}）。\n` : ''}已知事实：${JSON.stringify(facts)}
-字段与取值：
-${SLOT_SCHEMA}
-${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据，只能从这个清单里选：${evidenceOptions.join('、')}\n输出格式：{"facts": {...}, "evidence": [...]}` : '输出格式：{"facts": {...}}'}
-
-用户说：${text}`;
+      const prompt = F.extractPrompt(text, facts, today(), currentSlot, evidenceOptions);
       try {
         const r = await sample.json(prompt, { modelTier: 'quick' });
         model.status = serverModel ? '服务器模型（境内）' : 'Claude';

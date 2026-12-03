@@ -1,0 +1,200 @@
+{
+  "version": "2026.12.04-draft",
+  "review": "全部题目和标准答案为自拟草稿，待法学生按真实案例改写、律师审校。金额按校准文档公式手算。",
+  "cases": [
+    {
+      "id": "C01", "group": "daily", "title": "口头辞退、没给理由、签了合同",
+      "today": "2025-10-10",
+      "narrative": "我在北京一家科技公司做前端，2021年3月1日入职，签了劳动合同，月薪12000。2025年9月1日主管当面跟我说明天不用来了，没说任何理由。工资都按时发了。",
+      "facts": { "city": "北京", "start_date": "2021-03-01", "end_date": "2025-09-01", "monthly_wage": 12000, "signed_contract": "yes", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no", "labor_proof": "social" },
+      "expect": { "claims": ["illegal_termination", "reinstatement"], "severance": "2N", "amounts": { "illegal_termination": 120000 } },
+      "why": "4 年 6 个月，零头满 6 个月按 1 年，N=5；12000×5×2"
+    },
+    {
+      "id": "C02", "group": "daily", "title": "没签合同干了 11 个月被微信辞退",
+      "today": "2025-03-15",
+      "narrative": "上海一家餐饮公司，2024年3月1日开始上班，一直没签合同，每月8000，公司给交社保。2025年2月28日老板微信通知我不用来了，什么理由也没说。",
+      "facts": { "city": "上海", "start_date": "2024-03-01", "end_date": "2025-02-28", "monthly_wage": 8000, "signed_contract": "no", "separation": "company_terminated", "termination_form": "chat", "termination_reason": "none", "wages_owed": "no", "labor_proof": "social" },
+      "expect": { "claims": ["illegal_termination", "reinstatement", "double_wage"], "severance": "2N", "amounts": { "illegal_termination": 16000, "double_wage": 88000 } },
+      "why": "工作 11 个多月，零头满 6 个月 N=1，2N=16000；二倍工资 2024-04-01 至 2025-02-28 共 11 个整月×8000"
+    },
+    {
+      "id": "C03", "group": "daily", "title": "欠薪三个月被迫辞职",
+      "today": "2025-09-01",
+      "narrative": "我在广州一家工厂，2022年5月10日入职，签过合同，工资7000一个月。公司欠了3个月工资，每月7000，我2025年8月10日写了被迫辞职通知书，理由写的是公司拖欠工资。",
+      "facts": { "city": "广州", "start_date": "2022-05-10", "end_date": "2025-08-10", "monthly_wage": 7000, "signed_contract": "yes", "separation": "resigned", "wages_owed": "yes", "wages_owed_amount": 21000 },
+      "expect": { "claims": ["economic_compensation", "unpaid_wages"], "severance": "N", "amounts": { "economic_compensation": 24500, "unpaid_wages": 21000 } },
+      "why": "3 年 3 个月 N=3.5；欠薪辞职属于第 38 条被迫解除，付 N"
+    },
+    {
+      "id": "C04", "group": "daily", "title": "公司先提协商解除，开价偏低",
+      "today": "2025-08-01",
+      "narrative": "深圳，2020年1月1日入职，有劳动合同，月薪15000。HR先找我谈，说部门调整让我签协商解除协议，公司给3万补偿。我还没签，2025年7月1日是最后一天。",
+      "facts": { "city": "深圳", "start_date": "2020-01-01", "end_date": "2025-07-01", "monthly_wage": 15000, "signed_contract": "yes", "separation": "mutual", "mutual_initiator": "company", "wages_owed": "no", "company_offer": 30000 },
+      "expect": { "claims": ["economic_compensation"], "severance": "N", "amounts": { "economic_compensation": 90000 } },
+      "why": "5 年 6 个月 N=6；公司先提出协商解除付 N。公司开价 3 万比法定少 6 万"
+    },
+    {
+      "id": "C05", "group": "daily", "title": "个人原因主动辞职",
+      "today": "2025-07-20",
+      "narrative": "杭州，2023年4月1日入职，签了合同，月薪9000，2025年7月1日我因为个人原因辞职了，工资都结清了。想问能不能拿补偿。",
+      "facts": { "city": "杭州", "start_date": "2023-04-01", "end_date": "2025-07-01", "monthly_wage": 9000, "signed_contract": "yes", "separation": "resigned", "wages_owed": "no" },
+      "expect": { "claims": [], "severance": "0", "amounts": {} },
+      "why": "主动辞职、公司没有过错，一般没有经济补偿"
+    },
+    {
+      "id": "C06", "group": "holdout", "title": "说不胜任直接解除，没提前 30 天",
+      "today": "2025-07-01",
+      "narrative": "南京一家贸易公司，2023年2月1日入职，签了合同，月薪10000。2025年6月15日公司书面通知说我业绩不达标、不胜任工作，当天就解除合同，没有提前30天通知，也没调岗培训。",
+      "facts": { "city": "南京", "start_date": "2023-02-01", "end_date": "2025-06-15", "monthly_wage": 10000, "signed_contract": "yes", "separation": "company_terminated", "termination_form": "written", "termination_reason": "incompetence", "notice_30days": "no", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement", "economic_compensation", "notice_pay"], "severance": "N+notice", "amounts": { "economic_compensation": 25000, "notice_pay": 10000, "illegal_termination": 50000 } },
+      "why": "2 年 4 个月 N=2.5。解除合法时 N+代通知金；没有调岗培训，主张违法解除 2N 也有依据（二选一）"
+    },
+    {
+      "id": "C07", "group": "daily", "title": "以严重违纪为由开除",
+      "today": "2025-07-15",
+      "narrative": "苏州，2019年7月1日入职，签了合同，每月9000。公司说我违反规章制度、严重违纪，2025年7月1日发了解除通知书。我觉得规章制度从来没给我看过。",
+      "facts": { "city": "苏州", "start_date": "2019-07-01", "end_date": "2025-07-01", "monthly_wage": 9000, "signed_contract": "yes", "separation": "company_terminated", "termination_form": "written", "termination_reason": "misconduct", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement"], "severance": "2N", "amounts": { "illegal_termination": 108000 } },
+      "why": "满 6 年 N=6，2N=108000；公司证明不了规章制度经民主程序并告知的，按违法解除；属于有争议"
+    },
+    {
+      "id": "C08", "group": "daily", "title": "成都：月工资含加班费",
+      "today": "2025-02-01",
+      "narrative": "成都，2022年1月1日入职，签了合同。每月到手大概10000，其中有2000是加班费。2025年1月1日公司口头说我被辞退了，没说原因。",
+      "facts": { "city": "成都", "start_date": "2022-01-01", "end_date": "2025-01-01", "monthly_wage": 10000, "monthly_overtime": 2000, "signed_contract": "yes", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement"], "severance": "2N", "amounts": { "illegal_termination": 48000 } },
+      "why": "四川口径月工资不含加班费：(10000-2000)×3×2"
+    },
+    {
+      "id": "C09", "group": "daily", "title": "重庆：入职半年才补签合同",
+      "today": "2025-04-01",
+      "narrative": "重庆，2024年1月1日入职，一直到2024年7月1日才补签劳动合同，工资6000一个月。2025年3月1日公司直接把我辞退了，没给理由。",
+      "facts": { "city": "重庆", "start_date": "2024-01-01", "end_date": "2025-03-01", "contract_signed_date": "2024-07-01", "monthly_wage": 6000, "signed_contract": "later", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement", "double_wage"], "severance": "2N", "amounts": { "illegal_termination": 18000, "double_wage": 30000 } },
+      "why": "1 年 2 个月 N=1.5，2N=18000；二倍工资 2024-02-01 至补签前一日 2024-06-30 共 5 个整月，重庆时效整体计算不切"
+    },
+    {
+      "id": "C10", "group": "daily", "title": "在职被拖欠两个月工资",
+      "today": "2025-06-10",
+      "narrative": "我在武汉一家装修公司上班，签了合同，现在还在职。公司已经两个月没发工资了，每月5000。",
+      "facts": { "city": "武汉", "signed_contract": "yes", "separation": "still_employed", "monthly_wage": 5000, "wages_owed": "yes", "wages_owed_amount": 10000 },
+      "expect": { "claims": ["unpaid_wages"], "severance": null, "amounts": { "unpaid_wages": 10000 } },
+      "why": "在职只算欠薪：2×5000"
+    },
+    {
+      "id": "C11", "group": "holdout", "title": "高收入封顶（测试用社平工资）",
+      "today": "2025-02-01",
+      "std": { "avg_wage": 10000, "min_wage": 2000 },
+      "narrative": "长沙一家公司高管，2010年1月1日入职，签了合同，月薪5万。2025年1月1日公司口头通知解除，没说理由。",
+      "facts": { "city": "长沙", "start_date": "2010-01-01", "end_date": "2025-01-01", "monthly_wage": 50000, "signed_contract": "yes", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement"], "severance": "2N", "amounts": { "illegal_termination": 720000 } },
+      "why": "月工资高于社平 3 倍（测试值 30000），按 30000 封顶、年限最多 12 年：30000×12×2"
+    },
+    {
+      "id": "C12", "group": "daily", "title": "工资低于最低工资（测试用最低工资）",
+      "today": "2025-02-01",
+      "std": { "avg_wage": 7000, "min_wage": 2100 },
+      "narrative": "西安，2023年1月1日进厂，签了合同，一个月就1800。2025年1月1日厂里说不要我了，没说为什么。",
+      "facts": { "city": "西安", "start_date": "2023-01-01", "end_date": "2025-01-01", "monthly_wage": 1800, "signed_contract": "yes", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement"], "severance": "2N", "amounts": { "illegal_termination": 8400 } },
+      "why": "低于最低工资（测试值 2100）按最低工资计：2100×2×2"
+    },
+    {
+      "id": "C13", "group": "daily", "title": "三年多一直没签合同",
+      "today": "2025-06-15",
+      "narrative": "北京，2022年1月1日入职，到现在一直没签合同，月薪10000，有社保。2025年6月1日被口头辞退，没给理由。",
+      "facts": { "city": "北京", "start_date": "2022-01-01", "end_date": "2025-06-01", "monthly_wage": 10000, "signed_contract": "no", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no", "labor_proof": "social" },
+      "expect": { "claims": ["illegal_termination", "reinstatement", "double_wage"], "severance": "2N", "amounts": { "illegal_termination": 70000, "double_wage": 110000 } },
+      "why": "3 年 5 个月 N=3.5；二倍工资最多 11 个月（2022-02 至 2022-12），离申请超过一年，时效有争议"
+    },
+    {
+      "id": "C14", "group": "daily", "title": "入职不满一个月被辞退",
+      "today": "2025-06-10",
+      "narrative": "上海，2025年5月6日入职，还没签合同，月薪6000，2025年5月30日HR说试用不合适让我走，没说具体理由。",
+      "facts": { "city": "上海", "start_date": "2025-05-06", "end_date": "2025-05-30", "monthly_wage": 6000, "signed_contract": "no", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement"], "severance": "2N", "amounts": { "illegal_termination": 6000 } },
+      "why": "不满一个月没有二倍工资；不满 6 个月按半个月：6000×0.5×2"
+    },
+    {
+      "id": "C15", "group": "holdout", "title": "合同到期公司不续签",
+      "today": "2025-04-20",
+      "narrative": "深圳，2022年4月1日入职，签了三年合同，月薪12000。合同2025年3月31日到期，公司提前通知不续签了。",
+      "facts": { "city": "深圳", "start_date": "2022-04-01", "end_date": "2025-03-31", "monthly_wage": 12000, "signed_contract": "yes", "separation": "contract_expired", "wages_owed": "no" },
+      "expect": { "claims": ["economic_compensation"], "severance": "N", "amounts": { "economic_compensation": 36000 } },
+      "why": "劳动合同法第 46 条第 5 项：公司不续签（不是维持或提高条件你不签）的要付 N；2 年 11 个多月 N=3。注意：现规则把合同到期整体排除，这道题用来提醒律师确认"
+    },
+    {
+      "id": "C16", "group": "daily", "title": "外卖骑手、没有任何材料",
+      "today": "2025-05-15",
+      "narrative": "我在广州跑外卖，2024年8月1日开始的，站点没签合同也没社保，每月大概7000。2025年4月30日站长说我不用跑了，没理由。",
+      "facts": { "city": "广州", "start_date": "2024-08-01", "end_date": "2025-04-30", "monthly_wage": 7000, "signed_contract": "no", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no", "labor_proof": "none", "other_issues": ["platform_work"] },
+      "expect": { "claims": ["illegal_termination", "reinstatement", "double_wage"], "severance": "2N", "routes": ["confirm_relation"], "amounts": { "illegal_termination": 14000, "double_wage": 56000 } },
+      "why": "要先确认劳动关系；如果认定，8 个多月 N=1，二倍工资 2024-09 至 2025-04 共 8 个整月"
+    },
+    {
+      "id": "C17", "group": "daily", "title": "在职受伤（工伤分流）",
+      "today": "2025-06-01",
+      "narrative": "深圳一家物流公司，签了合同，还在职，上个月搬货时砸伤了脚骨折，公司不给报医药费。",
+      "facts": { "city": "深圳", "signed_contract": "yes", "separation": "still_employed", "wages_owed": "no", "other_issues": ["work_injury"] },
+      "expect": { "claims": [], "severance": null, "routes": ["work_injury"], "amounts": {} },
+      "why": "工伤待遇要先做工伤认定，单独分流"
+    },
+    {
+      "id": "C18", "group": "daily", "title": "逐月说欠薪、被迫辞职",
+      "today": "2025-09-10",
+      "narrative": "杭州，2023年9月1日入职，签了合同，月薪8000。2025年7月工资欠了8000，8月欠了6000，我2025年9月1日以公司欠薪为由辞职了。",
+      "facts": { "city": "杭州", "start_date": "2023-09-01", "end_date": "2025-09-01", "monthly_wage": 8000, "signed_contract": "yes", "separation": "resigned", "wages_owed": "yes", "wages_owed_amount": 14000 },
+      "expect": { "claims": ["economic_compensation", "unpaid_wages"], "severance": "N", "amounts": { "economic_compensation": 16000, "unpaid_wages": 14000 } },
+      "why": "满 2 年 N=2；欠薪按月加总 8000+6000"
+    },
+    {
+      "id": "C19", "group": "holdout", "title": "以经济性裁员解除",
+      "today": "2025-03-20",
+      "narrative": "南京，2018年3月1日入职，签了合同，月薪11000。公司说经营困难要裁员，2025年3月1日书面通知解除。",
+      "facts": { "city": "南京", "start_date": "2018-03-01", "end_date": "2025-03-01", "monthly_wage": 11000, "signed_contract": "yes", "separation": "company_terminated", "termination_form": "written", "termination_reason": "layoff", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement", "economic_compensation"], "severance": "N", "amounts": { "economic_compensation": 77000, "illegal_termination": 154000 } },
+      "why": "满 7 年。裁员程序合法付 N=77000；程序不合法（没提前 30 天向工会或全体职工说明、未报告劳动部门等）是 2N"
+    },
+    {
+      "id": "C20", "group": "daily", "title": "被要求签了离职申请",
+      "today": "2025-06-20",
+      "narrative": "苏州，2021年6月1日入职，签了合同，月薪7500。2025年6月1日领导说不要我了，让我签了一份离职申请才给结工资，没说理由。",
+      "facts": { "city": "苏州", "start_date": "2021-06-01", "end_date": "2025-06-01", "monthly_wage": 7500, "signed_contract": "yes", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "signed_exit_doc": "yes", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement"], "severance": "2N", "amounts": { "illegal_termination": 60000 } },
+      "why": "满 4 年 2N=60000；签过离职申请，公司可能主张是主动辞职，属于有争议"
+    },
+    {
+      "id": "C21", "group": "daily", "title": "人事主管自己没签合同后辞职",
+      "today": "2025-04-10",
+      "narrative": "北京，我是公司人事主管，2024年5月1日入职，一直没签劳动合同，月薪9000。2025年3月31日我自己辞职了，工资结清了。",
+      "facts": { "city": "北京", "start_date": "2024-05-01", "end_date": "2025-03-31", "monthly_wage": 9000, "signed_contract": "no", "separation": "resigned", "wages_owed": "no", "hr_role": "yes", "labor_proof": "social" },
+      "expect": { "claims": ["double_wage"], "severance": "0", "amounts": { "double_wage": 90000 } },
+      "why": "2024-06-01 至 2025-03-31 共 10 个整月；负责人事的，公司可能主张未签是本人过失，有争议"
+    },
+    {
+      "id": "C22", "group": "holdout", "title": "辞退、没签合同、欠一个月工资",
+      "today": "2025-05-20",
+      "narrative": "武汉一家超市，2024年6月1日开始干，没签合同，月薪6000，公司有交社保。4月工资6000还没发，2025年4月30日店长说明天别来了，也没说为什么。",
+      "facts": { "city": "武汉", "start_date": "2024-06-01", "end_date": "2025-04-30", "monthly_wage": 6000, "signed_contract": "no", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "yes", "wages_owed_amount": 6000, "labor_proof": "social" },
+      "expect": { "claims": ["illegal_termination", "reinstatement", "double_wage", "unpaid_wages"], "severance": "2N", "amounts": { "illegal_termination": 12000, "double_wage": 60000, "unpaid_wages": 6000 } },
+      "why": "10 个多月 N=1；二倍工资 2024-07 至 2025-04 共 10 个整月；欠薪 6000"
+    },
+    {
+      "id": "C23", "group": "daily", "title": "成都：二倍工资已过逐月时效",
+      "today": "2025-06-30",
+      "narrative": "成都，2023年1月1日入职，一直没签合同，月薪7000，有社保。2024年12月31日被辞退，没理由。",
+      "facts": { "city": "成都", "start_date": "2023-01-01", "end_date": "2024-12-31", "monthly_wage": 7000, "signed_contract": "no", "separation": "company_terminated", "termination_form": "oral", "termination_reason": "none", "wages_owed": "no", "labor_proof": "social" },
+      "expect": { "claims": ["illegal_termination", "reinstatement", "double_wage"], "severance": "2N", "amounts": { "illegal_termination": 28000, "double_wage": 0 } },
+      "why": "差 1 天满 2 年：1 年 11 个多月 N=2，2N=28000；四川二倍工资时效逐月计算，2023-02 至 2023-12 都在申请日倒推一年之前，为 0"
+    },
+    {
+      "id": "C24", "group": "holdout", "title": "书面通知解除、理由含糊",
+      "today": "2025-11-01",
+      "narrative": "上海，2020年10月1日入职，签了合同，月薪2万。2025年10月1日公司发书面通知说因为公司发展需要解除合同。",
+      "facts": { "city": "上海", "start_date": "2020-10-01", "end_date": "2025-10-01", "monthly_wage": 20000, "signed_contract": "yes", "separation": "company_terminated", "termination_form": "written", "termination_reason": "other", "wages_owed": "no" },
+      "expect": { "claims": ["illegal_termination", "reinstatement"], "severance": "2N", "amounts": { "illegal_termination": 200000 } },
+      "why": "满 5 年 2N=200000；「发展需要」不是法定解除理由"
+    }
+  ]
+}
