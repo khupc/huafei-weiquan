@@ -313,7 +313,9 @@
       if (!isNaN(months)) out.start_date = addMonths(end, -months);
     }
 
-    if (/加班/.test(t)) issues.push('overtime');
+    const ot = t.match(/(?:其中|里面|含|包括)[^\d，。]{0,6}(\d+(?:\.\d+)?)[^，。\d]{0,4}加班费/) || t.match(/加班费(?:每月|一个月|大概|有|是)*(\d+(?:\.\d+)?)/);
+    if (ot && out.monthly_wage && +ot[1] < out.monthly_wage) out.monthly_overtime = +ot[1];
+    if (/加班/.test(t) && !out.monthly_overtime) issues.push('overtime');
     if (/年假/.test(t)) issues.push('annual_leave');
     // 社保：说没交才算一个问题；说交了的，是证明劳动关系的材料
     if (/(没|没有|未|不|少|断)(给我)?(交|缴|买)(过)?(社保|五险)|(社保|五险)[^，。]{0,4}(没|没有|未|不)(交|缴|买)|没有?(社保|五险)/.test(t)) issues.push('social_insurance');
@@ -349,6 +351,7 @@ separation: company_terminated|resigned|mutual|contract_expired|still_employed
 start_date / end_date / contract_signed_date: YYYY-MM-DD（只知道月份就写该月 01 日）
 monthly_wage / wages_owed_amount: 数字（元）；wages_owed_amount 只在用户直接说了欠薪总数时输出
 wages_owed_months / wages_owed_per_month: 用户按月说欠薪时（如「欠了 3 个月，每月 9000」）分别输出月数和每月金额，不要自己相乘
+monthly_overtime: 数字（元），用户说月工资里每月有多少是加班费时输出
 wages_owed_detail: 用户逐月说了欠多少时输出数组 [{"month":"YYYY-MM","amount":数字}]，不要自己加总
 signed_contract: yes|no|later（later=入职很久后补签）
 termination_form: written|chat|oral

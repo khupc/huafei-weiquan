@@ -38,7 +38,7 @@ function normalize(obj, text) {
   for (const [k, v] of Object.entries(obj || {})) {
     if (k === 'other_issues' && Array.isArray(v)) { const xs = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x)); if (xs.length) out[k] = xs; continue; }
     if (k === 'wages_owed_detail' && Array.isArray(v)) { out[k] = v; continue; }
-    const s = F.SLOTS[k];
+    const s = F.SLOTS[k] || (k === 'monthly_overtime' && F.PARAM_SLOTS[k]);
     if (!s || v === null || v === '') continue;
     if (s.type === 'choice' && !s.options.some(o => o.value === v)) continue;
     if (s.type === 'number') { const n = +String(v).replace(/[,，元]/g, ''); if (n > 0) out[k] = n; continue; }

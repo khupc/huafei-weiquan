@@ -81,7 +81,7 @@
     const out = {};
     for (const [k, v] of Object.entries(obj)) {
       if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x)); continue; }
-      const s = F.SLOTS[k];
+      const s = F.SLOTS[k] || (k === 'monthly_overtime' && F.PARAM_SLOTS[k]);   // 月工资里的加班费：口述里说了就带上（待确认）
       if (!s || v === null || v === '') continue;
       if (s.type === 'choice' && !s.options.some(o => o.value === v)) continue;
       if (s.type === 'number') { const n = +v; if (!isNaN(n) && n > 0) out[k] = n; continue; }
@@ -342,11 +342,11 @@
       }, { immediate: true });
 
       function recapOf(keys) {
-        return keys.filter(k => F.SLOTS[k]).map(k => `${F.SLOTS[k].label}：${display(k, st.facts[k])}`).join('；');
+        return keys.filter(k => F.SLOTS[k] || F.PARAM_SLOTS[k]).map(k => `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).join('；');
       }
       function display(k, v) {
         if (v == null || v === '') return '未填';
-        const s = F.SLOTS[k];
+        const s = F.SLOTS[k] || F.PARAM_SLOTS[k];
         if (s && s.type === 'number') return E.yuan(+v) + ' 元';
         return labelOf(k, v);
       }
