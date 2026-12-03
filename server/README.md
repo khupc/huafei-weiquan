@@ -42,6 +42,14 @@ TEST_DATABASE_URL=postgres://la:la@localhost/la_test npm test
 
 ## 部署到阿里云轻量应用服务器
 
+**省事的办法**：服务器买好以后，在阿里云控制台打开网页终端，切到 root，运行下面这条命令，下面第 3 到第 9 步就会自动完成：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/khupc/huafei-weiquan/main/server/install.sh -o install.sh && bash install.sh
+```
+
+脚本会问你要域名和百炼 API-KEY。手动部署的话，按下面的步骤来：
+
 1. **买服务器**：选中国内地地域，系统选 Ubuntu 24.04，最低配置就够用。
 2. **办备案**：在阿里云控制台用个人名义办 ICP 备案。网站名称取中性的，不要带「法律」「仲裁」。备案通过前域名不能解析到这台服务器。
 3. **装软件**：安装 Node 22、PostgreSQL 16、Nginx。
