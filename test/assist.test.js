@@ -34,7 +34,7 @@ test('风险：两处原话都要在记录里，代码风险用模板', () => {
   assert.strictEqual(r.length, 1);
   const c = A.codeRisks({ eligibility: { items: [{ label: '时效', status: 'risk', daysLeft: 12, note: '还剩 12 天' }] }, asks: [], claims: [{ title: '违法解除', tier: '需补证', toSolid: ['补上「解除」类证据'] }] });
   assert.match(c[0].title, /12 天/);
-  assert.match(c[1].text, /解除/);
+  assert.strictEqual(c.length, 1);   // 请求的补证和争议点只在请求明细里列，不在风险提醒里重复
 });
 
 test('证据时间线：按材料日期排，读不到日期的放最后，重复的不算', () => {

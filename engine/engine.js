@@ -308,7 +308,9 @@
       claims.push({
         id, title: def.title, tier, elements, disputes, toSolid, calc,
         laws: def.laws.map(l => ({ id: l, ...R.LAWS[l] })), ref: def.ref,
-        exclusive_with: def.exclusive_with, defenses: R.DEFENSES[id] || [],
+        exclusive_with: def.exclusive_with,
+        // 你已经回答过、答案对你有利的（如没签过离职文件），这条对方说法不再列出，少看几条
+        defenses: (R.DEFENSES[id] || []).filter(d => !d.hide_when || !Object.entries(d.hide_when).every(([k, v]) => facts[k] === v)),
         summary: summarize(id, facts, tier),
       });
     }

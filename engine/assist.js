@@ -102,10 +102,7 @@
     const lim = (x.eligibility && x.eligibility.items || []).find(i => i.label === '时效');
     if (lim && lim.status === 'risk') out.push({ level: 'high', title: lim.daysLeft != null && lim.daysLeft >= 0 ? `离申请截止只剩 ${lim.daysLeft} 天` : '可能已经过了 1 年申请期', text: lim.note });
     for (const a of x.asks || []) out.push({ level: 'high', title: `「${a.label}」有两个说法`, text: `${(a.values || []).map(v => `${x.display ? x.display(a.key, v.v) : v.v}（${v.source}）`).join(' / ')}。请在页面上方选以哪个为准，选错会影响金额或能不能主张。` });
-    for (const c of x.claims || []) {
-      if (c.tier === '需补证') out.push({ level: 'mid', title: `${c.title}：还差一步`, text: (c.toSolid || []).length ? `${c.toSolid.join('；')}。没有这些，仲裁员可能不认。` : '关键证据还没勾选或上传，先补上再交。' });
-      if (c.tier === '有争议') out.push({ level: 'mid', title: `${c.title}：有争议点`, text: (c.disputes || []).join('；') });
-    }
+    // 各项请求「还差什么证据」「争议点」在报告页的请求明细里已经逐项列出，这里不再重复
     return out;
   }
   function riskPrompt(record) {

@@ -329,22 +329,20 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <div v-for="i in eligible.items" :key="i.label" class="calc-line"><b :class="{ ok: 'ok', risk: 'need', route: 'no', info: 'partial' }[i.status]">{{ { ok: '✓', risk: '!', route: '→', info: '·' }[i.status] }} {{ i.label }}</b><span class="formula">{{ i.note }}</span></div>
         <p class="sub">劳动仲裁不收费，也不是必须先调解，可以直接申请（调解仲裁法第 5、53 条）。</p>
       </section>
-      <div v-if="analysis.limitation" :class="analysis.limitation.expired ? 'danger' : 'warn'">
-        <template v-if="!analysis.limitation.expired">仲裁时效：距离离职已过 {{ analysis.limitation.days }} 天，一般需在 {{ analysis.limitation.deadline }} 前申请。</template>
-        <template v-else>距离离职已过 {{ analysis.limitation.days }} 天，超过了一年的仲裁时效。仍可以申请，但公司可能提出时效抗辩；如果向公司讨要过、向有关部门求助过，这些记录能中断时效，请保留。</template>
-      </div>
+      <!-- 时效（含超过一年的提示）在上面「能不能申请」里已经写了，不再重复 -->
       <section v-for="r in analysis.routes" :key="r.id" class="card stack route">
         <h3>{{ r.title }}：需要单独处理 <span class="pending">{{ r.review }}</span></h3>
         <p class="sub">{{ r.why }}</p>
         <p class="sub"><b>建议：</b>{{ r.next }}</p>
       </section>
-      <section v-if="analysis.severance && analysis.severance.why" class="card stack">
+      <!-- 各项请求卡片已经写了补偿类型；只有「一般没有补偿」时单独说明原因 -->
+      <section v-if="analysis.severance && analysis.severance.type === '0'" class="card stack">
         <h3>按你说的离职方式：{{ {'2N': '违法解除赔偿金 2N', N: '经济补偿 N', 'N+notice': '经济补偿 N + 代通知金', '0': '一般没有经济补偿'}[analysis.severance.type] || '还要补充事实' }}</h3>
         <p class="sub">{{ analysis.severance.why }}</p>
       </section>
       <section class="card">
         <h2>你可以主张这些</h2>
-        <p class="sub">一个案子可以同时主张多项。下面是根据你说的事实对照法条列出的请求，每项单独标把握程度，勾选要主张的，金额在下一步算。</p>
+        <p class="sub">勾选要主张的，可以多选，金额下一步算。</p>
       </section>
       <p v-if="!analysis.claims.length" class="card sub">按目前的事实，还没有首批支持的请求（违法解除、拖欠工资、未签合同二倍工资）成立。可以回去补充事实。</p>
       <article v-for="c in analysis.claims" :key="c.id" class="claim" :class="{on: st.selected.includes(c.id)}">
@@ -354,7 +352,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <span class="tier" :class="tierClass(c.tier)">{{ c.tier }}</span>
         </header>
         <div class="els">
-          <div v-for="e in c.elements" :key="e.key" class="el"><span>{{ e.label }}</span><span :class="statusClass(e.status)">{{ e.status }}</span></div>
+          <div v-for="e in c.elements.filter(e => e.status !== '已满足')" :key="e.key" class="el"><span>{{ e.label }}</span><span :class="statusClass(e.status)">{{ e.status }}</span></div>
+          <div v-if="c.elements.every(e => e.status === '已满足')" class="el"><span>构成条件</span><span class="ok">都满足</span></div>
         </div>
         <div v-if="claimCheck.amounts[c.id]" class="row"><span class="sub grow">你自己算的</span><span>{{ E.yuan(claimCheck.amounts[c.id].mine) }} 元</span></div>
         <div v-if="claimCheck.amounts[c.id] && !pendingKeys.length && !claimCheck.amounts[c.id].same && claimCheck.amounts[c.id].code != null" class="warn">和按法定公式算的不一样，请在测算页对照公式核对月工资、工作年限等参数。</div>
@@ -379,7 +378,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     <template v-if="st.page === 'P3'">
       <section class="card stack">
         <h2>金额测算</h2>
-        <p class="sub">金额全部由代码按固定公式计算，AI 不参与算数。改任何参数都会马上重算。这里的数是「可主张」的数额，不等于最终能拿到的。</p>
+        <p class="sub">金额由程序按法定公式算，AI 不参与；改参数马上重算。这是可主张的数，不等于最终拿到的。</p>
         <div v-if="pendingKeys.length" class="warn stack">
           <span>下面这些是 AI 从你的话或材料里读出来的，请核对，确认后才算金额：<b>{{ pendingKeys.map(k => (F.SLOTS[k] || F.PARAM_SLOTS[k]).label + ' ' + display(k, st.facts[k])).join('、') }}</b></span>
           <button id="confirm-params" class="btn" @click="confirmParams">核对无误，确认</button>
