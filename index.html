@@ -512,11 +512,11 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     <template v-if="st.page === 'P5'">
       <section class="card">
         <h2>证据清单</h2>
-        <p class="sub">只列和你选的请求有关的证据。点一下就勾上，并可以上传照片：{{ imgCaps.ok ? '我会读出上面的信息，自动记下，写申请书时不用再填。' : '当前环境不能识别图片，照片只做附件。' }}勾选会更新报告里的分档。</p>
+        <p class="sub">点一下勾上，可以传照片{{ imgCaps.ok ? '，我读出上面的信息自动记下' : '（当前环境不能识别图片，照片只做附件）' }}。</p>
       </section>
       <section class="card stack" id="supplement">
         <h2>还有什么想补充的？</h2>
-        <p class="sub">看了报告和对方可能的说法，想到什么直接说：当时的经过、对方说过的话、手上还有什么证据，都可以。不用一条条对应，我会读出新的事实、勾上你提到的证据，再重新分析。</p>
+        <p class="sub">想到什么直接说：经过、对方说过的话、手上的证据都行，不用逐条对应，我会重新分析。</p>
         <div v-if="!st.supplements.length" class="row"><button v-for="q in guideQs" :key="q" class="chip" @click="ui.focusQ = q">{{ q }}</button></div>
         <p v-if="ui.focusQ" class="sub">{{ ui.focusQ }} 直接在下面说就行。</p>
         <div v-for="(m, i) in st.supplements" :key="i" class="stack">
@@ -549,7 +549,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <!-- 当事人材料：和证据一起传，申请书的当事人信息由这里自动填，不留到最后 -->
       <section class="card stack" id="party-docs">
         <h3>双方身份材料</h3>
-        <p class="sub">申请书要写清双方信息，仲裁委立案也要身份证复印件。在这里一起传，申请书里的当事人信息会自动填好。身份证信息只用来填申请书，只存在这台设备上。</p>
+        <p class="sub">传身份证和营业执照，申请书里的双方信息自动填好。身份证信息只用来填申请书，只存在这台设备上。</p>
         <div class="row">
           <button class="chip" :class="{on: partyDone.applicant}" @click="upload('id_card', '身份证', 'party|身份证')">你的身份证{{ files['party|身份证'] ? ' · ' + files['party|身份证'].length + ' 个文件' : '' }}</button>
           <button class="chip" :class="{on: partyDone.respondent}" @click="upload('license', '营业执照', 'party|营业执照')">公司营业执照{{ files['party|营业执照'] ? ' · ' + files['party|营业执照'].length + ' 个文件' : '' }}</button>
