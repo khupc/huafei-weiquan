@@ -31,6 +31,27 @@
 
 后端不记录提示词的内容，出错时只记下模型名和错误码。AI 提取类事件会记下当时用的是哪个模型。
 
+## 录音转写 `/api/asr`
+
+用户在对话或证据页直接传录音时，浏览器先把录音解码、转成 16kHz 单声道，切成 3 分钟一段 WAV（`web/audio.js`），逐段发到这里；后端转给语音识别服务，拿回文字。文字再走 `/api/model` 抽事实、摘原话（原话由代码核对必须出现在文字稿里）。转写和整理分开，所以文字模型换成 DeepSeek 这类不会听音频的模型也照样能用。
+
+| 环境变量 | 作用 | 默认 |
+| --- | --- | --- |
+| `ASR_PROVIDER` | `dashscope`：百炼（OpenAI 兼容的 chat/completions + input_audio）；`openai`：任何 OpenAI 式 `/audio/transcriptions` 上传接口 | `dashscope` |
+| `ASR_BASE_URL` | 接口地址 | 百炼同 `MODEL_BASE_URL` |
+| `ASR_API_KEY` | 密钥 | 百炼沿用 `MODEL_API_KEY`；换别家必须单独填，不会把百炼密钥发出去 |
+| `ASR_MODEL` | 模型名 | 百炼 `qwen3-asr-flash` |
+| `ASR_RATE_PER_HOUR` | 每个 IP 每小时最多转几段（每段 3 分钟） | `40` |
+
+换服务的写法（改完先用一段录音试一下）：
+
+- 智谱：`ASR_PROVIDER=openai ASR_BASE_URL=https://open.bigmodel.cn/api/paas/v4 ASR_MODEL=glm-asr`
+- 硅基流动：`ASR_PROVIDER=openai ASR_BASE_URL=https://api.siliconflow.cn/v1 ASR_MODEL=FunAudioLLM/SenseVoiceSmall`
+- 自己部署（Whisper / SenseVoice 的 OpenAI 兼容服务，录音不出服务器）：`ASR_PROVIDER=openai ASR_BASE_URL=http://127.0.0.1:9000/v1 ASR_MODEL=<服务里的模型名> ASR_API_KEY=任意值`
+- OpenAI：`ASR_PROVIDER=openai ASR_BASE_URL=https://api.openai.com/v1 ASR_MODEL=gpt-4o-mini-transcribe`（境外服务，录音出境，正式上线前不建议）
+
+**隐私**：录音只在内存里转发，不写磁盘、不进数据库、不记日志，出错时只记模型名和错误码。转出的文字回到用户手机，和其他案件记录一样只存在本机（勾了「保存到云端」才上服务器），删除案件时一起删掉。微信语音（amr/silk）浏览器解不了，页面会提示用户先「转文字」或导出成 m4a/mp3。
+
 ## 本地运行与测试
 
 ```bash
@@ -62,6 +83,6 @@ curl -fsSL https://raw.githubusercontent.com/khupc/huafei-weiquan/main/server/in
 
 ## 还没做的
 
-- **录音转文字**：部署到自己的服务器后，页面自带的语音输入就用不了了，话筒按钮会隐藏。以后可以接百炼的语音识别。
+- **话筒听写**：部署到自己的服务器后，页面自带的语音输入（话筒按钮）用不了，会隐藏；直接传录音走上面的 `/api/asr`。
 - **自动清理**：结案约 1 年后自动删除身份信息。
 - **其他事件**：文书生成和风险提醒事件，以及律师复盘后台。

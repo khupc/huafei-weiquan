@@ -7,17 +7,20 @@
 //   PUT    /api/cases/:id/consent     改「是否用于改进产品」
 //   DELETE /api/cases/:id             一键删除：案件、事件流、身份信息全部删掉
 //   POST   /api/model                 模型代理（见 model.js），H5 不接触模型密钥
+//   POST   /api/asr                   录音转写（见 asr.js），一次一段 3 分钟的 WAV，录音不落盘
 // 案件接口除新建外都要带 Authorization: Bearer <token>。
 const http = require('node:http');
 const L = require('./lib.js');
 const M = require('./model.js');
+const A = require('./asr.js');
 
 const MAX_BODY = 256 * 1024;
 const MAX_EVENTS = 200;
 const MAX_MODEL_BODY = 8 * 1024 * 1024;   // 4 张压缩后的照片
 
-function createServer({ pool, key, allowedOrigin = '', model = M.modelConfig({}), fetchImpl = fetch }) {
+function createServer({ pool, key, allowedOrigin = '', model = M.modelConfig({}), asr = A.asrConfig({}), fetchImpl = fetch }) {
   const allow = M.rateLimiter(model.perHour);
+  const allowAsr = M.rateLimiter(asr.perHour);
   const send = (res, code, body) => {
     res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' });
     res.end(body === undefined ? '' : JSON.stringify(body));
@@ -71,6 +74,20 @@ function createServer({ pool, key, allowedOrigin = '', model = M.modelConfig({})
       } catch (e) {
         console.error('model', built.model, e.message);   // 只记错误，不记提示词内容
         return send(res, 502, { error: '模型暂时不可用' });
+      }
+    }
+    if (url.pathname === '/api/asr') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+      if (!asr.apiKey || !asr.baseUrl || !asr.model) return send(res, 503, { error: '服务器没有配置语音识别' });
+      const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
+      if (!allowAsr(ip)) return send(res, 429, { error: '转写太频繁，请稍后再试' });
+      const got = A.checkAudio(await readJson(req, A.MAX_DATA_URL + 1024));
+      if (got.error) return send(res, 400, { error: got.error });
+      try {
+        return send(res, 200, { text: await A.transcribe(asr, got.audio, fetchImpl), model: asr.model });
+      } catch (e) {
+        console.error('asr', asr.model, e.message);   // 只记错误，不记录音和文字
+        return send(res, 502, { error: '语音识别暂时不可用' });
       }
     }
     if (!m) return send(res, 404, { error: 'not found' });
@@ -162,6 +179,8 @@ if (require.main === module) {
   const port = +process.env.PORT || 8080;
   const model = M.modelConfig(process.env);
   if (!model.apiKey) console.warn('未设置 MODEL_API_KEY：/api/model 不可用，H5 会退回关键词提取');
-  createServer({ pool, key, model, allowedOrigin: process.env.ALLOWED_ORIGIN || '' })
+  const asr = A.asrConfig(process.env);
+  if (!asr.apiKey || !asr.model) console.warn('没有配置语音识别：/api/asr 不可用，H5 里录音只能粘贴文字稿');
+  createServer({ pool, key, model, asr, allowedOrigin: process.env.ALLOWED_ORIGIN || '' })
     .listen(port, '127.0.0.1', () => console.log(`labor-server on 127.0.0.1:${port}`));
 }

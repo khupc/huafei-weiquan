@@ -149,6 +149,30 @@
       }));
   }
 
+  // ---------- 开庭陈述提纲和反驳回应 ----------
+  // 提纲按请求逐项：要什么（金额由代码填，模型不写）、依据哪些事实、拿哪份证据（只能引用证据目录，带序号）
+  function outlinePrompt(record, claims, defenses, evidence) {
+    return `你在帮劳动者准备劳动仲裁开庭时的陈述提纲，以及对方反驳时怎么回应。
+outline：按下面的请求逐项写，每项 { id（请求 id 原样抄）, facts（支持这项请求的事实 1–4 条，每条 40 字以内，只用案件记录里有的）, evidence（能证明的证据，只能从证据目录里原样选） }。
+rebuttals：针对对方可能的说法逐条写，最多 6 条，每条 { says（对方的说法，原样抄）, reply（怎么回应，60 字以内，只用记录里的事实；记录里没有依据的写「没有证据，如实陈述」）, evidence（只能从证据目录里选） }。
+不要写金额，不要编日期，不做法律定性。
+请求：${JSON.stringify(claims)}
+对方可能的说法：${JSON.stringify(defenses)}
+证据目录：${JSON.stringify(evidence)}
+案件记录：${JSON.stringify(record)}
+只输出 JSON：{"outline": [{"id": "...", "facts": ["..."], "evidence": ["..."]}], "rebuttals": [{"says": "...", "reply": "...", "evidence": ["..."]}]}`;
+  }
+  function checkOutline(r, claimIds, evidence, okText) {
+    const ev = new Set(evidence || []), ids = new Set(claimIds || []);
+    const ok = t => typeof t === 'string' && t.trim() && !hasMoney(t) && (!okText || okText(t));
+    const pickEv = a => (Array.isArray(a) ? a : []).filter(e => ev.has(e));
+    const outline = (r && Array.isArray(r.outline) ? r.outline : []).filter(x => x && ids.has(x.id))
+      .map(x => ({ id: x.id, facts: (Array.isArray(x.facts) ? x.facts : []).filter(ok).slice(0, 4).map(t => t.slice(0, 60)), evidence: pickEv(x.evidence) }));
+    const rebuttals = (r && Array.isArray(r.rebuttals) ? r.rebuttals : []).filter(x => x && ok(x.says) && ok(x.reply)).slice(0, 6)
+      .map(x => ({ says: x.says.trim().slice(0, 60), reply: x.reply.trim().slice(0, 90), evidence: pickEv(x.evidence) }));
+    return { outline, rebuttals };
+  }
+
   // ---------- 协商参考 ----------
   // 金额只能来自 money（代码算好的主张值、保守值、各项金额）；模型只写怎么说
   function negotiationPrompt(record, money) {
@@ -169,7 +193,7 @@
     return { points, script, cautions };
   }
 
-  const api = { hearingPrompt, checkHearing, negotiationPrompt, checkNegotiation, FAQ, kb, qaPrompt, moneyOutside, checkAnswer, evidenceTimeline, transcriptPrompt, checkQuotes, codeRisks, riskPrompt, checkRisks };
+  const api = { hearingPrompt, checkHearing, outlinePrompt, checkOutline, negotiationPrompt, checkNegotiation, FAQ, kb, qaPrompt, moneyOutside, checkAnswer, evidenceTimeline, transcriptPrompt, checkQuotes, codeRisks, riskPrompt, checkRisks };
   if (isNode) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { assist: api });
 })(this);
