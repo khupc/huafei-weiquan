@@ -166,7 +166,7 @@
       app: { applicant: { name: '', gender: '', ethnicity: '', birth: '', hukou: '', id_type: '居民身份证', id_no: '', address: '', phone: '', service_address: '', email: '' },
         respondent: { name: '', company_type: '', credit_code: '', legal_rep: '', legal_rep_title: '', address: '', office_address: '', contact: '', contact_title: '', phone: '' }, reasons: '', step: 1,
         agent: { on: false, type: 'general', name: '', gender: '', age: '', work: '', residence: '', phone: '' } },
-      cloud: null, qa: [], hashes: [], recordings: [], aiRisks: null, hearing: null, negotiation: null,
+      cloud: null, qa: [], hashes: [], recordings: [], aiRisks: null, hearing: null, negotiation: null, claimSnap: null, claimLog: [], lastTrigger: '', exported: {}, notice: null, defense: null, outline: null,
       checked: {}, submission: { submitted: '', receiptNo: '', accepted: '', evidenceDeadline: '', hearing: '', awardReceived: '', finalAward: false },
       outcome: { kind: '', caseNo: '', payDays: '', awarded: {}, extra: [], paid: '', sued: false, read: false, notAccepted: [], companyArgs: '', court: '' },
     };
@@ -174,15 +174,17 @@
 
   const GREETING = '你好，我是劳动仲裁助手。请先说说你的情况：在哪个城市上班、做了多久、每月工资多少、公司做了什么。说不全没关系，缺的我再问。\n如果你已经算过想要多少，也可以直接告诉我，我来核对。合同、聊天截图、录音可以点输入框右侧的「＋」一起发过来。';
   const PAGES = [
-    { id: 'P1', name: '对话' }, { id: 'P2', name: '分析' }, { id: 'P3', name: '测算' },
-    { id: 'P4', name: '报告' }, { id: 'P5', name: '证据' }, { id: 'P6', name: '申请书' },
-    { id: 'P7', name: '提交包' }, { id: 'P8', name: '怎么交' }, { id: 'P9', name: '时间线' }, { id: 'P10', name: '结果' },
+    { id: 'P1', name: '对话' }, { id: 'P2', name: '分析' }, { id: 'P5', name: '准备材料' },
+    { id: 'P8', name: '怎么交' }, { id: 'P9', name: '开庭' }, { id: 'P10', name: '结果' },
   ];
+  // 旧页面合并：测算、报告并入分析；申请书、提交包并入准备材料（按步骤设计第 2、4 步）
+  const PAGE_ALIAS = { P3: 'P2', P4: 'P2', P6: 'P5', P7: 'P5' };
+  const pageName = p => (PAGES.find(x => x.id === (PAGE_ALIAS[p] || p)) || {}).name || '对话';
 
   createApp({
     setup() {
       const st = reactive(blankCase());
-      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, privacyOpen: false, cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
+      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, addClaims: {}, outlineBusy: false, docBusy: '', privacyOpen: false, cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
       let dictObj = null;
       dictationPromise.then(d => { dictObj = d; ui.canDictate = !!d; });
 
@@ -211,6 +213,10 @@
       const next = computed(() => F.nextSlot(st.facts, st.uncertain));
       const prog = computed(() => F.progress(st.facts));
       const factRows = computed(() => F.neededSlots(st.facts).map(({ key }) => ({ key, ...F.SLOTS[key], value: st.facts[key] })));
+      // 事实摘要分两块：关键事实（决定能主张什么、金额多少，要用户确认）和其他信息（只展示）
+      const KEY_FACTS = ['separation', 'start_date', 'end_date', 'monthly_wage', 'signed_contract', 'contract_signed_date', 'termination_form', 'termination_reason', 'wages_owed_amount'];
+      const factKey = computed(() => factRows.value.filter(r => KEY_FACTS.includes(r.key)));
+      const factOther = computed(() => factRows.value.filter(r => !KEY_FACTS.includes(r.key)));
       const evidenceGroups = computed(() => {
         const groups = new Set(chosen.value.flatMap(c => R.CLAIMS[c.id].key_evidence));
         return R.EVIDENCE.filter(g => groups.has(g.group));
@@ -315,6 +321,7 @@
       // 抽取结果整体入链：事实、当事人信息、提到的证据
       function ingest(r, source) {
         const changed = merge(r.facts, source);
+        if (changed.length) st.lastTrigger = source;
         changed.push(...applyDerived());
         const party = D.apply('chat', r.parties || {}, { facts: st.facts, manual: st.manual, applicant: st.app.applicant, respondent: st.app.respondent, sources: st.sources }, source);
         (party.asks || []).forEach(addAsk);
@@ -411,7 +418,7 @@
         delete st.pending[k];
         if (v === '' || v == null) { delete st.facts[k]; delete st.manual[k]; return; }
         st.facts[k] = s.type === 'number' ? +v : v;
-        st.manual[k] = true; st.sources[k] = '你改的';
+        st.manual[k] = true; st.sources[k] = '你改的'; st.lastTrigger = '你改了「' + s.label + '」';
       }
       // 用户核对后确认：模型读出的计算参数从「待确认」转为「已确认」，之后才出金额
       const pendingKeys = computed(() => W.unconfirmed(st.facts, st.pending));
@@ -423,6 +430,43 @@
         return { ...g, P7: lock, P8: lock, P9: lock, P10: lock };
       });
       const baseGate = computed(() => W.gates({ facts: st.facts, pending: st.pending, selected: st.selected, conflicts: conflicts.value, chosen: chosen.value, started: st.chat.some(m => m.role === 'user') }));
+
+      // ---------- 请求清单：贯穿全程的变量（步骤设计「定量和变量」）----------
+      // 快照 = 用户最近一次确认的请求清单；事实或证据变化后和快照比，有变化在页面顶部提示，用户确认后才生效，每一版留记录
+      const claimNow = () => Object.fromEntries(analysis.value.claims.map(c => [c.id, { tier: c.tier, amount: pendingKeys.value.length || !c.calc ? null : c.calc.amount }]));
+      function takeSnap() { st.claimSnap = { claims: claimNow(), at: new Date().toISOString() }; }
+      function logClaims(lines) {
+        st.claimLog.push({ v: st.claimLog.length + 1, at: new Date().toISOString(), page: pageName(st.page), trigger: st.lastTrigger || '', lines, selected: chosen.value.map(c => c.title) });
+      }
+      const claimDiff = computed(() => {
+        const s = st.claimSnap;
+        if (!s) return null;
+        const now = analysis.value.claims, out = { added: [], removed: [], lines: [] };
+        for (const c of now) {
+          const b = s.claims[c.id];
+          if (!b) { out.added.push(c); out.lines.push(`新出现可以主张的请求：${c.title}`); continue; }
+          if (b.tier !== c.tier) out.lines.push(`${c.title}：把握从「${b.tier}」变为「${c.tier}」`);
+          const a = c.calc && c.calc.amount;
+          if (!pendingKeys.value.length && st.selected.includes(c.id) && b.amount != null && a != null && b.amount !== a) out.lines.push(`${c.title}：金额 ${E.yuan(b.amount)} 元 → ${E.yuan(a)} 元`);
+        }
+        for (const id of Object.keys(s.claims)) if (!now.some(c => c.id === id)) { out.removed.push(id); out.lines.push(`${R.CLAIMS[id].title}：按现在的事实已不成立，确认后取消勾选`); }
+        return out.lines.length ? out : null;
+      });
+      // 快照时金额还没确认的，确认后静默补上，不算变化
+      watch(() => pendingKeys.value.length, n => {
+        if (n || !st.claimSnap) return;
+        const now = claimNow();
+        for (const [id, b] of Object.entries(st.claimSnap.claims)) if (b.amount == null && now[id]) b.amount = now[id].amount;
+      });
+      function confirmClaimDiff() {
+        const d = claimDiff.value;
+        if (!d) return;
+        st.selected = st.selected.filter(id => !d.removed.includes(id));
+        for (const c of d.added) if ((ui.addClaims || {})[c.id] && !E.conflicts([...st.selected, c.id]).length) st.selected.push(c.id);
+        ui.addClaims = {};
+        logClaims(d.lines);
+        takeSnap();
+      }
 
       function toAnalysis(confirm) {
         if (confirm === true) confirmParams();
@@ -436,12 +480,16 @@
           for (const id of [...pref.filter(id => ids.includes(id)), ...ids]) if (!pick.includes(id) && !E.conflicts([...pick, id]).length) pick.push(id);
           st.selected = pick;
         }
+        if (!st.claimSnap) { takeSnap(); st.lastTrigger = '对话和事实摘要'; logClaims(['第一版请求清单']); }
         st.page = 'P2';
         window.scrollTo(0, 0);
       }
       function toggleClaim(id) {
         const i = st.selected.indexOf(id);
+        const title = R.CLAIMS[id].title;
         if (i >= 0) st.selected.splice(i, 1); else st.selected.push(id);
+        st.lastTrigger = '你调整了勾选';
+        logClaims([`${i >= 0 ? '取消' : '勾选'}：${title}`]);
       }
       // 点证据标签：没勾的勾上并请用户上传照片（取消上传也保持勾选）；已勾的再点取消
       function toggleEvidence(group, opt) {
@@ -612,8 +660,8 @@
           if (b.tier !== c.tier) diffs.push(`${c.title}：${b.tier} → ${c.tier}`);
           if (!pendingKeys.value.length && c.calc && b.amount !== c.calc.amount) diffs.push(`${c.title}：金额 ${b.amount != null ? E.yuan(b.amount) : '—'} → ${c.calc.amount != null ? E.yuan(c.calc.amount) : '—'} 元`);
         }
-        for (const id of Object.keys(before)) if (!now.some(c => c.id === id)) diffs.push(`${R.CLAIMS[id].title}：按补充的事实已不成立，已取消勾选`);
-        st.selected = st.selected.filter(id => now.some(c => c.id === id));
+        for (const id of Object.keys(before)) if (!now.some(c => c.id === id)) diffs.push(`${R.CLAIMS[id].title}：按补充的事实已不成立`);
+        if (claimDiff.value) diffs.push('请求清单的变化请在页面顶部确认');
         if (party.length) diffs.push(`申请书里的${party.join('、')}已帮你填上`);
         st.supplements.push({ text, at: new Date().toISOString(), recap: recapOf(changed), ticked, diffs });
         st.evPurpose = {};   // 事实变了，证明内容要重新整理
@@ -715,7 +763,7 @@
         const r = P.resume(c, { today: today(), limitation: E.analyze(c.facts || {}, null, c.evidence || {}, today()).limitation });
         if (!r) return null;
         const label = c.title || ((c.facts && c.facts.city) || '未选城市') + ' · ' + ((c.chat.find(m => m.role === 'user') || {}).text || '').slice(0, 18);
-        return { ...r, c, label, pageName: (PAGES.find(p => p.id === r.page) || {}).name || '对话' };
+        return { ...r, c, label, pageName: pageName(r.page) };
       });
       // 求助摘要：带去法律援助、工会、律师，不用重讲（金额只取代码算好的结果）
       const helpBlocks = computed(() => P.helpSummary({
@@ -887,7 +935,9 @@
       }
       function saveDeadlineIcs() { saveIcs([{ key: 'limit', date: negoDeadline.value, title: '仲裁时效最后一天', note: '谈不拢也要在这天之前向仲裁委申请仲裁' }], '仲裁时效提醒.ics'); }
 
+      watch(() => st.page, p => { if (PAGE_ALIAS[p]) st.page = PAGE_ALIAS[p]; }, { immediate: true });
       function go(p) {
+        p = PAGE_ALIAS[p] || p;
         const g = gate.value[p];
         if (g && !g.open) { flash(g.why.join('；')); return; }
         st.page = p; window.scrollTo(0, 0);
@@ -934,7 +984,25 @@
         st.app.step++;
         if (st.app.step === 3 && !st.app.reasons) draft();
       }
-      function exportApp() { if (validate(3)) save('劳动人事争议仲裁申请书.docx', applicationDoc()); }
+      function exportApp() { if (validate(3)) { save('劳动人事争议仲裁申请书.docx', applicationDoc()); st.exported.app = appKey.value; } }
+      function exportEvidence() { save('证据目录.docx', evidenceDoc()); st.exported.ev = evKey.value; }
+      // 准备提交材料的总清单：申请书、证据、其他材料三块，先做哪块都行；内容变了提示重新导出
+      const appKey = computed(() => JSON.stringify([requestLines(), st.app.reasons, st.app.applicant, st.app.respondent]));
+      const evKey = computed(() => JSON.stringify(evItems.value.map(i => [i.tag, i.purpose])));
+      const prepRows = computed(() => {
+        const miss = W.requiredMissing(st.app, chosen.value);
+        const stale = (k, key) => !!st.exported[k] && st.exported[k] !== key;
+        const noReasons = !String(st.app.reasons || '').trim();
+        const appS = miss.length ? `还缺 ${miss.length} 项` : noReasons ? '事实与理由还没写' : stale('app', appKey.value) ? '内容有变化，请重新导出' : st.exported.app ? '已导出' : '可以导出';
+        const groups = evChecklist.value, got = groups.filter(x => x.have.length).length;
+        const evS = `已收到 ${got} / ${groups.length} 件要证明的事的材料` + (stale('ev', evKey.value) ? '；目录有变化，请重新导出' : '');
+        return [
+          { id: 'sec-app', title: '申请书', status: appS, ok: !miss.length && !noReasons && !stale('app', appKey.value) },
+          { id: 'sec-ev', title: '证据', status: evS, ok: groups.length > 0 && got === groups.length },
+          { id: 'sec-other', title: '其他材料和份数', status: `共 ${materialList.value.length} 样，按清单打印`, ok: false },
+        ];
+      });
+      function jump(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       function exportMediation() { if (validate(3)) save('劳动人事争议调解申请书.docx', mediationDoc()); }
       async function draft() {
         ui.busy = true;
@@ -1171,7 +1239,7 @@
       // ---------- 应用层 AI：问答助手 / 证据时间线 / 录音关键句 / 风险提醒（engine/assist.js 校验输出） ----------
       const kbEntries = computed(() => A.kb(std.value));
       const qaContext = computed(() => ({
-        city: st.facts.city || '还没说', page: (PAGES.find(p => p.id === st.page) || {}).name,
+        city: st.facts.city || '还没说', page: pageName(st.page),
         claims: pendingKeys.value.length ? '金额待用户确认参数后才有' : chosen.value.map(c => ({ title: c.title, tier: c.tier, amount: c.calc && c.calc.amount != null ? E.yuan(c.calc.amount) + ' 元' : '暂无' })),
         total: pendingKeys.value.length ? null : E.yuan(totals.value.total) + ' 元',
         eligibility: eligible.value.items.map(i => `${i.label}：${i.note}`),
@@ -1279,6 +1347,59 @@
       }
       const hearingStale = computed(() => st.hearing && st.hearing.key !== recordKey.value);
 
+      // 开庭陈述提纲和反驳回应：金额由代码填，模型只组织文字；证据只能引用证据目录里的（带序号）
+      async function genOutline() {
+        if (ui.outlineBusy) return;
+        ui.outlineBusy = true;
+        try {
+          const sample = await samplePromise;
+          if (!sample) throw { code: 'no_sample' };
+          const ev = evItems.value.map((i, n) => `证据${n + 1}：${i.tag}`);
+          const claims = chosen.value.map(c => ({ id: c.id, title: c.title }));
+          const defenses = (st.defense && st.defense.points.length) ? st.defense.points : chosen.value.flatMap(c => c.defenses.map(d => d.says));
+          const r = await sample.json(A.outlinePrompt(record.value, claims, defenses, ev), { modelTier: 'default' });
+          const out = A.checkOutline(r, claims.map(c => c.id), ev, t => !W.checkReasons(t, st.facts, record.value.user_words).length);
+          if (!out.outline.length && !out.rebuttals.length) throw { code: 'empty' };
+          st.outline = { key: recordKey.value, ...out, at: new Date().toISOString() };
+        } catch (e) { flash(e && e.code === 'not_granted' ? '没有授权使用 Claude' : '生成没有成功，稍后再试'); }
+        ui.outlineBusy = false;
+      }
+      const outlineStale = computed(() => st.outline && st.outline.key !== recordKey.value);
+      const claimAmount = id => { const c = chosen.value.find(x => x.id === id); return c && c.calc && c.calc.amount != null && !pendingKeys.value.length ? E.yuan(c.calc.amount) + ' 元' : ''; };
+      // 读开庭通知（开庭日期、地点）和对方答辩书（主要观点）：模型只照抄，日期由用户核对
+      function readHearingDoc(kind) {
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = imgCaps.ok ? imgCaps.accept : 'image/*'; inp.multiple = kind === 'defense';
+        inp.onchange = async () => {
+          const fs = [...inp.files].slice(0, imgCaps.max || 4); if (!fs.length) return;
+          const sample = await samplePromise;
+          if (!sample || !imgCaps.ok) { flash('当前环境不能识别图片，请手动填写'); return; }
+          ui.docBusy = kind;
+          try {
+            if (kind === 'notice') {
+              const r = await sample.json('这是劳动仲裁的开庭通知书照片。只抄照片上写着的：date（开庭日期 YYYY-MM-DD）、time（开庭时间，如 09:30）、place（开庭地点）。看不清的不要输出。只输出 JSON。', { images: fs });
+              if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.date)) st.submission.hearing = r.date;
+              st.notice = { time: r && r.time ? String(r.time).slice(0, 20) : '', place: r && r.place ? String(r.place).slice(0, 80) : '' };
+              flash(r && r.date ? '已读出开庭日期，请核对' : '没读到日期，请手动填写');
+            } else {
+              const r = await sample.json('这是用人单位在劳动仲裁中提交的答辩书照片。摘出对方的主要观点，最多 6 条，每条 40 字以内，用对方的意思概括，不要评价，不要写金额。只输出 JSON：{"points": ["..."]}', { images: fs });
+              const pts = (r && Array.isArray(r.points) ? r.points : []).map(String).filter(t => t.trim() && !/\d\s*(元|万|块)/.test(t)).slice(0, 6).map(t => t.slice(0, 60));
+              st.defense = { points: pts, at: new Date().toISOString() };
+              if (pts.length) { st.lastTrigger = '对方答辩书'; flash('已摘出对方的观点。说法和你的事实对不上的，可以在「补充事实」里说明'); } else flash('没读出观点，可以换张清楚的照片');
+            }
+          } catch (e) { flash('识别没有成功，请手动填写'); }
+          ui.docBusy = '';
+        };
+        inp.click();
+      }
+
+      // 一裁终局提示（调解仲裁法第 47 条）：追索劳动报酬、经济补偿或赔偿金，不超过当地月最低工资 12 个月金额的；最低工资缺数据时不提示
+      function finalHint(r) {
+        const w = stdOf(st.facts.city, st.avgWage, st.minWage), min = w && +w.min_wage;
+        const amt = r.awarded != null && r.awarded !== '' ? +r.awarded : r.claimed;
+        return !!(min && amt != null && amt > 0 && r.id !== 'reinstatement' && amt <= min * 12);
+      }
+
       // 协商参考：金额全部来自代码（主张值、保守值、各项），模型只写怎么说；时效提醒由代码给
       const negoMoney = computed(() => pendingKeys.value.length ? null : ({
         total: E.yuan(totals.value.total) + ' 元',
@@ -1316,7 +1437,7 @@
 
       return { cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
         answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
-        resumeCard, copyHelp, saveHelp, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS,
+        resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },
   }).mount('#app');
