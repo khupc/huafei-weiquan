@@ -530,10 +530,11 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <!-- 证据清单：代码按「每项请求要证明什么」和案情列出该准备的材料；收到文件才标已收到，只在对话里提到的标还没收到，缺的在下面的对话里追问 -->
       <section class="card stack" id="ev-check">
         <h2>先准备这些材料</h2>
-        <p class="sub">按你的情况列的。不用一一对应，准备好后在下面一次发给我，我来归类。</p>
+        <p class="sub">按你选的请求列出要证明的事，每件事需要什么材料。不用一一对应，准备好后在下面一次发给我，我来归类，收到的文件会编进证据目录。</p>
         <div v-for="x in evChecklist" :key="x.group" class="stack" style="gap:2px">
           <div class="el"><span style="flex:none">{{ x.title }}</span><span :class="x.have.length ? 'ok' : 'need'">{{ x.have.length ? '已收到：' + x.have.join('、') : x.told.length ? '还没收到文件' : x.none ? '暂时没有' : '还缺' }}</span></div>
-          <span v-if="x.told.length" class="sub">你提到有{{ x.told.join('、') }}，请把照片或截图发给我，证据目录要用。</span>
+          <span class="sub">用于：{{ x.forClaims.join('、') }}</span>
+          <span v-if="x.told.length" class="sub">前面你提到有{{ x.told.join('、') }}，请把照片或截图发给我，收到后才能编进证据目录。</span>
           <span v-else-if="!x.have.length && !x.none" class="sub">比如：{{ x.suggest.join('、') }}</span>
         </div>
         <div class="stack" style="gap:2px">
@@ -611,7 +612,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <section class="card stack">
         <div v-for="c in chosen" :key="c.id" class="el"><span>{{ c.title }}</span><span class="tier" :class="tierClass(c.tier)">{{ c.tier }}</span></div>
         <h3>证据目录</h3>
-        <p v-if="!evItems.length" class="sub">还没有勾选证据。</p>
+        <p v-if="!evItems.length" class="sub">还没有收到证据文件。目录只收你发来的文件，前面对话里提到的材料要发过来才会编进去。</p>
         <div v-for="(it, i) in evItems" :key="it.tag" class="calc-line"><b>{{ i + 1 }}. {{ it.tag }}</b><span class="formula">证明内容：{{ it.purpose }}</span></div>
         <button v-if="evItems.length" id="ev-organize" class="btn plain" :disabled="ui.evBusy" @click="organizeEvidence">{{ ui.evBusy ? '正在整理…' : '结合对话和补充的细节，整理证明内容' }}</button>
         <p class="sub">申请时一般交复印件，开庭带原件。{{ R.EVIDENCE_TIP }}</p>
@@ -736,7 +737,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       </section>
       <section class="card stack">
         <h3>开庭时要带的原件</h3>
-        <p class="sub">{{ evItems.map(i => i.tag).join('、') || '还没勾选证据' }}。原件自己保管，提交时只交复印件。</p>
+        <p class="sub">{{ evItems.map(i => i.tag).join('、') || '还没有收到证据文件' }}。原件自己保管，提交时只交复印件。</p>
       </section>
       <button class="btn block" @click="go('P8')">怎么提交 →</button>
     </template>

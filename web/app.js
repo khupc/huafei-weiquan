@@ -649,7 +649,8 @@
       const evChecklist = computed(() => evidenceGroups.value.map(g => {
         const tags = st.evidence[g.group], suggest = suggestFor(g);
         const got = tags.filter(t => received(g.group, t)), told = tags.filter(t => !received(g.group, t));
-        return { group: g.group, title: g.title, purpose: g.purpose, have: got, told, none: !tags.length && (st.evNone || {})[g.group], suggest, hint: suggest.join('、') };
+        const forClaims = chosen.value.filter(c => R.CLAIMS[c.id].key_evidence.includes(g.group)).map(c => c.title);
+        return { group: g.group, title: g.title, purpose: g.purpose, forClaims, have: got, told, none: !tags.length && (st.evNone || {})[g.group], suggest, hint: suggest.join('、') };
       }));
       // 缺什么用对话追问：一次只问一项
       function askMissingEvidence() {
@@ -662,10 +663,11 @@
         if (reply) st.supplements.push({ kind: 'ask', text: '', reply, at: new Date().toISOString(), recap: '', ticked: [], diffs: [] });
       }
       // 证据目录的「证明内容」：模型根据合并记录逐项总结，代码校验（不许有金额和记录外日期），不合格用通用说明
-      const evItems = computed(() => evidenceGroups.value.flatMap(g => st.evidence[g.group].map(tag => ({ tag, group: g, purpose: st.evPurpose[tag] || g.purpose }))));
+      // 证据目录只收真正收到的文件（以勾选的请求为导向）；前面对话里提到的材料只用于判断请求、写申请书，和证据目录分开
+      const evItems = computed(() => evidenceGroups.value.flatMap(g => st.evidence[g.group].filter(tag => received(g.group, tag)).map(tag => ({ tag, group: g, purpose: st.evPurpose[tag] || g.purpose }))));
       async function organizeEvidence() {
         const items = evItems.value;
-        if (!items.length) { flash('先勾选手上有的证据'); return; }
+        if (!items.length) { flash('还没有收到证据文件'); return; }
         const sample = await samplePromise;
         if (!sample) { flash('当前环境用不了模型，证明内容先用通用说明'); return; }
         ui.evBusy = true;
@@ -1129,7 +1131,7 @@
           { text: `交到：${arbitration.value}。A4 纸单面打印；每套材料左上角订一个钉。` },
           { table: [['材料', '交仲裁委', '自留', '签名位置'], ...materialList.value.map(m => [m.name, String(m.count), String(m.keep || ''), m.sign || '—'])] },
           { text: `份数说明：${copyCount.value.note}。各地要求不同，多交不会被拒。` },
-          { label: '开庭带原件：', text: evItems.value.map(i => i.tag).join('、') || '（还没勾选证据）' },
+          { label: '开庭带原件：', text: evItems.value.map(i => i.tag).join('、') || '（还没有收到证据文件）' },
           { label: '出门前自查：', text: '' },
           ...checkItems.value.map(t => ({ text: '□ ' + t })),
         ];
