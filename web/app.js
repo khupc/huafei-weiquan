@@ -627,10 +627,22 @@
           askMissingEvidence();
         });
       }
-      // 核对清单：每个要证明的事实一行，有了什么、还缺什么；用户说「没有」的不再追问
+      // 按案情挑最可能有的材料放前面（纯代码）：没签合同不建议劳动合同，口头辞退先建议录音和聊天记录
+      function suggestFor(g) {
+        const f = st.facts, first = [], skip = [];
+        if (g.group === 'labor_relation' && f.signed_contract === 'no') skip.push('劳动合同');
+        if (g.group === 'termination') {
+          if (f.termination_form === 'written') first.push('解除通知书');
+          else { skip.push('解除通知书'); first.push(f.termination_form === 'chat' ? '辞退聊天记录' : '通话录音', '辞退聊天记录'); }
+        }
+        if (g.group === 'wage' && f.wages_owed === 'yes') first.push('银行流水', '欠条或欠薪承诺');
+        const opts = g.options.filter(o => !skip.includes(o));
+        return [...new Set([...first.filter(o => opts.includes(o)), ...opts])].slice(0, 3);
+      }
+      // 证据清单：上传前按案情列出该准备什么，上传后标出已有、还缺；用户说「没有」的不再追问
       const evChecklist = computed(() => evidenceGroups.value.map(g => {
-        const have = st.evidence[g.group];
-        return { group: g.group, title: g.title, purpose: g.purpose, have, none: !have.length && (st.evNone || {})[g.group], hint: g.options.slice(0, 3).join('、') };
+        const have = st.evidence[g.group], suggest = suggestFor(g);
+        return { group: g.group, title: g.title, purpose: g.purpose, have, none: !have.length && (st.evNone || {})[g.group], suggest, hint: suggest.join('、') };
       }));
       // 缺什么用对话追问：一次只问一项
       function askMissingEvidence() {

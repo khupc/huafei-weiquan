@@ -527,10 +527,24 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 
     <!-- P5 证据清单 -->
     <template v-if="st.page === 'P5'">
+      <!-- 证据清单：代码按「每项请求要证明什么」和案情列出该准备的材料；上传后标已有、还缺，缺的在下面的对话里追问 -->
+      <section class="card stack" id="ev-check">
+        <h2>先准备这些材料</h2>
+        <p class="sub">按你的情况列的。不用一一对应，准备好后在下面一次发给我，我来归类。</p>
+        <div v-for="x in evChecklist" :key="x.group" class="stack" style="gap:2px">
+          <div class="el"><span style="flex:none">{{ x.title }}</span><span :class="x.have.length ? 'ok' : 'need'">{{ x.have.length ? '已有：' + x.have.join('、') : x.none ? '暂时没有' : '还缺' }}</span></div>
+          <span v-if="!x.have.length && !x.none" class="sub">比如：{{ x.suggest.join('、') }}</span>
+        </div>
+        <div class="stack" style="gap:2px">
+          <div class="el"><span style="flex:none">双方身份信息</span><span :class="partyMissing.length ? 'need' : 'ok'">{{ partyMissing.length ? `还缺 ${partyMissing.length} 项` : '已齐' }}</span></div>
+          <span v-if="partyMissing.length" class="sub">你的身份证，公司的营业执照或企业信用信息截图。申请书里的双方信息会自动填好；身份证信息只存在这台设备上。</span>
+        </div>
+        <button v-if="evChecklist.some(x => !x.have.length && !x.none) && !ui.busy" id="ev-ask" class="btn ghost" @click="askMissingEvidence">问我还缺什么</button>
+      </section>
       <!-- 一个入口：照片、截图、文件、录音、想补充的话都从这里进来，AI 判断是什么、证明什么，分组只在后台 -->
       <section class="card stack" id="supplement">
-        <h2>把证据都发给我</h2>
-        <p class="sub">照片、截图、合同、录音、想补充的经过，一起发过来就行。我来判断每份材料能证明什么，并放到对应的请求下面。</p>
+        <h2>准备好了，一起发给我</h2>
+        <p class="sub">照片、截图、合同、录音、想补充的经过，一次发过来就行。我来判断每份材料能证明什么，并在上面的清单里打勾。</p>
         <div v-if="!st.supplements.length" class="row"><button v-for="q in guideQs" :key="q" class="chip" @click="ui.focusQ = q">{{ q }}</button></div>
         <p v-if="ui.focusQ" class="sub">{{ ui.focusQ }} 请在下面的输入框里说明。</p>
         <div v-for="(m, i) in st.supplements" :key="i" class="stack">
@@ -561,14 +575,6 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <button class="tile" @click="evidenceDrop('file')"><svg viewBox="0 0 24 24"><path d="M16 7l-7 7a2 2 0 0 0 3 3l7-7a4 4 0 0 0-6-6l-7 7a6 6 0 0 0 8 8l6-6"/></svg>文件</button>
           <button id="ev-audio" class="tile" @click="evidenceDrop('audio')"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>录音</button>
         </div>
-      </section>
-      <!-- 核对清单：代码按「每项请求要证明什么」对照，缺的在上面的对话里追问 -->
-      <section class="card stack" id="ev-check">
-        <h3>核对清单</h3>
-        <div v-for="x in evChecklist" :key="x.group" class="el"><span style="flex:none">{{ x.title }}</span><span :class="x.have.length ? 'ok' : 'need'">{{ x.have.length ? '已有：' + x.have.join('、') : x.none ? '暂时没有' : '还缺' }}</span></div>
-        <div class="el"><span style="flex:none">双方身份信息</span><span :class="partyMissing.length ? 'need' : 'ok'">{{ partyMissing.length ? `还缺 ${partyMissing.length} 项` : '已齐' }}</span></div>
-        <p class="sub">身份证、营业执照也直接发上面就行，申请书里的双方信息会自动填好。身份证信息只用来填申请书，只存在这台设备上。</p>
-        <button v-if="evChecklist.some(x => !x.have.length && !x.none) && !ui.busy" id="ev-ask" class="btn ghost" @click="askMissingEvidence">问我还缺什么</button>
       </section>
       <section v-if="st.recognized.length" class="card stack">
         <h3>从你的材料里读到</h3>
