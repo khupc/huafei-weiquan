@@ -92,6 +92,7 @@ label.f { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .icon-btn.send { background: var(--accent); color: var(--accent-ink); }
 .icon-btn.send:disabled { opacity: .35; }
 .attach { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.attach.four { grid-template-columns: repeat(4, 1fr); }
 .tile { display: grid; justify-items: center; gap: 4px; padding: 12px 0; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
 .tile svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .progress { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
@@ -237,6 +238,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <ul class="stack">
         <li><b>收集什么：</b>你说的工作情况，和你自己选择上传的合同、截图、证件。只用来算钱和写申请书。</li>
         <li><b>谁来处理：</b>整理对话、识别材料时，内容会发给 AI 模型（{{ ui.hasCloud ? '境内大模型服务，经我们的服务器转发' : 'Claude，由 Anthropic 提供' }}）；金额由程序计算。打字说的身份证号、手机号在本机识别后直接填进申请书，发给 AI 前会遮掉，写事实与理由时你的名字换成「申请人」。证件照片要靠 AI 读字，会发给模型。</li>
+        <li><b>录音：</b>你直接传的录音会在手机上切段，发给语音识别服务转成文字<template v-if="ui.hasCloud">（境内服务，经我们的服务器转发）</template>。录音本身不保存，服务器只在内存里转发；转出的文字只存在这台设备上，删除案件时一起删掉。</li>
         <li><b>存在哪：</b>案件记录默认只存在这台设备的浏览器里，原始文件不保存<template v-if="ui.hasCloud">；你选择「保存到云端」后才会存到境内服务器</template>。</li>
         <li><b>怎么删：</b>菜单里能随时删除单个或全部案件。</li>
         <li><b>能做什么：</b>帮你理清事实、按法律规定算金额、生成申请材料、提醒期限。<b>不能做什么：</b>不保证结果，不代替律师出庭，金额以仲裁委认定为准。</li>
@@ -279,10 +281,10 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <div class="msg" :class="m.role">{{ m.text }}
             <div v-if="m.usedBy && m.usedBy.length" class="used-by">用于判断：{{ m.usedBy.join('、') }}</div>
             <div v-if="m.role === 'ai' && m.slot && i === st.chat.length - 1 && next && next.key === m.slot" class="opts">
-              <template v-if="m.type === 'multi'"><button v-for="o in m.options" :key="o.value" class="chip" :class="{on: (ui.multi[m.slot] || []).includes(o.value)}" @click="toggleMulti(m.slot, o.value)">{{ o.label }}</button><button class="chip multi-done" @click="pickMulti(m)">{{ (ui.multi[m.slot] || []).length ? '就这些' : '都没有' }}</button></template>
+              <template v-if="m.type === 'multi'"><button v-for="o in m.options" :key="o.value" class="chip" :class="{on: (ui.multi[m.slot] || []).includes(o.value)}" @click="toggleMulti(m.slot, o.value)">{{ (ui.multi[m.slot] || []).includes(o.value) ? '✓ ' : '' }}{{ o.label }}</button><button class="btn block multi-done" @click="pickMulti(m)">{{ (ui.multi[m.slot] || []).length ? '确定，下一题' : '都不符合，下一题' }}</button></template>
               <template v-else-if="m.options"><button v-for="o in m.options" :key="o.value" class="chip" @click="pick(m.slot, o)">{{ o.label }}</button></template>
               <input v-else-if="m.type === 'date'" type="date" :id="'d-' + m.slot" @change="e => e.target.value && answer(e.target.value)">
-              <button class="chip" @click="notSure(m.slot)">不确定</button>
+              <button class="chip unsure" @click="notSure(m.slot)">不确定，跳过</button>
             </div>
           </div>
           <div v-if="m.summary" class="card stack">
@@ -304,7 +306,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <div class="row"><button v-for="k in examples" :key="k" class="chip" @click="useExample(k)">{{ k }}</button><button class="chip" @click="fillSample">填入示例</button></div>
           <p class="disclaimer">AI 生成内容，仅供参考，不构成法律意见。<br>你发的内容交给 AI 整理，记录只存在这台设备上，可随时删除。<a href="#" id="privacy-link" @click.prevent="ui.privacyOpen = true">隐私说明</a><br><span class="model">模型：{{ model.status }}</span></p>
         </div>
-        <div v-if="ui.busy" class="thinking">正在读你说的话…（用 Claude 时约几秒）</div>
+        <div v-if="ui.busy" class="thinking">{{ ui.busyText || '正在读你说的话…（用 Claude 时约几秒）' }}</div>
         <div id="chat-end"></div>
       </section>
       <div class="composer wrap">
@@ -319,10 +321,11 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
               <button v-else id="chat-send" class="icon-btn lg send" aria-label="发送" title="发送" :disabled="ui.busy || !ui.reply.trim()" @click="answer()"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
             </div>
           </div>
-          <div v-if="ui.attachOpen" class="attach">
+          <div v-if="ui.attachOpen" class="attach four">
             <button class="tile" @click="uploadInChat('camera')"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>拍照</button>
             <button class="tile" @click="uploadInChat('album')"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M5 17l5-5 4 4 2-2 3 3"/></svg>相册</button>
             <button class="tile" @click="uploadInChat('file')"><svg viewBox="0 0 24 24"><path d="M16 7l-7 7a2 2 0 0 0 3 3l7-7a4 4 0 0 0-6-6l-7 7a6 6 0 0 0 8 8l6-6"/></svg>文件</button>
+            <button id="chat-audio" class="tile" @click="uploadInChat('audio')"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>录音</button>
           </div>
         </div>
       </div>
@@ -524,29 +527,48 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 
     <!-- P5 证据清单 -->
     <template v-if="st.page === 'P5'">
-      <section class="card">
-        <h2>证据清单</h2>
-        <p class="sub">点一下勾上，可以传照片{{ imgCaps.ok ? '，我读出上面的信息自动记下' : '（当前环境不能识别图片，照片只做附件）' }}。</p>
-      </section>
+      <!-- 一个入口：照片、截图、文件、录音、想补充的话都从这里进来，AI 判断是什么、证明什么，分组只在后台 -->
       <section class="card stack" id="supplement">
-        <h2>还有什么想补充的？</h2>
-        <p class="sub">想到什么直接说：经过、对方说过的话、手上的证据都行，不用逐条对应，我会重新分析。</p>
+        <h2>把证据都发给我</h2>
+        <p class="sub">照片、截图、合同、录音、想补充的经过，一起发过来就行。我来判断每份材料能证明什么，并放到对应的请求下面。</p>
         <div v-if="!st.supplements.length" class="row"><button v-for="q in guideQs" :key="q" class="chip" @click="ui.focusQ = q">{{ q }}</button></div>
-        <p v-if="ui.focusQ" class="sub">{{ ui.focusQ }} 直接在下面说就行。</p>
+        <p v-if="ui.focusQ" class="sub">{{ ui.focusQ }} 请在下面的输入框里说明。</p>
         <div v-for="(m, i) in st.supplements" :key="i" class="stack">
-          <div class="msg user">{{ m.text }}</div>
+          <div v-if="m.text" class="msg user">{{ m.text }}</div>
           <div class="msg ai">
-            <template v-if="m.recap">记下了：{{ m.recap }}。</template>
-            <template v-if="m.ticked.length">已勾上证据：{{ m.ticked.join('、') }}。</template>
-            <template v-for="d in m.diffs"> {{ d }}。</template>
-            <template v-if="!m.recap && !m.ticked.length && !m.diffs.length">好的，记下了，写申请书时会用上。</template>
+            <template v-if="m.reply">{{ m.reply }}</template>
+            <template v-else>
+              <template v-if="m.recap">记下了：{{ m.recap }}。</template>
+              <template v-if="m.ticked.length">已放进证据：{{ m.ticked.join('、') }}。</template>
+              <template v-for="d in m.diffs"> {{ d }}。</template>
+              <template v-if="!m.recap && !m.ticked.length && !m.diffs.length">已记下，写申请书时会用到。</template>
+            </template>
           </div>
         </div>
-        <div v-if="pendingKeys.length" class="warn">有新读到的参数要先确认才能重算金额。<button class="btn plain" @click="go('P3')">去确认</button></div>
-        <div class="row">
-          <textarea id="supp" class="grow" rows="2" v-model="ui.supp" placeholder="例如：经理是在微信上说的明天别来了，我有截图，后来人事还打电话让我签离职申请，我没签"></textarea>
-          <button id="supp-send" class="btn" :disabled="ui.busy || !ui.supp.trim()" @click="supplement">{{ ui.busy ? '分析中…' : '发送' }}</button>
+        <div v-if="ui.busy" class="thinking">{{ ui.busyText || '正在识别…' }}</div>
+        <div v-if="pendingKeys.length" class="warn">有新读到的日期或金额，需要先确认才能重新计算。<button class="btn plain" @click="go('P3')">去确认</button></div>
+        <div class="cbox">
+          <textarea id="supp" rows="2" v-model="ui.supp" placeholder="例如：经理在微信上说明天不用来了，我有截图；人事打电话让我签离职申请，我没签" @keydown.enter.exact.prevent="supplement"></textarea>
+          <div class="cbar">
+            <span class="sub chint">材料和文字都可以发</span>
+            <button id="ev-attach" class="icon-btn lg" :class="{on: ui.attachOpen}" aria-label="发送材料" title="拍照、相册、文件、录音" :disabled="ui.busy" @click="ui.attachOpen = !ui.attachOpen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path v-if="!ui.attachOpen" d="M12 8v8M8 12h8"/><path v-else d="M9 9l6 6M15 9l-6 6"/></svg></button>
+            <button id="supp-send" class="icon-btn lg send" aria-label="发送" title="发送" :disabled="ui.busy || !ui.supp.trim()" @click="supplement"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          </div>
         </div>
+        <div v-if="ui.attachOpen" class="attach four">
+          <button class="tile" @click="evidenceDrop('camera')"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>拍照</button>
+          <button class="tile" @click="evidenceDrop('album')"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M5 17l5-5 4 4 2-2 3 3"/></svg>相册</button>
+          <button class="tile" @click="evidenceDrop('file')"><svg viewBox="0 0 24 24"><path d="M16 7l-7 7a2 2 0 0 0 3 3l7-7a4 4 0 0 0-6-6l-7 7a6 6 0 0 0 8 8l6-6"/></svg>文件</button>
+          <button id="ev-audio" class="tile" @click="evidenceDrop('audio')"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>录音</button>
+        </div>
+      </section>
+      <!-- 核对清单：代码按「每项请求要证明什么」对照，缺的在上面的对话里追问 -->
+      <section class="card stack" id="ev-check">
+        <h3>核对清单</h3>
+        <div v-for="x in evChecklist" :key="x.group" class="el"><span style="flex:none">{{ x.title }}</span><span :class="x.have.length ? 'ok' : 'need'">{{ x.have.length ? '已有：' + x.have.join('、') : x.none ? '暂时没有' : '还缺' }}</span></div>
+        <div class="el"><span style="flex:none">双方身份信息</span><span :class="partyMissing.length ? 'need' : 'ok'">{{ partyMissing.length ? `还缺 ${partyMissing.length} 项` : '已齐' }}</span></div>
+        <p class="sub">身份证、营业执照也直接发上面就行，申请书里的双方信息会自动填好。身份证信息只用来填申请书，只存在这台设备上。</p>
+        <button v-if="evChecklist.some(x => !x.have.length && !x.none) && !ui.busy" id="ev-ask" class="btn ghost" @click="askMissingEvidence">问我还缺什么</button>
       </section>
       <section v-if="st.recognized.length" class="card stack">
         <h3>从你的材料里读到</h3>
@@ -560,8 +582,10 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         </div>
         <p class="sub">读到的信息已写进事实摘要和申请书，可以随时修改。</p>
       </section>
+      <details class="card stack" id="ev-manual">
+        <summary>自己调整分类（一般不用）</summary>
       <!-- 当事人材料：和证据一起传，申请书的当事人信息由这里自动填，不留到最后 -->
-      <section class="card stack" id="party-docs">
+      <section class="stack" id="party-docs">
         <h3>双方身份材料</h3>
         <p class="sub">传身份证和营业执照，申请书里的双方信息自动填好。身份证信息只用来填申请书，只存在这台设备上。</p>
         <div class="row">
@@ -570,12 +594,13 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         </div>
         <p class="sub">没有营业执照也可以：劳动合同抬头上的公司信息同样会读出来。{{ partyMissing.length ? '申请书还缺：' + partyMissing.join('、') + '。' : '申请书的当事人信息已齐。' }}</p>
       </section>
-      <section v-for="g in evidenceGroups" :key="g.group" class="card ev-group">
+      <section v-for="g in evidenceGroups" :key="g.group" class="ev-group">
         <h3>{{ g.title }}</h3>
         <p class="sub">{{ g.purpose }}</p>
         <div class="row"><button v-for="o in g.options" :key="o" class="chip" :class="{on: st.evidence[g.group].includes(o)}" @click="toggleEvidence(g.group, o)">{{ o }}<template v-if="files[g.group + '|' + o]"> · {{ files[g.group + '|' + o].length }} 个文件</template></button></div>
         <div class="row"><button v-for="o in st.evidence[g.group]" :key="'u' + o" class="btn plain" @click="upload(kindOfTag(o), o, g.group + '|' + o)">＋ 给「{{ o }}」再传一张</button></div>
       </section>
+      </details>
       <section class="card stack">
         <div v-for="c in chosen" :key="c.id" class="el"><span>{{ c.title }}</span><span class="tier" :class="tierClass(c.tier)">{{ c.tier }}</span></div>
         <h3>证据目录</h3>
@@ -586,7 +611,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <button class="btn ghost block" @click="save('证据目录.docx', evidenceDoc())">导出证据目录（Word）</button>
       </section>
       <details class="card stack" id="recording">
-        <summary><b>有录音？整理成文字证据</b></summary>
+        <summary><b>录音已经转好文字？粘贴进来整理</b></summary>
         <p class="sub">有辞退、讨薪的录音？用微信「转文字」或手机自带的录音转写，把文字粘贴到下面；{{ ui.canDictate ? '也可以点「边放边听写」，外放录音让我听。' : '' }}我会摘出关键原话，你勾选确认后记进案件，并勾上「通话录音」证据。原始录音文件请保留好，开庭要用。</p>
         <textarea id="rec-text" v-model="ui.recText" rows="5" placeholder="把录音的文字稿粘贴到这里"></textarea>
         <p v-if="ui.dictPartial" class="sub">听写中：{{ ui.dictPartial }}</p>
@@ -906,5 +931,6 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 <script src="engine/assist.js"></script>
 <script>window.LA_API_BASE = ''; /* 部署到自己的服务器时填后端地址，同域名下填 '/api'；留空则不出现「保存到云端」 */</script>
 <script src="web/model.js"></script>
+<script src="web/audio.js"></script>
 <script src="web/sync.js"></script>
 <script src="web/app.js"></script>

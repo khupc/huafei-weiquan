@@ -3,7 +3,7 @@
 // 中间靠纯代码锁死确定性（金额 engine.js、流程解锁 flow.js、文书句式 flow.js）。
 // 模型读出的计算参数先进 st.pending，用户确认后才出金额；模型永远不直接给用户赔偿数字。
 (function () {
-  const { rules: R, regions: G, facts: F, engine: E, docs: D, flow: W, procedure: P, assist: A } = window.LA;
+  const { rules: R, regions: G, facts: F, engine: E, docs: D, flow: W, procedure: P, assist: A, audio: AU } = window.LA;
   const { createApp, reactive, computed, watch, nextTick } = Vue;
   const today = () => new Date().toISOString().slice(0, 10);
 
@@ -172,7 +172,7 @@
     };
   }
 
-  const GREETING = '你好，我是劳动仲裁助手。先说说发生了什么：在哪个城市上班、干了多久、工资多少、公司做了什么。说不全也没关系，我再接着问。\n如果你已经了解过，也可以把你的结论（比如想要 2N 赔偿、算的金额）和手上的材料一次发过来，点输入框里的「＋」拍照或上传合同、身份证、聊天截图，也可以点话筒直接说。我会核对哪些对，你只需要确认，缺的再问你。';
+  const GREETING = '你好，我是劳动仲裁助手。请先说说你的情况：在哪个城市上班、做了多久、每月工资多少、公司做了什么。说不全没关系，缺的我再问。\n如果你已经算过想要多少，也可以直接告诉我，我来核对。合同、聊天截图、录音可以点输入框右侧的「＋」一起发过来。';
   const PAGES = [
     { id: 'P1', name: '对话' }, { id: 'P2', name: '分析' }, { id: 'P3', name: '测算' },
     { id: 'P4', name: '报告' }, { id: 'P5', name: '证据' }, { id: 'P6', name: '申请书' },
@@ -379,7 +379,7 @@
           + (claims.length ? `你提到要主张：${claims.map(id => R.CLAIMS[id].title + (st.userClaims[id] != null ? `（你算的 ${E.yuan(st.userClaims[id])} 元）` : '')).join('、')}。我会按你的事实逐项核对能不能主张，金额按法定公式重算后和你的对照。` : '');
         if (first) st.chat.push({ role: 'ai', text: changed.length ? `我先复述一下听懂的：${recapOf(changed)}。${extra}` : extra || '好的，我们一个个来。' });
         else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
-        else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这个我没太读懂，换个方式问。' }); }
+        else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这句话我没有读出答案。请点上面的选项，或换种说法再发一次。' }); }
         askNext(); scrollChat();
       }
 
@@ -398,10 +398,10 @@
       }
       function toggleMulti(slot, v) { const a = ui.multi[slot] || (ui.multi[slot] = []); const i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); }
       function notSure(slotKey) {
-        st.chat.push({ role: 'user', text: '不确定' });
+        st.chat.push({ role: 'user', text: '不确定，跳过' });
         const keys = (next.value && next.value.key === slotKey && next.value.keys) || [slotKey];
-        for (const k of keys) st.uncertain[k] = (st.uncertain[k] || 0) + 1;
-        if (keys.every(k => st.uncertain[k] >= 2)) st.chat.push({ role: 'ai', text: '没关系，这一项先跳过，后面在事实摘要里随时可以补。' });
+        for (const k of keys) st.uncertain[k] = 2;   // 点「不确定」直接跳过，不再换问法（以前要点两次，容易以为卡住）
+        st.chat.push({ role: 'ai', text: '这一题先跳过，之后可以在事实摘要里补充。' });
         askNext(); scrollChat();
       }
       function scrollChat() { nextTick(() => { const el = document.getElementById('chat-end'); if (el) el.scrollIntoView({ block: 'end', behavior: 'smooth' }); }); }
@@ -465,24 +465,68 @@
       // mode：camera 拍照 / album 相册 / file 文件（合同、身份证、聊天截图、PDF…）
       function uploadInChat(mode) {
         ui.attachOpen = false;
-        const inp = document.createElement('input');
-        inp.type = 'file'; inp.multiple = mode !== 'camera';
-        inp.accept = mode === 'camera' || mode === 'album' ? 'image/*' : (imgCaps.ok ? imgCaps.accept + ',application/pdf' : 'image/*,application/pdf');
-        if (mode === 'camera') inp.setAttribute('capture', 'environment');
-        inp.onchange = async () => {
-          const list = [...inp.files]; if (!list.length) return;
+        pickFiles(mode, async list => {
           st.chat.push({ role: 'user', text: `上传了 ${list.length} 份材料：${list.map(f => f.name).join('、')}` });
           ui.busy = true; scrollChat();
-          const lines = [];
-          for (const f of list) {
-            const r = await recognize('auto', '', 'chat|' + f.name, [f]);
-            lines.push(`「${r.tag}」` + (r.filled.length ? `：记下了${r.filled.join('、')}` : '') + (r.ticked ? '，已放进证据清单' : '') + (r.note ? `（${r.note}）` : ''));
-          }
-          ui.busy = false;
+          const lines = await intakeFiles(list);
+          ui.busy = false; ui.busyText = '';
           st.chat.push({ role: 'ai', text: lines.join('\n') + (st.asks.length ? '\n有和你说的对不上的地方，请在上方选以哪个为准。' : '') + (W.CALC_KEYS.some(k => st.pending[k]) ? '\n读到的日期和工资在测算页核对一下就行。' : '') });
           askNext(); scrollChat();
-        };
+        });
+      }
+      // 选文件：camera 拍照 / album 相册 / file 文件（合同、截图、PDF、录音都行）/ audio 录音
+      function pickFiles(mode, done) {
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.multiple = mode !== 'camera';
+        const docs = imgCaps.ok ? imgCaps.accept + ',application/pdf' : 'image/*,application/pdf';
+        inp.accept = mode === 'camera' || mode === 'album' ? 'image/*' : mode === 'audio' ? 'audio/*,.m4a,.amr,.mp3,.wav,.aac' : docs + ',audio/*,.m4a,.amr';
+        if (mode === 'camera') inp.setAttribute('capture', 'environment');
+        inp.onchange = () => { const list = [...inp.files]; if (list.length) done(list); };
         inp.click();
+      }
+      // 一股脑传进来的材料：录音走转写，照片和文件由 AI 判断类型、读字段、放进对应的证据组（分组只在后台）
+      async function intakeFiles(list) {
+        const lines = [];
+        for (const f of list) {
+          if (AU && AU.isAudio(f)) { lines.push(await handleRecording(f)); continue; }
+          const r = await recognize('auto', '', 'chat|' + f.name, [f]);
+          lines.push(`「${r.tag}」` + (r.filled.length ? `：记下了${r.filled.join('、')}` : '') + (r.ticked ? '，已放进证据清单' : '') + (r.note ? `（${r.note}）` : ''));
+        }
+        return lines;
+      }
+      // 录音：浏览器切段 → 后端语音识别转文字 → 文字模型抽事实、摘原话（代码核对每句都在文字稿里）→ 写进信息链
+      // 不依赖聊天模型会不会听音频；录音本身不保存，只留文字稿在这台设备上
+      async function handleRecording(f) {
+        const h = await hashOf(f);
+        if (st.hashes.includes(h)) return `「${f.name}」和之前传过的一模一样，已跳过`;
+        if (!serverModel || !AU) return `「${f.name}」是录音。这个测试环境还不能直接转写：可以在微信里长按语音选「转文字」，或用手机录音机自带的转写，把文字直接发给我。正式版部署到服务器后，录音可以直接传。`;
+        st.hashes.push(h);
+        ui.busyText = `正在转写录音「${f.name}」…`;
+        let r;
+        try { r = await AU.transcribe(window.LA_API_BASE, f, (i, n) => { ui.busyText = `正在转写录音「${f.name}」（${i}/${n} 段）…`; }); }
+        catch (e) {
+          st.hashes.splice(st.hashes.indexOf(h), 1);
+          return `「${f.name}」${{ decode: '这个格式读不了（微信语音要先「转文字」，或用录音机 App 导出成 m4a、mp3）', too_long: '超过 2 小时，请截取有用的部分再传', no_asr: '服务器还没配置语音识别，可以先把转写好的文字发给我', rate: '转写太频繁了，过一会儿再传' }[e && e.code] || '转写没有成功，可以再传一次，或把文字稿发给我'}。`;
+        }
+        return useTranscript(r.text, { name: f.name, seconds: r.seconds });
+      }
+      async function useTranscript(text, meta) {
+        if (!text.trim()) return `「${meta.name}」里没识别出说话内容。`;
+        ui.busyText = `正在整理录音「${meta.name}」…`;
+        const ex = await extract('以下是一段录音的文字稿，可能有劳动者和公司的人等多人说话：\n' + text, st.facts, null, ALL_EVIDENCE);
+        if (st.facts.city) delete ex.facts.city;
+        const { changed } = ingest(ex, `录音「${meta.name}」`);
+        let quotes = [];
+        try {
+          const sample = await samplePromise;
+          if (sample) { const masked = W.maskPII(text, [[st.app.applicant.name, '申请人']]); quotes = A.checkQuotes(await sample.json(A.transcriptPrompt(masked, record.value.confirmed_facts), { modelTier: 'quick' }), masked); }
+        } catch (e) { /* 摘不出原话不影响事实抽取 */ }
+        st.recordings.push({ transcript: text, quotes, at: new Date().toISOString(), name: meta.name, seconds: meta.seconds, auto: true });
+        tickEvidence(['通话录音']);
+        const len = meta.seconds ? `（${Math.floor(meta.seconds / 60)} 分 ${meta.seconds % 60} 秒）` : '';
+        return `录音「${meta.name}」${len}转好了，约 ${text.length} 字。` + (changed.length ? `记下了：${recapOf(changed)}。` : '')
+          + (quotes.length ? `\n摘出 ${quotes.length} 句关键原话：\n` + quotes.map(q => `· ${q.speaker}：「${q.quote}」`).join('\n') : '')
+          + '\n已放进证据「通话录音」，原始录音请保留好，开庭要用。';
       }
       // 同一个文件传两次只算一次：按文件内容的 SHA-256 去重
       async function hashOf(f) {
@@ -543,6 +587,11 @@
       async function supplement() {
         const text = ui.supp.trim();
         if (!text || ui.busy) return;
+        if (st.evAsked && /^(没有|没|无|暂时没有|找不到)[。！!.]?$/.test(text)) {
+          st.evNone = { ...(st.evNone || {}), [st.evAsked]: true }; ui.supp = '';
+          st.supplements.push({ kind: 'none', text, reply: '好，这项先不放。后面找到了随时发给我。', at: new Date().toISOString(), recap: '', ticked: [], diffs: [] });
+          askMissingEvidence(); return;
+        }
         const before = Object.fromEntries(chosen.value.map(c => [c.id, { tier: c.tier, amount: c.calc && c.calc.amount }]));
         const beforeIds = analysis.value.claims.map(c => c.id);
         const options = ALL_EVIDENCE;
@@ -564,8 +613,31 @@
         if (party.length) diffs.push(`申请书里的${party.join('、')}已帮你填上`);
         st.supplements.push({ text, at: new Date().toISOString(), recap: recapOf(changed), ticked, diffs });
         st.evPurpose = {};   // 事实变了，证明内容要重新整理
+        if (st.page === 'P5') askMissingEvidence();
       }
 
+      // 证据页：照片、文件、录音、补充的话都从一个入口进来，AI 归类，代码对照「每项请求要证明什么」给核对清单
+      function evidenceDrop(mode) {
+        ui.attachOpen = false;
+        pickFiles(mode, async list => {
+          ui.busy = true;
+          const lines = await intakeFiles(list);
+          ui.busy = false; ui.busyText = '';
+          st.supplements.push({ kind: 'upload', text: `上传了 ${list.length} 份：${list.map(f => f.name).join('、')}`, reply: lines.join('\n'), at: new Date().toISOString(), recap: '', ticked: [], diffs: [] });
+          askMissingEvidence();
+        });
+      }
+      // 核对清单：每个要证明的事实一行，有了什么、还缺什么；用户说「没有」的不再追问
+      const evChecklist = computed(() => evidenceGroups.value.map(g => {
+        const have = st.evidence[g.group];
+        return { group: g.group, title: g.title, purpose: g.purpose, have, none: !have.length && (st.evNone || {})[g.group], hint: g.options.slice(0, 3).join('、') };
+      }));
+      // 缺什么用对话追问：一次只问一项
+      function askMissingEvidence() {
+        const miss = evChecklist.value.find(x => !x.have.length && !x.none);
+        st.evAsked = miss ? miss.group : '';
+        if (miss) st.supplements.push({ kind: 'ask', text: '', reply: `还缺能证明「${miss.title}」的材料，比如${miss.hint}。有的话直接发给我；没有就说「没有」。`, at: new Date().toISOString(), recap: '', ticked: [], diffs: [] });
+      }
       // 证据目录的「证明内容」：模型根据合并记录逐项总结，代码校验（不许有金额和记录外日期），不合格用通用说明
       const evItems = computed(() => evidenceGroups.value.flatMap(g => st.evidence[g.group].map(tag => ({ tag, group: g, purpose: st.evPurpose[tag] || g.purpose }))));
       async function organizeEvidence() {
@@ -857,16 +929,29 @@
 
       // ---------- 导出 Word（.docx，用 JSZip 在浏览器里拼） ----------
       function xmlEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-      function run(text, bold, size) {
-        return `<w:r><w:rPr><w:rFonts w:eastAsia="宋体"/>${bold ? '<w:b/>' : ''}<w:sz w:val="${size || 24}"/></w:rPr><w:t xml:space="preserve">${xmlEsc(text)}</w:t></w:r>`;
+      // 排版：A4，宋体（西文 Times New Roman），正文四号、固定行距 28 磅；表格固定列宽、单元格留边距、垂直居中
+      function run(text, bold, size, font) {
+        const f = font || '宋体';
+        return `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="${f}" w:hint="eastAsia"/>${bold ? '<w:b/>' : ''}<w:sz w:val="${size || 28}"/><w:szCs w:val="${size || 28}"/></w:rPr><w:t xml:space="preserve">${xmlEsc(text)}</w:t></w:r>`;
       }
+      // b = { text, label, bold, size, align, indent（首行缩进两字）, sign（落款：左缩进到页面右半边，几行左对齐）, before（段前磅数）, keep（和下一段同页） }
       function para(b) {
-        const jc = b.align ? `<w:jc w:val="${b.align}"/>` : '';
-        return `<w:p><w:pPr>${jc}<w:spacing w:line="400" w:lineRule="auto"/></w:pPr>${b.label ? run(b.label, true) : ''}${run(b.text, b.bold, b.size)}</w:p>`;
+        const jc = `<w:jc w:val="${b.align || (b.indent ? 'both' : 'left')}"/>`;
+        const ind = b.sign ? '<w:ind w:left="4800"/>' : b.indent ? '<w:ind w:firstLineChars="200" w:firstLine="560"/>' : '';
+        const big = (b.size || 28) > 30;
+        const spacing = `<w:spacing w:before="${(b.before || 0) * 20}" w:after="${big ? 360 : 0}" w:line="${big ? 240 : 560}" w:lineRule="${big ? 'auto' : 'exact'}"/>`;
+        return `<w:p><w:pPr>${b.keep ? '<w:keepNext/>' : ''}${spacing}${ind}${jc}</w:pPr>${b.label ? run(b.label, true, b.size) : ''}${run(b.text, b.bold, b.size, big ? '黑体' : null)}</w:p>`;
       }
-      function table(rows, plain) {
+      // rows：二维数组；widths：各列占比（加起来 100），不给就平均分；plain：第一行不加粗；labels：第一列加粗（表单式）；center：居中的列
+      function table(rows, plain, widths, labels, center) {
+        const total = 9000;   // 页面可用宽度约 15.9cm = 9000 twip
+        const cols = rows.reduce((m, r) => Math.max(m, r.length), 0);
+        const w = (widths && widths.length === cols ? widths : Array(cols).fill(100 / cols)).map(x => Math.round(total * x / 100));
         const border = '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(e => `<w:${e} w:val="single" w:sz="4" w:color="000000"/>`).join('') + '</w:tblBorders>';
-        return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>${border}</w:tblPr>` + rows.map((r, i) => '<w:tr>' + r.map(c => `<w:tc><w:p>${run(c, !plain && i === 0)}</w:p></w:tc>`).join('') + '</w:tr>').join('') + '</w:tbl>';
+        const mar = '<w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar>';
+        const cell = (c, j, head) => `<w:tc><w:tcPr><w:tcW w:w="${w[j]}" w:type="dxa"/><w:vAlign w:val="center"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>' : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="300" w:lineRule="auto"/>${head || (center && center.includes(j)) ? '<w:jc w:val="center"/>' : ''}</w:pPr>${run(c, head || (labels && j === 0), 24)}</w:p></w:tc>`;
+        return `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:jc w:val="center"/>${border}<w:tblLayout w:type="fixed"/>${mar}</w:tblPr><w:tblGrid>${w.map(x => `<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>`
+          + rows.map((r, i) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map((c, j) => cell(c, j, !plain && i === 0)).join('')}</w:tr>`).join('') + '</w:tbl>';
       }
       // 图片转成 JPEG（Word 都认），按页面可用宽高等比缩放；单位 EMU（1 英寸 = 914400）
       async function toJpeg(url) {
@@ -893,65 +978,97 @@
             catch (e) { parts.push(para({ text: '（这张图片读不出来，请单独打印原图）' })); }
             continue;
           }
-          parts.push(b.pageBreak ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : b.table ? table(b.table, b.plain) : para(b));
+          parts.push(b.pageBreak ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : b.table ? table(b.table, b.plain, b.widths, b.labels, b.center) : para(b));
         }
         const body = parts.join('');
         zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
         zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
         zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
-        zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`);
+        zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1418" w:bottom="1440" w:left="1588" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>`);
         return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
       }
       function evidenceDoc() {
         // 证据清单：序号、证据名称、证明目的、页数、备注；身份证、企业信息、送达地址确认书不列入
         const rows = [['序号', '证据名称', '证明目的', '页数', '备注']];
         evItems.value.forEach((it, i) => { const n = (files[it.group.group + '|' + it.tag] || []).length; rows.push([String(i + 1), it.tag, it.purpose, n ? String(n) : '', /录音/.test(it.tag) ? '附光盘及文字稿' : n ? '复印件，原件开庭出示' : '复印件待补']); });
-        return [{ text: '证据目录', bold: true, size: 36, align: 'center' }, { table: rows }, { text: '' }, { label: '提交人：', text: st.app.applicant.name }, { text: today() }];
+        return [{ text: '证据目录', size: 44, align: 'center' }, { table: rows, widths: [8, 22, 46, 8, 16], center: [0, 3] }, { text: '提交人：' + st.app.applicant.name, sign: true, before: 24 }, { text: today().replace(/^(\d{4})-(\d{2})-(\d{2})$/, (m, y, mo, d) => `${y}年${+mo}月${+d}日`), sign: true }];
       }
-      // 申请书：北京官方模板作全国底版（律师线程）。抬头按管辖结果自动填仲裁委；双方信息表；请求事项；事实和理由；附证据材料清单
+      // 申请书排版：法律没有规定必须用哪种表格（调解仲裁法第 28 条、办案规则第 29 条只规定必须写明的事项），
+      // 默认用通用的分段格式：标题、当事人、请求、事实与理由、证据、此致、落款。当地要求用官方表格的（appFormat.template_required），才用表格版
+      const placeOf = f => [f.city && f.city + (/(市|州|盟|地区)$/.test(f.city) ? '' : '市'), f.district && (f.district === '经开区' ? '经济技术开发区' : f.district + (/[区县市]$/.test(f.district) ? '' : '区'))].filter(Boolean).join('');
+      const join = parts => parts.filter(p => p && !/：$/.test(p)).join('，');
+      function partyBlocks() {
+        const a = st.app.applicant, r = st.app.respondent, g = st.app.agent, f = st.facts;
+        const out = [
+          { label: '申请人：', text: join([a.name, a.gender, a.ethnicity, a.birth && `${a.birth.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (m, y, mo, d) => `${y}年${+mo}月${+d}日`)}出生`, a.hukou && `户口性质：${a.hukou}`, a.id_no && `${a.id_type || '居民身份证'}号码：${a.id_no}`, a.address && `住址：${a.address}`, a.phone && `联系电话：${a.phone}`]) + '。' },
+        ];
+        if (a.service_address && a.service_address !== a.address) out.push({ text: `送达地址：${a.service_address}。`, indent: true });
+        if (g.on && g.name) out.push({ label: '委托代理人：', text: join([g.name, g.work, g.phone && `联系电话：${g.phone}`]) + '。' });
+        out.push({ label: '被申请人：', text: join([r.name, r.credit_code && `统一社会信用代码：${r.credit_code}`, r.company_type && `企业类型：${r.company_type}`, r.address && `住所地：${r.address}`, r.office_address && r.office_address !== r.address && `经营地：${r.office_address}`]) + '。' });
+        if (r.legal_rep) out.push({ label: '法定代表人：', text: join([r.legal_rep, r.legal_rep_title && `职务：${r.legal_rep_title}`]) + '。' });
+        if (r.contact || r.phone) out.push({ label: '联系人：', text: join([r.contact, r.contact_title, r.phone && `联系电话：${r.phone}`]) + '。' });
+        const place = placeOf(f);
+        if (place) out.push({ label: '劳动合同履行地：', text: place + '。' });
+        return out;
+      }
+      function reasonBlocks() { return st.app.reasons.split('\n').map(t => t.trim()).filter(Boolean).map(t => ({ text: t, indent: true })); }
+      // 调解申请书里不写「请求裁决」，改成「请求」
+      function requestBlocks(mediation) { const ls = requestLines().map(l => mediation ? l.replace(/^请求裁决/, '请求') : l); return ls.map((l, i) => ({ text: `${i + 1}. ${l.replace(/[；;。]$/, '')}${i === ls.length - 1 ? '。' : '；'}`, indent: true })); }
       function applicationDoc() {
+        if (appFormat.value.template_required) return applicationTableDoc();
+        const n = evItems.value.length, c = copyCount.value || {};
+        return [
+          { text: '劳动人事争议仲裁申请书', size: 44, align: 'center' },
+          ...partyBlocks(),
+          { label: '仲裁请求：', text: '', before: 6, keep: true },
+          ...requestBlocks(),
+          { label: '事实与理由：', text: '', before: 6, keep: true },
+          ...reasonBlocks(),
+          { label: '证据和证据来源：', text: '', before: 6, keep: true },
+          { text: n ? `见所附证据清单（共 ${n} 项），均由申请人提供；无证人。` : '开庭前补充提交。', indent: true },
+          { text: '此致', indent: true, before: 12 },
+          { text: arbitration.value || '____________劳动人事争议仲裁委员会' },
+          { text: '申请人（签名）：', sign: true, before: 24 },
+          { text: '____年____月____日', sign: true },
+          { text: `附：1. 本申请书副本 ${c.submit ? Math.max(1, c.submit - 1) : '____'} 份；2. 证据清单及证据复印件 ____ 份。`, before: 12 },
+          ...(appFormat.value.print_note ? [{ text: '注：' + appFormat.value.print_note, size: 21 }] : []),
+        ];
+      }
+      // 表格版（当地要求用官方表格时才用）：两栏「项目 | 内容」，列宽固定、对齐整齐
+      function applicationTableDoc() {
         const a = st.app.applicant, r = st.app.respondent, f = st.facts;
         const signed = { yes: '是', later: `是（${f.contract_signed_date || ''}补签）`, no: '否' }[f.signed_contract] || '';
-        const place = [f.city, f.district && (f.district === '经开区' ? '经济技术开发区' : f.district + '区')].filter(Boolean).join('');
         const rows = [
-          ['申请人', '', '被申请人', ''],
-          ['姓名', a.name, '单位名称', r.name], ['性别', a.gender, '企业性质', r.company_type], ['民族', a.ethnicity, '统一社会信用代码', r.credit_code],
-          ['出生日期', a.birth, '法定代表人（负责人）姓名', r.legal_rep], ['通讯地址', a.service_address || a.address, '职务', r.legal_rep_title],
-          ['户口性质', a.hukou, '住所地', r.address], ['身份证件类型', a.id_type || '居民身份证', '劳动合同履行地', place], ['身份证件号码', a.id_no, '是否签合同', signed],
-          ['联系电话', a.phone, '办公地或经营地', r.office_address], ['', '', '单位联系人', r.contact], ['', '', '部门及职务', r.contact_title], ['', '', '联系电话', r.phone],
+          ['申请人', ''], ['姓名', a.name], ['性别', a.gender], ['民族', a.ethnicity], ['出生日期', a.birth], ['户口性质', a.hukou], ['身份证件类型及号码', `${a.id_type || '居民身份证'} ${a.id_no}`],
+          ['通讯地址', a.service_address || a.address], ['联系电话', a.phone],
+          ['被申请人', ''], ['单位名称', r.name], ['企业性质', r.company_type], ['统一社会信用代码', r.credit_code], ['法定代表人（负责人）', [r.legal_rep, r.legal_rep_title].filter(Boolean).join('，')],
+          ['住所地', r.address], ['办公地或经营地', r.office_address], ['单位联系人及职务', [r.contact, r.contact_title].filter(Boolean).join('，')], ['联系电话', r.phone],
+          ['劳动合同履行地', placeOf(f)], ['是否签订劳动合同', signed],
         ];
         return [
-          { text: '劳动人事争议仲裁申请书', bold: true, size: 36, align: 'center' },
+          { text: '劳动人事争议仲裁申请书', size: 44, align: 'center' },
           { text: `${arbitration.value}：` },
-          { table: rows, plain: true },
-          { label: '请求事项：', text: '' },
-          ...requestLines().map((l, i) => ({ text: `${i + 1}. ${l}；` })),
-          { label: '事实和理由：', text: '' },
-          ...st.app.reasons.split('\n').filter(Boolean).map(t => ({ text: t })),
-          { label: '证据和证据来源：', text: evItems.value.length ? `见所附证据材料清单（共 ${evItems.value.length} 项），均由申请人提供；无证人。` : '开庭前补充提交。' },
-          { text: '申请人（签名或盖章）：____________', align: 'right' }, { text: '____年____月____日', align: 'right' },
-          { text: `附：证据材料清单（第____页）` },
-          ...(appFormat.value.print_note ? [{ text: '注：' + appFormat.value.print_note }] : []),
+          { table: rows, plain: true, widths: [30, 70], labels: true },
+          { label: '请求事项：', text: '', before: 6, keep: true }, ...requestBlocks(),
+          { label: '事实和理由：', text: '', before: 6, keep: true }, ...reasonBlocks(),
+          { label: '证据和证据来源：', text: evItems.value.length ? `见所附证据材料清单（共 ${evItems.value.length} 项），均由申请人提供；无证人。` : '开庭前补充提交。', before: 6 },
+          { text: '申请人（签名或盖章）：', sign: true, before: 24 }, { text: '____年____月____日', sign: true },
+          ...(appFormat.value.print_note ? [{ text: '注：' + appFormat.value.print_note, size: 21 }] : []),
         ];
       }
-      // 调解申请书：北京官方模板（/mnt/project-files/labor/templates-beijing/劳动人事争议调解申请书.docx）。和仲裁申请书同一份信息，不用重填
+      // 调解申请书：和仲裁申请书同一份信息，不用重填；格式同上（北京官方调解模板的要素都在：双方信息、请求事项、事实和理由、签字）
       function mediationDoc() {
-        const a = st.app.applicant, r = st.app.respondent, f = st.facts;
-        const place = [f.city, f.district && (f.district === '经开区' ? '经济技术开发区' : f.district + '区')].filter(Boolean).join('');
-        const rows = [
-          ['申请人', ''], ['姓名', a.name], ['性别', a.gender], ['民族', a.ethnicity], ['身份证件类型及证件号码', `${a.id_type || '居民身份证'} ${a.id_no}`], ['出生日期', a.birth],
-          ['工作单位及职务', r.name], ['联系电话', a.phone], ['通讯地址', a.service_address || a.address], ['劳动合同履行地', place],
-          ['被申请人', ''], ['单位名称', r.name], ['法定代表人姓名及职务', [r.legal_rep, r.legal_rep_title].filter(Boolean).join(' ')], ['单位住所地', r.address],
-          ['办公地或经营地', r.office_address], ['联系人', [r.contact, r.contact_title].filter(Boolean).join(' ')], ['联系电话', r.phone],
-        ];
         return [
-          { text: '劳动人事争议调解申请书', bold: true, size: 36, align: 'center' },
-          { table: rows, plain: true },
-          { label: '请求事项：', text: '' },
-          ...requestLines().map((l, i) => ({ text: `${i + 1}. ${l}；` })),
-          { label: '事实和理由：', text: '' },
-          ...st.app.reasons.split('\n').filter(Boolean).map(t => ({ text: t })),
-          { text: '申请人（签字）：____________', align: 'right' }, { text: '____年____月____日', align: 'right' },
+          { text: '劳动人事争议调解申请书', size: 44, align: 'center' },
+          ...partyBlocks(),
+          { label: '请求事项：', text: '', before: 6, keep: true },
+          ...requestBlocks(true),
+          { label: '事实和理由：', text: '', before: 6, keep: true },
+          ...reasonBlocks(),
+          { text: '此致', indent: true, before: 12 },
+          { text: '____________（调解组织名称）' },
+          { text: '申请人（签字）：', sign: true, before: 24 },
+          { text: '____年____月____日', sign: true },
         ];
       }
       function serviceAddressDoc() {
@@ -1174,7 +1291,7 @@
 
       return { cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
         answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
-        resumeCard, copyHelp, saveHelp, exportMediation, HELP_CHANNELS: P.HELP_CHANNELS,
+        resumeCard, copyHelp, saveHelp, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },
   }).mount('#app');
