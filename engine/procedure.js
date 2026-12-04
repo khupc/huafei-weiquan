@@ -98,6 +98,12 @@
         out.push({ key: mail ? 'mail' : 'window', date: s.sentOrChecked || by, due: !s.sentOrChecked, title: s.sentOrChecked ? (mail ? '已寄出纸质材料' : '已到窗口核对') : (mail ? `${by} 前寄出纸质材料` : `${by} 前去窗口核对`), note: mail ? '用 EMS 或顺丰，保留单号。对方签收、审核通过那天才算申请日，寄出后几天打电话确认。' : '核对通过后拿到受理通知，把日期填到「提交日期」或「受理日期」。', law: '' });
       }
     }
+    // 深圳区级案件：平台选邮寄递交，提交后 5 个自然日内寄，20 天没收到自动失效（没有先审核这一步）
+    if (routeType === 'online_mail' && s.preApplied) {
+      out.push({ key: 'pre', date: s.preApplied, title: '已在平台提交申请（邮寄递交）', note: '记下申请编号，留意短信和平台消息。', law: '' });
+      const by = addDays(s.preApplied, 5);
+      out.push({ key: 'mail', date: s.sentOrChecked || by, due: !s.sentOrChecked, title: s.sentOrChecked ? '已寄出证据和证据清单' : `${by} 前寄出证据和证据清单`, note: `用 EMS 或顺丰，保留单号。仲裁机构到 ${addDays(s.preApplied, 20)} 还没收到的，这次申请自动失效，要重新申请。`, law: '' });
+    }
     if (!s.submitted) return out;
     out.push({ key: 'submitted', date: s.submitted, title: '已提交申请', note: '收好收件回执。材料不齐的，仲裁委会当场或 5 个工作日内一次性告诉你要补什么。', law: '办案规则第 29 条' });
     const acceptBy = addWorkdays(s.submitted, 5);

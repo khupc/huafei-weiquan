@@ -994,7 +994,7 @@
       const reasonProblems = computed(() => W.checkReasons(st.app.reasons, st.facts, record.value.user_words));
       const appFormat = computed(() => (std.value && std.value.application_format) || {});
       // 提交路线：按城市定，第 5 步只显示这条路线的小动作（rules/regions.js ROUTES）
-      const route = computed(() => G.routeOf(appFormat.value));
+      const route = computed(() => G.routeOf(appFormat.value, triageOn.value && st.facts.city_level === 'yes'));
       function appNext() {
         if (!validate(st.app.step)) return;
         if (st.app.step === 1 && !st.app.respondent.name && st.facts.company_name) st.app.respondent.name = st.facts.company_name;

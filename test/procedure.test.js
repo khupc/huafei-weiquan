@@ -178,3 +178,15 @@ test('网上预受理、预申请路线：正式提交前多出审核和寄出�
   // 窗口路线不出预受理节点
   assert.strictEqual(P.timeline({ preApplied: '2026-12-01' }, 'window').length, 0);
 });
+
+test('深圳：市仲裁委案件网上递交不用纸质材料；区级案件 5 个自然日内寄证据，20 天没收到失效', () => {
+  const G = require('../rules/regions.js');
+  const fmt = G.standardsFor('深圳', '2026-10-01').application_format;
+  assert.strictEqual(G.routeOf(fmt).type, 'online_mail');
+  assert.strictEqual(G.routeOf(fmt, true).type, 'online');
+  assert.match(G.routeOf(fmt, true).note, /不用再另交纸质/);
+  assert.strictEqual(G.routeOf(G.standardsFor('广州', '2026-10-01').application_format, true).type, 'online_then_mail');
+  const ev = P.timeline({ preApplied: '2026-12-01' }, 'online_mail');
+  assert.deepStrictEqual(ev.map(e => [e.key, e.date]), [['pre', '2026-12-01'], ['mail', '2026-12-06']]);
+  assert.match(ev[1].note, /2026-12-21/);
+});

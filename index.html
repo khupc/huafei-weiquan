@@ -887,12 +887,12 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       </section>
       <section class="card stack">
         <h2>交完了</h2>
-        <template v-if="route.type === 'online_then_mail' || route.type === 'online_then_window'">
-          <p class="sub">网上提交只是第一步，填上日期，我帮你盯审核和{{ route.type === 'online_then_mail' ? '寄出' : '去窗口' }}的时间。</p>
+        <template v-if="['online_then_mail', 'online_then_window', 'online_mail'].includes(route.type)">
+          <p class="sub">网上提交只是第一步，填上日期，我帮你盯{{ route.type === 'online_mail' ? '' : '审核和' }}{{ route.type === 'online_then_window' ? '去窗口' : '寄出' }}的时间。</p>
           <div class="params">
             <label class="f">网上提交日期<input id="pre-date" type="date" v-model="st.submission.preApplied"></label>
-            <label class="f">审核通过日期<input id="review-date" type="date" v-model="st.submission.reviewPassed"></label>
-            <label class="f">{{ route.type === 'online_then_mail' ? '寄出日期' : '到窗口核对日期' }}<input id="sent-date" type="date" v-model="st.submission.sentOrChecked"></label>
+            <label v-if="route.type !== 'online_mail'" class="f">审核通过日期<input id="review-date" type="date" v-model="st.submission.reviewPassed"></label>
+            <label class="f">{{ route.type === 'online_then_window' ? '到窗口核对日期' : '寄出日期' }}<input id="sent-date" type="date" v-model="st.submission.sentOrChecked"></label>
           </div>
         </template>
         <p class="sub">拍一下收件回执，我读出日期和编号，开始帮你盯后面的时间。</p>
@@ -908,10 +908,10 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <h2>案件时间线</h2>
         <p class="sub">每收到一份通知，把上面的日期填进来，后面的期限会重新算。工作日只跳过周末，法定节假日调休没算，以通知书为准。</p>
         <div class="params">
-          <template v-if="route.type === 'online_then_mail' || route.type === 'online_then_window'">
+          <template v-if="['online_then_mail', 'online_then_window', 'online_mail'].includes(route.type)">
             <label class="f">网上提交日期<input type="date" v-model="st.submission.preApplied"></label>
-            <label class="f">审核通过日期<input type="date" v-model="st.submission.reviewPassed"></label>
-            <label class="f">{{ route.type === 'online_then_mail' ? '寄出日期' : '到窗口核对日期' }}<input type="date" v-model="st.submission.sentOrChecked"></label>
+            <label v-if="route.type !== 'online_mail'" class="f">审核通过日期<input type="date" v-model="st.submission.reviewPassed"></label>
+            <label class="f">{{ route.type === 'online_then_window' ? '到窗口核对日期' : '寄出日期' }}<input type="date" v-model="st.submission.sentOrChecked"></label>
           </template>
           <label class="f">提交日期<input type="date" v-model="st.submission.submitted"></label>
           <label class="f">受理日期（受理通知书上）<input id="t-accepted" type="date" v-model="st.submission.accepted"></label>
