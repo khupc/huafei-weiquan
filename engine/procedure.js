@@ -125,7 +125,110 @@
     return lines.join('\r\n');
   }
 
-  const api = { addWorkdays, shiftWorkdays, eligibility, copies, materials, checklist, timeline, ics };
+  // ---------- ④ 开庭当天：庭审一般顺序（固定流程，纯代码；各仲裁庭可能略有调整，待律师审校） ----------
+  function hearingSteps(x) {
+    const ev = (x && x.evidence) || [];
+    return [
+      { title: '核对身份、宣布纪律', tip: '带身份证原件。仲裁员会问你是否申请回避：没有特殊情况说「不申请」。', law: '调解仲裁法第 33 条' },
+      { title: '你陈述请求和理由', tip: '照申请书念请求事项，每项金额和申请书一致。事实部分按时间顺序说：哪天入职、工资多少、哪天怎么被辞退。', law: '' },
+      { title: '公司答辩', tip: '对方说的时候不要打断，把不对的地方记下来，轮到你时逐条回应。', law: '' },
+      { title: '举证、质证', tip: ev.length ? `按证据清单顺序出示原件：${ev.join('、')}。对公司的证据，只回答三件事：是不是真的、和本案有没有关系、能不能证明它想证明的。看不清或没见过的，说「对真实性不认可」。` : '按证据清单顺序出示原件。对公司的证据，只回答三件事：是不是真的、和本案有没有关系、能不能证明它想证明的。', law: '调解仲裁法第 6、39 条' },
+      { title: '仲裁员提问、双方辩论', tip: '如实回答，记不清就说记不清，不要猜日期和金额。开庭问答准备见上面。', law: '' },
+      { title: '最后陈述', tip: '一句话就够：「坚持仲裁请求，请依法支持。」', law: '调解仲裁法第 38 条' },
+      { title: '调解', tip: '仲裁员会问愿不愿调解。可以听公司开价，不当场决定也行；同意调解要看清金额和付款日期，签收调解书后就生效。', law: '调解仲裁法第 42 条' },
+      { title: '核对笔录、签字', tip: '逐页看笔录，记错的要求改正再签。', law: '调解仲裁法第 40 条' },
+    ];
+  }
+
+  // ---------- ⑤ 结果与执行（纯代码；依据调解仲裁法第 42、47、50、51 条，民事诉讼法申请执行期间二年；待律师审校） ----------
+  function addMonths(s, n) { const x = d(s); x.setUTCMonth(x.getUTCMonth() + n); return iso(x); }
+  const round2 = n => Math.round(n * 100) / 100;
+  // 每项请求结果：支持 / 部分支持 / 驳回（由金额比对得出，不交给模型）
+  function itemResult(claimed, awarded) {
+    if (awarded == null || awarded === '') return null;
+    const a = +awarded;
+    if (!(a > 0)) return 'rejected';
+    if (claimed == null || claimed === '' || a >= +claimed - 0.5) return 'full';
+    return 'partial';
+  }
+  // o = { kind: 'award'|'mediation', received（收到裁决书 / 签收调解书的日期）, finalAward, payDays（文书写的「生效后 N 日内支付」）,
+  //       items: [{ id, title, claimed, awarded }], paid（已收到的钱）, sued（对方或自己已起诉） }
+  function outcome(o, today) {
+    const items = (o.items || []).map(i => ({ ...i, result: itemResult(i.claimed, i.awarded) }));
+    const awarded = round2(items.reduce((s, i) => s + (+i.awarded > 0 ? +i.awarded : 0), 0));
+    const claimed = round2(items.reduce((s, i) => s + (+i.claimed > 0 ? +i.claimed : 0), 0));
+    const paid = +o.paid > 0 ? +o.paid : 0;
+    const unpaid = round2(Math.max(0, awarded - paid));
+    const out = { items, awarded, claimed, paid, unpaid, effective: null, payBy: null, enforceBy: null, stage: 'none', steps: [] };
+    if (!o.kind || !o.received) return out;
+    // 什么时候生效
+    if (o.kind === 'mediation') { out.effective = o.received; out.effectiveNote = '调解书双方签收后生效（调解仲裁法第 42 条）'; }
+    else if (o.finalAward) { out.effective = o.received; out.effectiveNote = '终局裁决作出之日生效（调解仲裁法第 47 条），这里按你收到的日期算。你不服的仍可在 15 日内起诉；公司只能 30 日内向中级法院申请撤销'; out.sueBy = addDays(o.received, 15); }
+    else { out.sueBy = addDays(o.received, 15); out.effective = addDays(o.received, 16); out.effectiveNote = `收到裁决书 15 日内双方都没起诉，${out.effective} 起生效（调解仲裁法第 50 条）`; }
+    out.payBy = +o.payDays > 0 ? addDays(out.effective, +o.payDays) : out.effective;
+    // 申请强制执行的期间二年，从文书规定的履行期间最后一日起算
+    out.enforceBy = addMonths(out.payBy, 24);
+    if (o.sued) { out.stage = 'sued'; out.steps.push('已经起诉的，裁决不生效，案子转到法院一审。收到法院传票后按传票时间到庭，仲裁阶段的证据和材料都能继续用。'); return out; }
+    if (o.kind === 'award' && !o.finalAward && today < out.effective) {
+      out.stage = 'wait_effective';
+      out.steps.push(`看一下每项结果：不服的，${out.sueBy} 前向法院起诉（劳动争议案件受理费每件 10 元）；服的，什么都不用做，等它 ${out.effective} 生效。`);
+      if (items.some(i => i.result === 'rejected' || i.result === 'partial')) out.steps.push('有请求被驳回或少判了。要不要起诉，建议拿着裁决书问一次法律援助（12348），起诉后整个裁决都不生效，公司也可能反过来多争。');
+      return out;
+    }
+    if (awarded > 0 && unpaid === 0) { out.stage = 'done'; out.steps.push('钱已经全部到账，案子结束。保留好裁决书或调解书、转账记录。'); return out; }
+    if (today <= out.payBy) { out.stage = 'wait_pay'; out.steps.push(`公司应在 ${out.payBy} 前付清。到期还没付的，回到这里一键生成强制执行申请书。`); return out; }
+    out.stage = 'enforce';
+    out.steps.push(`公司过了付款期限还欠 ${unpaid} 元，可以向法院申请强制执行，${out.enforceBy} 前都可以申请（两年）。`);
+    return out;
+  }
+  // 强制执行要带的材料
+  function enforceMaterials(o) {
+    const list = [
+      '强制执行申请书（已生成，签名）',
+      o.kind === 'mediation' ? '仲裁调解书原件和复印件' : '仲裁裁决书原件和复印件',
+      ...(o.kind === 'award' && !o.finalAward ? ['裁决书生效证明（向仲裁委申请开具；部分法院不要求，先电话问）'] : []),
+      '你的身份证原件和复印件',
+      '公司的企业登记信息打印页（国家企业信用信息公示系统查询）',
+      '公司财产线索（选填）：公司开户银行和账号、名下车辆或房产、正在合作的客户',
+    ];
+    return list;
+  }
+
+  // 裁决书 / 调解书照片：模型只抄字（三明治架构的输入端），代码校验并对到请求上
+  function awardPrompt() {
+    return `这是劳动仲裁裁决书或调解书的照片（可能有多页）。只抄写文书上写着的内容，输出 JSON，看不清或没写的字段不要输出，不要计算、不要相加：
+{"kind": "award"（裁决书）| "mediation"（调解书）,
+ "date": 文书落款日期 YYYY-MM-DD,
+ "final": 裁决书写明「终局裁决」或「本裁决为终局裁决」时 true，写明可以向法院起诉时 false,
+ "case_no": 案号原文,
+ "pay_days": 写明「生效之日起 N 日内支付」时的 N（数字）,
+ "items": [{"title": 裁决主文或调解协议每一项的名称（如 违法解除劳动合同赔偿金、二倍工资差额、工资）, "amount": 这一项写明的金额数字；写明驳回的项 amount 为 0}]}`;
+  }
+  const AWARD_MATCH = [
+    ['illegal_termination', /赔偿金|违法解除/], ['notice_pay', /代通知|额外.*一个月/], ['economic_compensation', /经济补偿|补偿金/],
+    ['double_wage', /二倍|双倍/], ['unpaid_wages', /工资|劳动报酬/],
+  ];
+  function readAward(r, claims) {
+    if (!r || typeof r !== 'object') return null;
+    const out = { awarded: {}, extra: [] };
+    if (r.kind === 'award' || r.kind === 'mediation') out.kind = r.kind;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(r.date || '')) out.date = r.date;
+    if (typeof r.final === 'boolean') out.final = r.final;
+    if (r.case_no) out.caseNo = String(r.case_no).slice(0, 60);
+    if (+r.pay_days > 0 && +r.pay_days <= 90) out.payDays = Math.round(+r.pay_days);
+    const ids = (claims || []).map(c => c.id);
+    for (const it of Array.isArray(r.items) ? r.items : []) {
+      const amt = +String(it && it.amount != null ? it.amount : '').replace(/[,，元\s]/g, '');
+      const title = String((it && it.title) || '').slice(0, 40);
+      if (!title || isNaN(amt) || amt < 0) continue;
+      const hit = AWARD_MATCH.find(([, re]) => re.test(title));   // 先认名称，再看这项是不是你请求过的
+      if (hit && ids.includes(hit[0]) && out.awarded[hit[0]] == null) out.awarded[hit[0]] = amt;
+      else out.extra.push({ title, awarded: amt });
+    }
+    return out.kind || out.date || Object.keys(out.awarded).length || out.extra.length ? out : null;
+  }
+
+  const api = { addWorkdays, shiftWorkdays, eligibility, copies, materials, checklist, timeline, ics, hearingSteps, itemResult, outcome, enforceMaterials, awardPrompt, readAward };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { procedure: api });
 })(this);

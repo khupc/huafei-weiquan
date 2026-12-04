@@ -24,26 +24,6 @@
   });
   samplePromise.then(s => { model.ok = !!s; model.status = serverModel ? '服务器模型（境内）' : s ? 'Claude（首次调用会请你授权）' : '关键词版（当前环境用不了模型）'; });
 
-  const SLOT_SCHEMA = `city: 工作所在城市，写地级市名（如 苏州、深圳），不带「市」
-separation: company_terminated|resigned|mutual|contract_expired|still_employed
-start_date / end_date / contract_signed_date: YYYY-MM-DD（只知道月份就写该月 01 日）
-monthly_wage / wages_owed_amount: 数字（元）；wages_owed_amount 只在用户直接说了欠薪总数时输出
-wages_owed_months / wages_owed_per_month: 用户按月说欠薪时（如「欠了 3 个月，每月 9000」）分别输出月数和每月金额，不要自己相乘
-wages_owed_detail: 用户逐月说了欠多少时输出数组 [{"month":"YYYY-MM","amount":数字}]，不要自己加总
-signed_contract: yes|no|later（later=入职很久后补签）
-termination_form: written|chat|oral
-termination_reason: none|misconduct|incompetence|layoff|other
-wages_owed: yes|no
-signed_exit_doc: yes|no（离开时是否签过离职协议/申请等文件）
-hr_role: yes|no（职务是否负责人事或属于管理层）
-refused_to_sign: yes|no（公司是否书面通知签合同而本人没签）
-company_name: 字符串
-labor_proof: social|payroll|badge|chat|none（没签合同时，能证明劳动关系的最有力材料：社保记录 / 单位账户发的工资流水 / 工牌工作证或考勤 / 只有工作群聊天 / 都没有）
-applicant_name / applicant_gender(男|女) / applicant_phone / applicant_id_no / applicant_address: 劳动者本人的姓名、性别、电话、身份证号、住址（用户说了才输出）
-company_address / legal_rep: 公司地址、法定代表人姓名（用户说了才输出）
-company_offer: 公司提出给劳动者的补偿或赔偿总金额（数字，元）；只在用户说了公司开的价时输出，用户自己想要的金额不算
-user_claims: 数组，用户自己已经得出的主张（比如问过别的 AI 或律师），每项 {"claim": illegal_termination（违法解除赔偿金/2N）|economic_compensation（经济补偿/N）|notice_pay（代通知金/N+1 里的 1）|double_wage（未签合同二倍工资）|unpaid_wages（拖欠工资）|reinstatement（恢复劳动关系）, "amount": 用户自己说的金额数字或 null}；用户没提自己的主张就不输出
-other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|subcontract（挂靠、包工头、违法转包分包）`;
 
   // evidenceOptions：补正时传入证据清单，模型顺带说出用户提到了哪些证据
   function owedDetail(arr) {
@@ -67,10 +47,10 @@ other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury
     return out;
   }
   const PARTY_KEYS = ['applicant_name', 'applicant_gender', 'applicant_phone', 'applicant_id_no', 'applicant_address', 'company_name', 'company_address', 'legal_rep'];
-  const pickParties = o => Object.fromEntries(PARTY_KEYS.filter(k => typeof o[k] === 'string' && o[k].trim()).map(k => [k, o[k].trim()]));
+  const pickParties = o => Object.fromEntries(PARTY_KEYS.filter(k => typeof o[k] === 'string' && o[k].trim() && !/略\]/.test(o[k])).map(k => [k, o[k].trim()]));
   function keywordParties(text) {
     const out = {};
-    const phone = text.match(/(?<!\d)1[3-9]\d{9}(?!\d)/); if (phone) out.applicant_phone = phone[0];
+    const phone = text.match(/(?<!\d)(?:\+?86[-\s]?)?(1[3-9]\d{9})(?!\d)/); if (phone) out.applicant_phone = phone[1];
     const id = text.match(/(?<!\d)\d{17}[\dXx](?!\d)/); if (id) out.applicant_id_no = id[0].toUpperCase();
     const name = text.match(/我叫([\u4e00-\u9fa5]{2,4}?)(?=[，。,\s]|$)/); if (name) out.applicant_name = name[1];
     return out;
@@ -78,19 +58,12 @@ other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury
   async function extract(text, facts, currentSlot, evidenceOptions) {
     const sample = await samplePromise;
     if (sample) {
-      const prompt = `你是劳动争议咨询助手，只做一件事：从劳动者的话里抽取事实，输出 JSON。
-今天是 ${today()}。相对时间（上个月、去年）换算成具体日期。
-只输出用户明确说了或能直接推出的字段，没提到的不要输出，不要猜。不要给法律结论，不要算金额。
-${currentSlot ? `刚才问用户的问题是：「${currentSlot.ask}」（对应字段 ${currentSlot.key}）。\n` : ''}已知事实：${JSON.stringify(facts)}
-字段与取值：
-${SLOT_SCHEMA}
-${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据，只能从这个清单里选：${evidenceOptions.join('、')}\n输出格式：{"facts": {...}, "evidence": [...]}` : '输出格式：{"facts": {...}}'}
-
-用户说：${text}`;
+      const prompt = F.extractPrompt(W.maskPII(text), facts, today(), currentSlot, evidenceOptions);
       try {
         const r = await sample.json(prompt, { modelTier: 'quick' });
+        const local = keywordParties(text);   // 身份证号、电话在本机认，不交给模型（见下方 prompt 用的是遮掉后的原话）
         model.status = serverModel ? '服务器模型（境内）' : 'Claude';
-        if (r && typeof r === 'object') return { facts: { ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail) }, parties: pickParties(r.facts || {}), claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
+        if (r && typeof r === 'object') return { facts: { ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail) }, parties: { ...pickParties(r.facts || {}), ...['applicant_phone', 'applicant_id_no'].reduce((o, k) => local[k] ? { ...o, [k]: local[k] } : o, {}) }, claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
       } catch (e) {
         if (e && e.code === 'not_granted') { model.ok = false; model.status = '关键词版（你没有授权使用 Claude）'; }
       }
@@ -109,7 +82,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
     const out = {};
     for (const [k, v] of Object.entries(obj)) {
       if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x)); continue; }
-      const s = F.SLOTS[k];
+      const s = F.SLOTS[k] || (k === 'monthly_overtime' && F.PARAM_SLOTS[k]);   // 月工资里的加班费：口述里说了就带上（待确认）
       if (!s || v === null || v === '') continue;
       if (s.type === 'choice' && !s.options.some(o => o.value === v)) continue;
       if (s.type === 'number') { const n = +v; if (!isNaN(n) && n > 0) out[k] = n; continue; }
@@ -141,6 +114,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
     if (slot.type === 'number') { const m = text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(万)?/); return m ? { [slot.key]: parseFloat(m[1]) * (m[2] ? 10000 : 1) } : {}; }
     if (slot.type === 'date') { const d = parseDate(text); return d ? { [slot.key]: d } : {}; }
     if (slot.type === 'text') return { [slot.key]: text.trim() };
+    if (slot.type === 'multi' && /^(都)?(没有|没|无|不是|都不是)[。！!.]?$/.test(text.trim())) return Object.fromEntries(slot.keys.map(k => [k, 'no']));
     return {};
   }
 
@@ -194,6 +168,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         agent: { on: false, type: 'general', name: '', gender: '', age: '', work: '', residence: '', phone: '' } },
       cloud: null, qa: [], hashes: [], recordings: [], aiRisks: null, hearing: null, negotiation: null,
       checked: {}, submission: { submitted: '', receiptNo: '', accepted: '', evidenceDeadline: '', hearing: '', awardReceived: '', finalAward: false },
+      outcome: { kind: '', caseNo: '', payDays: '', awarded: {}, extra: [], paid: '', sued: false, read: false, notAccepted: [], companyArgs: '', court: '' },
     };
   }
 
@@ -201,13 +176,13 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
   const PAGES = [
     { id: 'P1', name: '对话' }, { id: 'P2', name: '分析' }, { id: 'P3', name: '测算' },
     { id: 'P4', name: '报告' }, { id: 'P5', name: '证据' }, { id: 'P6', name: '申请书' },
-    { id: 'P7', name: '提交包' }, { id: 'P8', name: '怎么交' }, { id: 'P9', name: '时间线' },
+    { id: 'P7', name: '提交包' }, { id: 'P8', name: '怎么交' }, { id: 'P9', name: '时间线' }, { id: 'P10', name: '结果' },
   ];
 
   createApp({
     setup() {
       const st = reactive(blankCase());
-      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, privacyOpen: false, cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
+      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, privacyOpen: false, cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
       let dictObj = null;
       dictationPromise.then(d => { dictObj = d; ui.canDictate = !!d; });
 
@@ -289,6 +264,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       const cloud = window.LA.sync && window.LA.sync.attach({
         st, watch, base: window.LA_API_BASE || '',
         getModel: () => serverModel ? serverModel.info.last : '',
+        getOutcome: () => outcomeEvent.value,
         getCalc: () => chosen.value.length && !Object.keys(st.pending).length ? {
           ruleVersion: R.VERSION, total: totals.value.total,
           claims: chosen.value.map(c => ({ id: c.id, tier: c.tier, amount: c.calc ? c.calc.amount : null, formula: c.calc ? c.calc.formula || null : null })),
@@ -319,9 +295,16 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         return changed;
       }
       // 由已知事实推出的值（如按月数算欠薪合计），代码算，标「待确认」
+      const DERIVED = '我按你说的算的：';
       function applyDerived() {
-        const d = F.derive(st.facts), keys = [];
-        for (const [k, v] of Object.entries(d)) if (!st.manual[k] && st.facts[k] !== v) { st.facts[k] = v; st.sources[k] = '按你说的月数和金额计算'; keys.push(k); if (W.CALC_KEYS.includes(k)) st.pending[k] = true; }
+        // 上次是代码算的合计，月数或月工资变了就重算
+        const wasDerived = String(st.sources.wages_owed_amount || '').startsWith(DERIVED);
+        const base = wasDerived ? { ...st.facts, wages_owed_amount: undefined } : st.facts;
+        const d = F.derive(base), keys = [];
+        for (const [k, v] of Object.entries(d)) if (!st.manual[k] && st.facts[k] !== v) {
+          st.facts[k] = v; keys.push(k); if (W.CALC_KEYS.includes(k)) st.pending[k] = true;
+          st.sources[k] = k === 'wages_owed_amount' ? DERIVED + (F.owedHow(base) || '') : '按你说的推出来的';
+        }
         return keys;
       }
       // 来源之间对不上、又会影响请求或金额时，弹卡问用户以哪个为准；选完两个值都留档
@@ -367,11 +350,14 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       }, { immediate: true });
 
       function recapOf(keys) {
-        return keys.filter(k => F.SLOTS[k]).map(k => `${F.SLOTS[k].label}：${display(k, st.facts[k])}`).join('；');
+        const how = keys.includes('wages_owed_amount') && String(st.sources.wages_owed_amount || '').startsWith(DERIVED);
+        const text = keys.filter(k => (F.SLOTS[k] || F.PARAM_SLOTS[k]) && !(how && ['wages_owed_amount', 'wages_owed_months', 'wages_owed_per_month'].includes(k))).map(k => `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).join('；');
+        return text + (how ? `${text ? '。' : ''}欠薪合计我帮你算好了：${st.sources.wages_owed_amount.slice(DERIVED.length)}，不对的话直接告诉我实际数` : '');
       }
       function display(k, v) {
         if (v == null || v === '') return '未填';
-        const s = F.SLOTS[k];
+        const s = F.SLOTS[k] || F.PARAM_SLOTS[k];
+        if (k === 'wages_owed_months') return v + ' 个月';
         if (s && s.type === 'number') return E.yuan(+v) + ' 元';
         return labelOf(k, v);
       }
@@ -384,7 +370,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         }
         const n = next.value;
         if (!n) { st.chat.push({ role: 'ai', text: '主要事实都了解了。下面是我记下的事实，请核对一下，有不对的可以直接改。', summary: true }); return; }
-        st.chat.push({ role: 'ai', text: n.useAlt ? n.alt : n.ask, slot: n.key, options: n.options || null, type: n.type, usedBy: n.usedBy });
+        st.chat.push({ role: 'ai', text: n.useAlt ? n.alt : n.ask, slot: n.key, options: n.options || null, type: n.type, usedBy: n.usedBy, ...(n.keys ? { keys: n.keys } : {}) });
       }
 
       async function answer(text) {
@@ -403,7 +389,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
           + (claims.length ? `你提到要主张：${claims.map(id => R.CLAIMS[id].title + (st.userClaims[id] != null ? `（你算的 ${E.yuan(st.userClaims[id])} 元）` : '')).join('、')}。我会按你的事实逐项核对能不能主张，金额按法定公式重算后和你的对照。` : '');
         if (first) st.chat.push({ role: 'ai', text: changed.length ? `我先复述一下听懂的：${recapOf(changed)}。${extra}` : extra || '好的，我们一个个来。' });
         else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
-        else if (slot) { st.uncertain[slot.key] = (st.uncertain[slot.key] || 0) + 1; st.chat.push({ role: 'ai', text: '这个我没太读懂，换个方式问。' }); }
+        else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这个我没太读懂，换个方式问。' }); }
         askNext(); scrollChat();
       }
 
@@ -412,10 +398,20 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         st.facts[slotKey] = opt.value; st.sources[slotKey] = '你选的'; delete st.pending[slotKey];
         askNext(); scrollChat();
       }
+      // 多选题（争议点排查）：选中的记「是」，其余记「否」
+      function pickMulti(m) {
+        const on = ui.multi[m.slot] || [];
+        st.chat.push({ role: 'user', text: on.length ? m.options.filter(o => on.includes(o.value)).map(o => o.label).join('；') : '都没有' });
+        for (const k of m.keys) { st.facts[k] = on.includes(k) ? 'yes' : 'no'; st.sources[k] = '你选的'; }
+        delete ui.multi[m.slot];
+        askNext(); scrollChat();
+      }
+      function toggleMulti(slot, v) { const a = ui.multi[slot] || (ui.multi[slot] = []); const i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); }
       function notSure(slotKey) {
         st.chat.push({ role: 'user', text: '不确定' });
-        st.uncertain[slotKey] = (st.uncertain[slotKey] || 0) + 1;
-        if (st.uncertain[slotKey] >= 2) st.chat.push({ role: 'ai', text: '没关系，这一项先跳过，后面在事实摘要里随时可以补。' });
+        const keys = (next.value && next.value.key === slotKey && next.value.keys) || [slotKey];
+        for (const k of keys) st.uncertain[k] = (st.uncertain[k] || 0) + 1;
+        if (keys.every(k => st.uncertain[k] >= 2)) st.chat.push({ role: 'ai', text: '没关系，这一项先跳过，后面在事实摘要里随时可以补。' });
         askNext(); scrollChat();
       }
       function scrollChat() { nextTick(() => { const el = document.getElementById('chat-end'); if (el) el.scrollIntoView({ block: 'end', behavior: 'smooth' }); }); }
@@ -434,7 +430,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         const g = baseGate.value;
         const miss = W.requiredMissing(st.app, chosen.value);
         const lock = { open: g.P6.open && !miss.length, why: g.P6.open ? (miss.length ? ['申请书还缺：' + miss.join('、')] : []) : ['先完成上一步'] };
-        return { ...g, P7: lock, P8: lock, P9: lock };
+        return { ...g, P7: lock, P8: lock, P9: lock, P10: lock };
       });
       const baseGate = computed(() => W.gates({ facts: st.facts, pending: st.pending, selected: st.selected, conflicts: conflicts.value, chosen: chosen.value, started: st.chat.some(m => m.role === 'user') }));
 
@@ -511,7 +507,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
           return st.recognized[0];
         }
         list = fresh;
-        files[slot] = [...(files[slot] || []), ...list.map(f => ({ name: f.name, url: URL.createObjectURL(f) }))];
+        files[slot] = [...(files[slot] || []), ...list.map(f => ({ name: f.name, type: f.type, url: URL.createObjectURL(f) }))];
         const imgs = imgCaps.ok ? list.filter(f => imgCaps.accept.split(',').includes(f.type)).slice(0, imgCaps.max) : [];
         const rec = { tag: tag || '材料', kind, ticked: false, at: new Date().toISOString(), filled: [], conflicts: [], keys: [], confirmed: false, note: '', busy: true, file: list.map(f => f.name).join('、'), doc_date: null };
         st.recognized.unshift(rec);
@@ -624,6 +620,79 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       const materialList = computed(() => P.materials({ copies: copyCount.value, hasAgent: st.app.agent.on, evidenceCount: evItems.value.length, evidencePages: evPages.value }));
       const checkItems = computed(() => P.checklist({ copies: copyCount.value, hasAgent: st.app.agent.on, hasRecording: hasRecording.value }));
       const events = computed(() => P.timeline(st.submission));
+      // ---------- 结果与执行（P10）：裁决/调解金额由用户填或从文书照片读出后确认，比对、期限、执行全部由代码给出 ----------
+      const hearingSteps = computed(() => P.hearingSteps({ evidence: evItems.value.map(i => i.tag) }));
+      const outcomeRows = computed(() => [
+        ...chosen.value.map(c => ({ id: c.id, title: c.title, claimed: c.calc ? c.calc.amount : null, awarded: st.outcome.awarded[c.id] })),
+        ...st.outcome.extra.map((x, i) => ({ id: 'extra' + i, title: x.title, claimed: null, awarded: x.awarded })),
+      ]);
+      const outcomeView = computed(() => P.outcome({ kind: st.outcome.kind, received: st.submission.awardReceived, finalAward: st.outcome.kind === 'award' && st.submission.finalAward, payDays: st.outcome.payDays, items: outcomeRows.value, paid: st.outcome.paid, sued: st.outcome.sued }, today()));
+      const enforceList = computed(() => P.enforceMaterials({ kind: st.outcome.kind, finalAward: st.submission.finalAward }));
+      const RESULT_LABEL = { full: '全部支持', partial: '部分支持', rejected: '驳回' };
+      function setAwarded(row, v) {
+        const n = v === '' ? '' : +String(v).replace(/[,，元\s]/g, '');
+        if (row.id.startsWith('extra')) st.outcome.extra[+row.id.slice(5)].awarded = n; else st.outcome.awarded[row.id] = n;
+      }
+      // 结果回填（数据池第三条：用真实结果校准规则）：不含案号和姓名
+      const outcomeEvent = computed(() => {
+        const v = outcomeView.value;
+        if (!st.outcome.kind || !st.submission.awardReceived) return null;
+        return { kind: st.outcome.kind, final: !!(st.outcome.kind === 'award' && st.submission.finalAward), stage: v.stage, paid: v.paid, unpaid: v.unpaid,
+          items: v.items.map(i => ({ id: i.id.startsWith('extra') ? 'other' : i.id, claimed: i.claimed, awarded: i.awarded === '' ? null : i.awarded, result: i.result })),
+          not_accepted_evidence: st.outcome.notAccepted, company_args: st.outcome.companyArgs.slice(0, 500) };
+      });
+      function toggleNotAccepted(tag) { const a = st.outcome.notAccepted, i = a.indexOf(tag); if (i >= 0) a.splice(i, 1); else a.push(tag); }
+      // 裁决书/调解书照片：模型只抄文书上的字，读出的结果标「待确认」，用户点对了才算数
+      function uploadAward() {
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = imgCaps.ok ? imgCaps.accept : 'image/*'; inp.multiple = true;
+        inp.onchange = async () => {
+          const fs = [...inp.files].slice(0, imgCaps.max || 4); if (!fs.length) return;
+          const sample = await samplePromise;
+          if (!sample || !imgCaps.ok) { flash('当前环境不能识别图片，请手动填写'); return; }
+          ui.awardBusy = true;
+          try {
+            const r = await sample.json(P.awardPrompt(), { images: fs, modelTier: 'default' });
+            const got = P.readAward(r, chosen.value.map(c => ({ id: c.id, title: c.title })));
+            if (!got) throw { code: 'empty' };
+            if (got.kind) st.outcome.kind = got.kind;
+            if (got.date) st.submission.awardReceived = got.date;
+            if (got.final != null) st.submission.finalAward = got.final;
+            if (got.caseNo) st.outcome.caseNo = got.caseNo;
+            if (got.payDays) st.outcome.payDays = got.payDays;
+            Object.assign(st.outcome.awarded, got.awarded);
+            st.outcome.extra.push(...got.extra.filter(x => !st.outcome.extra.some(y => y.title === x.title)));
+            st.outcome.read = true;
+            flash('已读出结果，请逐项核对');
+          } catch (e) { flash(e && e.code === 'not_granted' ? '没有授权使用 Claude' : '没读出来，请手动填写'); }
+          ui.awardBusy = false;
+        };
+        inp.click();
+      }
+      // 强制执行申请书：全部由代码按信息链和确认过的结果填写，不经过模型
+      function enforcementDoc() {
+        const a = st.app.applicant, r = st.app.respondent, v = outcomeView.value, o = st.outcome;
+        const docName = o.kind === 'mediation' ? '调解书' : '裁决书';
+        const yuan = n => E.yuan(n) + ' 元';
+        const due = v.items.filter(i => +i.awarded > 0);
+        return [
+          { text: '强制执行申请书', bold: true, size: 36, align: 'center' },
+          { label: '申请执行人：', text: `${a.name}，${a.gender}，${a.birth ? a.birth + ' 出生，' : ''}身份证号 ${a.id_no}，住 ${a.address}，联系电话 ${a.phone}。` },
+          { label: '被执行人：', text: `${r.name}，统一社会信用代码 ${r.credit_code || '____'}，住所地 ${r.address}，法定代表人 ${r.legal_rep}${r.legal_rep_title ? '（' + r.legal_rep_title + '）' : ''}。` },
+          { label: '执行依据：', text: `${arbitration.value}${o.caseNo ? ' ' + o.caseNo + ' 号' : ''}仲裁${docName}。` },
+          { label: '执行请求：', text: '' },
+          { text: `1. 强制被执行人支付${due.map(i => i.title + ' ' + yuan(+i.awarded)).join('、')}，合计 ${yuan(v.awarded)}${v.paid ? `，扣除已支付的 ${yuan(v.paid)}，尚欠 ${yuan(v.unpaid)}` : ''}；` },
+          { text: '2. 被执行人加倍支付迟延履行期间的债务利息；' },
+          { text: '3. 本案执行费用由被执行人负担。' },
+          { label: '事实与理由：', text: '' },
+          { text: `申请执行人与被执行人劳动争议一案，${arbitration.value}作出${o.caseNo ? ' ' + o.caseNo + ' 号' : ''}仲裁${docName}，申请执行人于 ${st.submission.awardReceived} ${o.kind === 'mediation' ? '签收' : '收到'}，该${docName}已于 ${v.effective} 发生法律效力。被执行人应于 ${v.payBy} 前履行上述付款义务，但至今${v.paid ? `仅支付 ${yuan(v.paid)}，尚欠 ${yuan(v.unpaid)}` : '分文未付'}。` },
+          { text: '为维护申请执行人的合法权益，根据《中华人民共和国劳动争议调解仲裁法》第五十一条及《中华人民共和国民事诉讼法》的有关规定，特向贵院申请强制执行。' },
+          { text: '此致' }, { text: `${o.court || '__________'}人民法院` },
+          { text: '申请执行人（签名）：____________', align: 'right' }, { text: '____年____月____日', align: 'right' },
+          { text: `附：1. 仲裁${docName}复印件 1 份${o.kind === 'award' && !st.submission.finalAward ? '及生效证明' : ''}；2. 申请执行人身份证复印件 1 份；3. 被执行人企业登记信息 1 份；4. 财产线索（如有）。` },
+        ];
+      }
+      function saveEnforceIcs() { const v = outcomeView.value; saveIcs([{ key: 'pay', date: v.payBy, title: '公司付款期限', note: '到期没付就申请强制执行' }, { key: 'enforce', date: v.enforceBy, title: '申请强制执行最后一天', note: '过了这天法院可能不再受理执行申请' }, ...(v.sueBy && v.stage === 'wait_effective' ? [{ key: 'sue', date: v.sueBy, title: '不服裁决起诉的最后一天', note: '服裁决就不用管' }] : [])], '执行期限提醒.ics'); }
       // 时效不到 30 天不推荐邮寄：邮寄日算不算申请日没有明确规定（律师线程校准文档 7.9）
       const mailRisky = computed(() => eligible.value.items.some(i => i.label === '时效' && i.daysLeft != null && i.daysLeft < 30));
       const limitNear = computed(() => eligible.value.items.some(i => i.label === '时效' && i.status === 'risk'));
@@ -787,12 +856,38 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         const border = '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(e => `<w:${e} w:val="single" w:sz="4" w:color="000000"/>`).join('') + '</w:tblBorders>';
         return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>${border}</w:tblPr>` + rows.map((r, i) => '<w:tr>' + r.map(c => `<w:tc><w:p>${run(c, !plain && i === 0)}</w:p></w:tc>`).join('') + '</w:tr>').join('') + '</w:tbl>';
       }
+      // 图片转成 JPEG（Word 都认），按页面可用宽高等比缩放；单位 EMU（1 英寸 = 914400）
+      async function toJpeg(url) {
+        const bmp = await createImageBitmap(await (await fetch(url)).blob());
+        const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+        const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+        return { blob, w: c.width, h: c.height };
+      }
+      function drawing(n, w, h) {
+        const maxW = 5.9 * 914400, maxH = 8.3 * 914400, k = Math.min(maxW / w, maxH / h);
+        const cx = Math.round(w * k), cy = Math.round(h * k);
+        return `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="img${n}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="img${n}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+      }
       async function docx(blocks) {
-        const body = blocks.map(b => b.pageBreak ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : b.table ? table(b.table, b.plain) : para(b)).join('');
         const zip = new JSZip();
-        zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+        const rels = [];
+        let n = 0;
+        const parts = [];
+        for (const b of blocks) {
+          if (b.image) {
+            try { const im = await toJpeg(b.image); n++; zip.file(`word/media/img${n}.jpg`, im.blob); rels.push(`<Relationship Id="rIdImg${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img${n}.jpg"/>`); parts.push(drawing(n, im.w, im.h)); }
+            catch (e) { parts.push(para({ text: '（这张图片读不出来，请单独打印原图）' })); }
+            continue;
+          }
+          parts.push(b.pageBreak ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : b.table ? table(b.table, b.plain) : para(b));
+        }
+        const body = parts.join('');
+        zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
         zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-        zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`);
+        zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
+        zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`);
         return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
       }
       function evidenceDoc() {
@@ -867,6 +962,25 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
           ...checkItems.value.map(t => ({ text: '□ ' + t })),
         ];
       }
+      // 证据复印件：按证据清单顺序，一张照片一页，页眉写「证据 N：名称（第 j 页）」，页码连续；PDF 原件单独打印
+      const evImages = computed(() => evItems.value.flatMap((it, i) => (files[it.group.group + '|' + it.tag] || []).map((f, j, all) => ({ no: i + 1, tag: it.tag, j: j + 1, of: all.length, f }))));
+      const idImages = computed(() => (files['party|身份证'] || []).filter(f => /^image\//.test(f.type || '')));
+      function evidenceCopiesDoc() {
+        const imgs = evImages.value.filter(x => /^image\//.test(x.f.type || ''));
+        const pdfs = evImages.value.filter(x => !/^image\//.test(x.f.type || ''));
+        const out = [];
+        imgs.forEach((x, k) => {
+          if (k) out.push({ pageBreak: true });
+          out.push({ text: `证据 ${x.no}：${x.tag}${x.of > 1 ? `（第 ${x.j}/${x.of} 张）` : ''}`, bold: true }, { image: x.f.url }, { text: `第 ${k + 1} 页`, align: 'right' });
+        });
+        if (idImages.value.length) { if (out.length) out.push({ pageBreak: true }); out.push({ text: '申请人身份证复印件', bold: true }, ...idImages.value.map(f => ({ image: f.url }))); }
+        if (pdfs.length) { if (out.length) out.push({ pageBreak: true }); out.push({ text: '以下文件是 PDF，请单独打印后按顺序插入：' }, ...pdfs.map(x => ({ text: `证据 ${x.no}：${x.tag}（${x.f.name}）` }))); }
+        return out;
+      }
+      async function saveEvidenceCopies() {
+        if (!evImages.value.length && !idImages.value.length) { flash('还没有上传证据照片。刷新页面后，之前上传的文件不会保留，需要重新上传'); return; }
+        save('证据复印件（按清单顺序）.docx', evidenceCopiesDoc());
+      }
       // 打印包：一个 Word 文件，按清单顺序分页
       function printPackage() {
         const parts = [printListDoc(), applicationDoc(), evidenceDoc(), serviceAddressDoc(), ...(st.app.agent.on ? [powerOfAttorneyDoc()] : [])];
@@ -888,6 +1002,8 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         total: pendingKeys.value.length ? null : E.yuan(totals.value.total) + ' 元',
         eligibility: eligible.value.items.map(i => `${i.label}：${i.note}`),
         arbitration: arbitration.value,
+        // 拿到结果以后，生效日、付款期限、执行期限由代码算好给问答引用（问答不自己算天数）
+        ...(outcomeView.value.stage !== 'none' ? { outcome: { effective: outcomeView.value.effective, pay_by: outcomeView.value.payBy, enforce_by: outcomeView.value.enforceBy, sue_by: outcomeView.value.sueBy || null, unpaid: E.yuan(outcomeView.value.unpaid) + ' 元' } } : {}),
       }));
       async function askQA(q) {
         const question = String(q || ui.qaInput).trim();
@@ -900,7 +1016,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
           const sample = await samplePromise;
           if (!sample) throw { code: 'no_sample' };
           const ctx = qaContext.value, entries = kbEntries.value;
-          let res = A.checkAnswer(await sample.json(A.qaPrompt(question, entries, ctx, st.qa.slice(0, -1).map(x => ({ q: x.q, a: x.a }))), { modelTier: 'quick', cache: false }), entries, ctx);
+          let res = A.checkAnswer(await sample.json(A.qaPrompt(W.maskPII(question, [[st.app.applicant.name, '申请人']]), entries, ctx, st.qa.slice(0, -1).map(x => ({ q: W.maskPII(x.q, [[st.app.applicant.name, '申请人']]), a: x.a }))), { modelTier: 'quick', cache: false }), entries, ctx);
           if (!res.ok) res = { ok: true, answer: '这个我这里没有可靠的依据，建议拨打当地 12333 或咨询律师。金额以测算页代码算出的为准。', sources: [], pending: [] };
           Object.assign(it, { a: res.answer, sources: res.sources.map(id => (entries.find(e => e.id === id) || {}).title).filter(Boolean), pending: res.pending });
         } catch (e) {
@@ -908,7 +1024,8 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         }
         ui.qaBusy = false;
       }
-      const QA_CHIPS = ['仲裁要花钱吗', '要不要请律师', '仲裁要多久', '证据都在公司手里怎么办', '赢了公司不给钱怎么办'];
+      // 推荐问题跟着所在环节走：交完申请以后问的是开庭、裁决和执行
+      const QA_CHIPS = computed(() => ['P9', 'P10'].includes(st.page) ? ['开庭不去会怎样', '裁决书什么时候生效', '不服裁决怎么办', '强制执行有期限吗'] : ['仲裁要花钱吗', '要不要请律师', '仲裁要多久', '证据都在公司手里怎么办', '赢了公司不给钱怎么办']);
 
       const evTimeline = computed(() => A.evidenceTimeline(st.recognized));
 
@@ -935,7 +1052,8 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
         try {
           const sample = await samplePromise;
           if (!sample) throw { code: 'no_sample' };
-          ui.recQuotes = A.checkQuotes(await sample.json(A.transcriptPrompt(text, record.value.confirmed_facts), { modelTier: 'quick' }), text);
+          const masked = W.maskPII(text, [[st.app.applicant.name, '申请人']]);   // 录音稿里的电话、身份证号、本人姓名不交给模型
+          ui.recQuotes = A.checkQuotes(await sample.json(A.transcriptPrompt(masked, record.value.confirmed_facts), { modelTier: 'quick' }), masked);
           ui.recQuotes.forEach((q, i) => { ui.recPick[i] = true; });
           if (!ui.recQuotes.length) flash('没有找到和仲裁有关的原话');
         } catch (e) { flash(e && e.code === 'not_granted' ? '没有授权使用 Claude' : '摘取没有成功，可以直接在下面的补充框里说'); }
@@ -1023,7 +1141,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
       const pct = k => totals.value.total ? (totals.value[k] / totals.value.total * 100) + '%' : '0%';
 
       return { cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
-        answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
+        answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },
   }).mount('#app');

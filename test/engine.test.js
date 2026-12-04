@@ -301,3 +301,13 @@ test('公司开价：关键词抽取，不把工资或用户自己想要的当�
   assert.equal(F.keywordExtract('公司给我工资9000').company_offer, undefined);
   assert.equal(F.keywordExtract('我想要公司赔偿5万').company_offer, undefined);
 });
+
+test('争议点排查的是非题合成一道多选题；只剩一道时照常单问', () => {
+  const f = { city: '苏州', separation: 'company_terminated', start_date: '2023-07-01', end_date: '2026-11-01', monthly_wage: 9000, signed_contract: 'no', termination_form: 'oral', termination_reason: 'none' };
+  const n = F.nextSlot(f, {});
+  assert.strictEqual(n.key, 'risk_check');
+  assert.deepStrictEqual(n.keys, ['signed_exit_doc', 'hr_role', 'refused_to_sign']);
+  const n2 = F.nextSlot({ ...f, signed_exit_doc: 'no', hr_role: 'no' }, {});
+  assert.strictEqual(n2.key, 'refused_to_sign');
+  assert.strictEqual(F.nextSlot({ ...f, signed_exit_doc: 'no', hr_role: 'no', refused_to_sign: 'no' }, {}).key, 'labor_proof');
+});

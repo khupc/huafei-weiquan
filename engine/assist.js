@@ -16,6 +16,10 @@
     { id: 'FAQ-evidence-company', q: '证据都在公司手里怎么办', a: '与争议有关、由公司掌握管理的证据，由公司提供；公司不提供的，要承担不利后果（调解仲裁法第 6 条）。辞退、减少报酬、计算工作年限的争议，由公司负举证责任（最高法劳动争议解释（一）第 44 条）。', review: 'ok' },
     { id: 'FAQ-hearing', q: '开庭不去会怎样', a: '必须到庭。无正当理由不到庭的，可以按撤回申请处理，而且不能再就同一事项申请；确实去不了，要在开庭 3 日前申请延期（办案规则第 38、39 条）。', review: 'ok' },
     { id: 'FAQ-enforce', q: '赢了公司不给钱怎么办', a: '裁决生效后公司不履行的，向法院申请强制执行（调解仲裁法第 51 条）。', review: 'ok' },
+    { id: 'FAQ-enforce-deadline', q: '强制执行有期限吗', a: '申请执行的期间是二年，从裁决书或调解书写的付款期限最后一天起算（民事诉讼法）。「结果」页会按你填的日期算出最后一天。', review: 'pending' },
+    { id: 'FAQ-effective', q: '裁决书什么时候生效', a: '调解书双方签收即生效（调解仲裁法第 42 条）；终局裁决作出之日生效（第 47 条）；非终局裁决收到后 15 日内双方都没起诉才生效（第 50 条）。', review: 'pending' },
+    { id: 'FAQ-advance', q: '公司欠工资我生活困难，能先拿一部分吗', a: '追索劳动报酬、经济补偿或赔偿金的案件，权利义务关系明确、不先执行会严重影响生活的，可以向仲裁庭申请先予执行，劳动者申请可以不提供担保（调解仲裁法第 44 条）。', review: 'pending' },
+    { id: 'FAQ-sue-fee', q: '不服裁决去法院起诉要多少钱', a: '劳动争议案件受理费每件 10 元（诉讼费用交纳办法第 13 条）。起诉后整个裁决不生效，公司也可能就其他事项一起争。', review: 'pending' },
     { id: 'FAQ-mediation', q: '一定要先调解吗', a: '调解不是必经程序，可以直接申请仲裁（调解仲裁法第 5 条）。有的地方窗口会建议先调解，可以拒绝。', review: 'ok' },
     { id: 'FAQ-recording', q: '偷偷录的音能用吗', a: '自己参与的对话录音，一般可以作为证据，但不能用侵害他人合法权益或违反法律禁止性规定的方法取得。要保留原始文件和手机，开庭时附文字稿。', review: 'pending' },
   ];
@@ -102,10 +106,7 @@
     const lim = (x.eligibility && x.eligibility.items || []).find(i => i.label === '时效');
     if (lim && lim.status === 'risk') out.push({ level: 'high', title: lim.daysLeft != null && lim.daysLeft >= 0 ? `离申请截止只剩 ${lim.daysLeft} 天` : '可能已经过了 1 年申请期', text: lim.note });
     for (const a of x.asks || []) out.push({ level: 'high', title: `「${a.label}」有两个说法`, text: `${(a.values || []).map(v => `${x.display ? x.display(a.key, v.v) : v.v}（${v.source}）`).join(' / ')}。请在页面上方选以哪个为准，选错会影响金额或能不能主张。` });
-    for (const c of x.claims || []) {
-      if (c.tier === '需补证') out.push({ level: 'mid', title: `${c.title}：还差一步`, text: (c.toSolid || []).length ? `${c.toSolid.join('；')}。没有这些，仲裁员可能不认。` : '关键证据还没勾选或上传，先补上再交。' });
-      if (c.tier === '有争议') out.push({ level: 'mid', title: `${c.title}：有争议点`, text: (c.disputes || []).join('；') });
-    }
+    // 各项请求「还差什么证据」「争议点」在报告页的请求明细里已经逐项列出，这里不再重复
     return out;
   }
   function riskPrompt(record) {

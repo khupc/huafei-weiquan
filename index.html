@@ -236,7 +236,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <h3 id="pv-title">你的信息怎么处理</h3>
       <ul class="stack">
         <li><b>收集什么：</b>你说的工作情况，和你自己选择上传的合同、截图、证件。只用来算钱和写申请书。</li>
-        <li><b>谁来处理：</b>整理对话、识别材料时，内容会发给 AI 模型（{{ ui.hasCloud ? '境内大模型服务，经我们的服务器转发' : 'Claude，由 Anthropic 提供' }}）；金额由程序计算。</li>
+        <li><b>谁来处理：</b>整理对话、识别材料时，内容会发给 AI 模型（{{ ui.hasCloud ? '境内大模型服务，经我们的服务器转发' : 'Claude，由 Anthropic 提供' }}）；金额由程序计算。打字说的身份证号、手机号在本机识别后直接填进申请书，发给 AI 前会遮掉，写事实与理由时你的名字换成「申请人」。证件照片要靠 AI 读字，会发给模型。</li>
         <li><b>存在哪：</b>案件记录默认只存在这台设备的浏览器里，原始文件不保存<template v-if="ui.hasCloud">；你选择「保存到云端」后才会存到境内服务器</template>。</li>
         <li><b>怎么删：</b>菜单里能随时删除单个或全部案件。</li>
       </ul>
@@ -272,7 +272,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <div class="msg" :class="m.role">{{ m.text }}
             <div v-if="m.usedBy && m.usedBy.length" class="used-by">用于判断：{{ m.usedBy.join('、') }}</div>
             <div v-if="m.role === 'ai' && m.slot && i === st.chat.length - 1 && next && next.key === m.slot" class="opts">
-              <template v-if="m.options"><button v-for="o in m.options" :key="o.value" class="chip" @click="pick(m.slot, o)">{{ o.label }}</button></template>
+              <template v-if="m.type === 'multi'"><button v-for="o in m.options" :key="o.value" class="chip" :class="{on: (ui.multi[m.slot] || []).includes(o.value)}" @click="toggleMulti(m.slot, o.value)">{{ o.label }}</button><button class="chip multi-done" @click="pickMulti(m)">{{ (ui.multi[m.slot] || []).length ? '就这些' : '都没有' }}</button></template>
+              <template v-else-if="m.options"><button v-for="o in m.options" :key="o.value" class="chip" @click="pick(m.slot, o)">{{ o.label }}</button></template>
               <input v-else-if="m.type === 'date'" type="date" :id="'d-' + m.slot" @change="e => e.target.value && answer(e.target.value)">
               <button class="chip" @click="notSure(m.slot)">不确定</button>
             </div>
@@ -328,22 +329,20 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <div v-for="i in eligible.items" :key="i.label" class="calc-line"><b :class="{ ok: 'ok', risk: 'need', route: 'no', info: 'partial' }[i.status]">{{ { ok: '✓', risk: '!', route: '→', info: '·' }[i.status] }} {{ i.label }}</b><span class="formula">{{ i.note }}</span></div>
         <p class="sub">劳动仲裁不收费，也不是必须先调解，可以直接申请（调解仲裁法第 5、53 条）。</p>
       </section>
-      <div v-if="analysis.limitation" :class="analysis.limitation.expired ? 'danger' : 'warn'">
-        <template v-if="!analysis.limitation.expired">仲裁时效：距离离职已过 {{ analysis.limitation.days }} 天，一般需在 {{ analysis.limitation.deadline }} 前申请。</template>
-        <template v-else>距离离职已过 {{ analysis.limitation.days }} 天，超过了一年的仲裁时效。仍可以申请，但公司可能提出时效抗辩；如果向公司讨要过、向有关部门求助过，这些记录能中断时效，请保留。</template>
-      </div>
+      <!-- 时效（含超过一年的提示）在上面「能不能申请」里已经写了，不再重复 -->
       <section v-for="r in analysis.routes" :key="r.id" class="card stack route">
         <h3>{{ r.title }}：需要单独处理 <span class="pending">{{ r.review }}</span></h3>
         <p class="sub">{{ r.why }}</p>
         <p class="sub"><b>建议：</b>{{ r.next }}</p>
       </section>
-      <section v-if="analysis.severance && analysis.severance.why" class="card stack">
+      <!-- 各项请求卡片已经写了补偿类型；只有「一般没有补偿」时单独说明原因 -->
+      <section v-if="analysis.severance && analysis.severance.type === '0'" class="card stack">
         <h3>按你说的离职方式：{{ {'2N': '违法解除赔偿金 2N', N: '经济补偿 N', 'N+notice': '经济补偿 N + 代通知金', '0': '一般没有经济补偿'}[analysis.severance.type] || '还要补充事实' }}</h3>
         <p class="sub">{{ analysis.severance.why }}</p>
       </section>
       <section class="card">
         <h2>你可以主张这些</h2>
-        <p class="sub">一个案子可以同时主张多项。下面是根据你说的事实对照法条列出的请求，每项单独标把握程度，勾选要主张的，金额在下一步算。</p>
+        <p class="sub">勾选要主张的，可以多选，金额下一步算。</p>
       </section>
       <p v-if="!analysis.claims.length" class="card sub">按目前的事实，还没有首批支持的请求（违法解除、拖欠工资、未签合同二倍工资）成立。可以回去补充事实。</p>
       <article v-for="c in analysis.claims" :key="c.id" class="claim" :class="{on: st.selected.includes(c.id)}">
@@ -353,7 +352,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <span class="tier" :class="tierClass(c.tier)">{{ c.tier }}</span>
         </header>
         <div class="els">
-          <div v-for="e in c.elements" :key="e.key" class="el"><span>{{ e.label }}</span><span :class="statusClass(e.status)">{{ e.status }}</span></div>
+          <div v-for="e in c.elements.filter(e => e.status !== '已满足')" :key="e.key" class="el"><span>{{ e.label }}</span><span :class="statusClass(e.status)">{{ e.status }}</span></div>
+          <div v-if="c.elements.every(e => e.status === '已满足')" class="el"><span>构成条件</span><span class="ok">都满足</span></div>
         </div>
         <div v-if="claimCheck.amounts[c.id]" class="row"><span class="sub grow">你自己算的</span><span>{{ E.yuan(claimCheck.amounts[c.id].mine) }} 元</span></div>
         <div v-if="claimCheck.amounts[c.id] && !pendingKeys.length && !claimCheck.amounts[c.id].same && claimCheck.amounts[c.id].code != null" class="warn">和按法定公式算的不一样，请在测算页对照公式核对月工资、工作年限等参数。</div>
@@ -378,7 +378,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     <template v-if="st.page === 'P3'">
       <section class="card stack">
         <h2>金额测算</h2>
-        <p class="sub">金额全部由代码按固定公式计算，AI 不参与算数。改任何参数都会马上重算。这里的数是「可主张」的数额，不等于最终能拿到的。</p>
+        <p class="sub">金额由程序按法定公式算，AI 不参与；改参数马上重算。这是可主张的数，不等于最终拿到的。</p>
         <div v-if="pendingKeys.length" class="warn stack">
           <span>下面这些是 AI 从你的话或材料里读出来的，请核对，确认后才算金额：<b>{{ pendingKeys.map(k => (F.SLOTS[k] || F.PARAM_SLOTS[k]).label + ' ' + display(k, st.facts[k])).join('、') }}</b></span>
           <button id="confirm-params" class="btn" @click="confirmParams">核对无误，确认</button>
@@ -512,11 +512,11 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     <template v-if="st.page === 'P5'">
       <section class="card">
         <h2>证据清单</h2>
-        <p class="sub">只列和你选的请求有关的证据。点一下就勾上，并可以上传照片：{{ imgCaps.ok ? '我会读出上面的信息，自动记下，写申请书时不用再填。' : '当前环境不能识别图片，照片只做附件。' }}勾选会更新报告里的分档。</p>
+        <p class="sub">点一下勾上，可以传照片{{ imgCaps.ok ? '，我读出上面的信息自动记下' : '（当前环境不能识别图片，照片只做附件）' }}。</p>
       </section>
       <section class="card stack" id="supplement">
         <h2>还有什么想补充的？</h2>
-        <p class="sub">看了报告和对方可能的说法，想到什么直接说：当时的经过、对方说过的话、手上还有什么证据，都可以。不用一条条对应，我会读出新的事实、勾上你提到的证据，再重新分析。</p>
+        <p class="sub">想到什么直接说：经过、对方说过的话、手上的证据都行，不用逐条对应，我会重新分析。</p>
         <div v-if="!st.supplements.length" class="row"><button v-for="q in guideQs" :key="q" class="chip" @click="ui.focusQ = q">{{ q }}</button></div>
         <p v-if="ui.focusQ" class="sub">{{ ui.focusQ }} 直接在下面说就行。</p>
         <div v-for="(m, i) in st.supplements" :key="i" class="stack">
@@ -549,7 +549,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <!-- 当事人材料：和证据一起传，申请书的当事人信息由这里自动填，不留到最后 -->
       <section class="card stack" id="party-docs">
         <h3>双方身份材料</h3>
-        <p class="sub">申请书要写清双方信息，仲裁委立案也要身份证复印件。在这里一起传，申请书里的当事人信息会自动填好。身份证信息只用来填申请书，只存在这台设备上。</p>
+        <p class="sub">传身份证和营业执照，申请书里的双方信息自动填好。身份证信息只用来填申请书，只存在这台设备上。</p>
         <div class="row">
           <button class="chip" :class="{on: partyDone.applicant}" @click="upload('id_card', '身份证', 'party|身份证')">你的身份证{{ files['party|身份证'] ? ' · ' + files['party|身份证'].length + ' 个文件' : '' }}</button>
           <button class="chip" :class="{on: partyDone.respondent}" @click="upload('license', '营业执照', 'party|营业执照')">公司营业执照{{ files['party|营业执照'] ? ' · ' + files['party|营业执照'].length + ' 个文件' : '' }}</button>
@@ -679,7 +679,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <button class="btn plain" @click="save('送达地址确认书.docx', serviceAddressDoc())">只下送达地址确认书</button>
           <button v-if="st.app.agent.on" class="btn plain" @click="save('授权委托书.docx', powerOfAttorneyDoc())">只下授权委托书</button>
         </div>
-        <p class="sub">打印包里依次是：打印与提交清单、申请书、证据清单、送达地址确认书{{ st.app.agent.on ? '、授权委托书' : '' }}。证据复印件和身份证复印件用你上传的照片直接打印，按证据清单的顺序排好、每页右下角写页码。{{ hasRecording ? '录音证据要刻光盘或存 U 盘，并附文字稿。' : '' }}</p>
+        <button v-if="evImages.length" id="dl-copies" class="btn ghost block" @click="saveEvidenceCopies">下载证据复印件（Word，照片按清单顺序排好、带页码）</button>
+        <p class="sub">打印包里依次是：打印与提交清单、申请书、证据清单、送达地址确认书{{ st.app.agent.on ? '、授权委托书' : '' }}。{{ evImages.length ? '证据复印件单独一个文件，身份证照片附在最后。' : '证据复印件和身份证复印件用你上传的照片直接打印，按证据清单的顺序排好、每页右下角写页码。' }}{{ hasRecording ? '录音证据要刻光盘或存 U 盘，并附文字稿。' : '' }}</p>
       </section>
       <section class="card stack">
         <h3>开庭时要带的原件</h3>
@@ -791,6 +792,61 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <p v-if="hearingStale" class="sub">案件信息有变化，可以重新生成。</p>
         </template>
         <button v-if="!st.hearing || hearingStale" id="gen-hearing" class="btn ghost" :disabled="ui.hearBusy" @click="genHearing">{{ ui.hearBusy ? '正在准备…' : (st.hearing ? '重新生成' : '生成开庭问答') }}</button>
+        <details id="hearing-steps">
+          <summary>开庭当天的顺序（{{ hearingSteps.length }} 步）</summary>
+          <ol class="path"><li v-for="h in hearingSteps" :key="h.title"><b>{{ h.title }}</b><small>{{ h.tip }}{{ h.law ? '（' + h.law + '）' : '' }}</small></li></ol>
+        </details>
+        <p v-if="chosen.some(c => c.id === 'unpaid_wages')" class="sub">公司欠工资、你生活困难的，开庭前可以向仲裁庭申请先予执行，劳动者申请不用提供担保（调解仲裁法第 44 条）。</p>
+      </section>
+      <button id="to-result" class="btn block" @click="go('P10')">拿到裁决书或调解书了 →</button>
+    </template>
+
+    <!-- P10 结果与执行：金额比对、生效和期限、强制执行申请书全部由代码给出 -->
+    <template v-if="st.page === 'P10'">
+      <section class="card stack">
+        <h2>仲裁结果</h2>
+        <p class="sub">拍裁决书或调解书，我读出每项金额，你核对一遍就行；也可以直接填。</p>
+        <button id="award-upload" class="btn ghost" :disabled="ui.awardBusy" @click="uploadAward">{{ ui.awardBusy ? '正在读…' : '拍裁决书 / 调解书' }}</button>
+        <div class="row"><button class="chip" :class="{on: st.outcome.kind === 'award'}" @click="st.outcome.kind = 'award'">裁决书</button><button class="chip" :class="{on: st.outcome.kind === 'mediation'}" @click="st.outcome.kind = 'mediation'">调解书</button></div>
+        <div class="params" v-if="st.outcome.kind">
+          <label class="f">{{ st.outcome.kind === 'mediation' ? '签收调解书的日期' : '收到裁决书的日期' }}<input id="award-date" type="date" v-model="st.submission.awardReceived"></label>
+          <label class="f">文书写的付款期限（生效后几日内，选填）<input id="pay-days" type="number" min="0" v-model="st.outcome.payDays"></label>
+          <label v-if="st.outcome.kind === 'award'" class="check"><input type="checkbox" v-model="st.submission.finalAward"> 裁决书写明是终局裁决</label>
+        </div>
+        <p v-if="st.outcome.read" class="warn">下面的金额是从照片读出来的，请对照文书逐项核对。</p>
+      </section>
+      <section v-if="st.outcome.kind" class="card stack">
+        <h3>每项结果</h3>
+        <div v-for="r in outcomeView.items" :key="r.id" class="calc-line">
+          <div class="row"><b class="grow">{{ r.title }}</b><span v-if="r.result" class="tier" :class="{ solid: r.result === 'full', need: r.result === 'partial', dispute: r.result === 'rejected' }">{{ RESULT_LABEL[r.result] }}</span></div>
+          <div class="row"><span class="formula grow">你请求 {{ r.claimed != null ? E.yuan(r.claimed) + ' 元' : '—' }}</span>
+            <label class="f" style="max-width:10em">{{ st.outcome.kind === 'mediation' ? '调解' : '裁决' }}金额（元）<input class="award-amt" inputmode="decimal" :value="r.awarded" @change="e => setAwarded(r, e.target.value)" placeholder="驳回填 0"></label></div>
+        </div>
+        <div class="calc-line"><div class="row"><b class="grow">合计</b><span class="amount" style="font-size:15px">{{ E.yuan(outcomeView.awarded) }} 元</span></div>
+          <span v-if="outcomeView.claimed" class="formula">你请求合计 {{ E.yuan(outcomeView.claimed) }} 元</span></div>
+        <label class="f">公司已经付了多少（元，没付填 0）<input id="paid" inputmode="decimal" v-model="st.outcome.paid"></label>
+        <label class="check"><input type="checkbox" v-model="st.outcome.sued"> 我或公司已经向法院起诉</label>
+      </section>
+      <section v-if="outcomeView.stage !== 'none'" class="card stack" id="next-step">
+        <h2>{{ { wait_effective: '等它生效', wait_pay: '等公司付钱', enforce: '可以申请强制执行', done: '案子结束了', sued: '转到法院' }[outcomeView.stage] }}</h2>
+        <p class="sub">{{ outcomeView.effectiveNote }}</p>
+        <p v-for="(t, i) in outcomeView.steps" :key="i">{{ t }}</p>
+        <button v-if="['wait_effective', 'wait_pay', 'enforce'].includes(outcomeView.stage)" class="btn ghost block" @click="saveEnforceIcs">期限加到手机日历</button>
+      </section>
+      <section v-if="['wait_pay', 'enforce'].includes(outcomeView.stage)" class="card stack" id="enforce">
+        <h2>强制执行</h2>
+        <p class="sub">向公司住所地或财产所在地的法院执行立案窗口申请，法院级别各地分工不同，先打电话问（待核）。申请时不用交执行费，执行到位后由公司负担。</p>
+        <label class="f">交给哪个法院（选填，会写进申请书）<input v-model="st.outcome.court" placeholder="如：苏州市姑苏区"></label>
+        <label class="f">案号（选填）<input v-model="st.outcome.caseNo"></label>
+        <ol class="path"><li v-for="m in enforceList" :key="m">{{ m }}</li></ol>
+        <button id="dl-enforce" class="btn block" :disabled="!outcomeView.unpaid" @click="save('强制执行申请书.docx', enforcementDoc())">下载强制执行申请书（Word）</button>
+        <p class="sub">申请书里的当事人信息、仲裁委、金额都从前面带过来，金额只按你核对过的结果算。</p>
+      </section>
+      <section v-if="st.outcome.kind && evItems.length" class="card stack" id="feedback">
+        <h3>帮我们改进（选填）</h3>
+        <p class="sub">哪些证据仲裁没采信？对方主要怎么反驳的？这些会帮下一个人少走弯路。</p>
+        <div class="row" style="flex-wrap:wrap"><button v-for="it in evItems" :key="it.tag" class="chip" :class="{on: st.outcome.notAccepted.includes(it.tag)}" @click="toggleNotAccepted(it.tag)">{{ it.tag }}</button></div>
+        <textarea v-model="st.outcome.companyArgs" style="min-height:60px" maxlength="500" placeholder="对方主要说了什么（不要写姓名电话）"></textarea>
       </section>
     </template>
 

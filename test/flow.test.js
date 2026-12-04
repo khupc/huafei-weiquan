@@ -128,3 +128,43 @@ test('身份证号推出生日期和性别；北京加项只算建议填', () =>
   assert.ok(W.suggestedMissing(app).includes('户口性质'));
   assert.ok(!W.suggestedMissing(app).includes('民族'));
 });
+
+// 测试题集格式检查（答案对不对由 eval/run.js 跑分，这里只保证题目本身写得对）
+test('测试题集：题号唯一，请求和字段都是规则里有的', () => {
+  const bank = require('../eval/cases.json');
+  const R = require('../rules/rules.js');
+  const F = require('../engine/facts.js');
+  const ids = new Set();
+  for (const c of bank.cases) {
+    assert.ok(!ids.has(c.id), '题号重复 ' + c.id); ids.add(c.id);
+    assert.ok(['daily', 'holdout'].includes(c.group), c.id);
+    assert.ok(c.narrative && c.today && c.why, c.id);
+    for (const k of Object.keys(c.facts)) assert.ok(F.SLOTS[k] || F.PARAM_SLOTS[k] || k === 'other_issues', `${c.id} 字段 ${k}`);
+    for (const id of [...c.expect.claims, ...Object.keys(c.expect.amounts)]) assert.ok(R.CLAIMS[id], `${c.id} 请求 ${id}`);
+  }
+});
+
+test('身份信息不交给模型：身份证号、手机号、邮箱遮掉，本人姓名换成「申请人」', () => {
+  const t = W.maskPII('我叫王小明，电话+86 13912345678，身份证 32050019900101123X，邮箱 a.b@qq.com，王小明在仓库上班', [['王小明', '申请人']]);
+  assert.strictEqual(t, '我叫申请人，电话[电话略]，身份证 [身份证号略]，邮箱 [邮箱略]，申请人在仓库上班');
+  const rec = W.buildRecord({ facts: {}, chat: [{ role: 'user', text: '我叫王小明，手机13912345678' }], app: { applicant: { name: '王小明' }, agent: {} } });
+  assert.deepStrictEqual(rec.user_words, ['我叫申请人，手机[电话略]']);
+  assert.strictEqual(W.maskPII('工号 2023001 入职 2023-01-01'), '工号 2023001 入职 2023-01-01');
+});
+
+test('欠薪口语：总数、逐月、点名月份都能读出，合计由代码算并说明怎么来的', () => {
+  const T = '2026-12-04';
+  const all = t => { const f = F.keywordExtract(t, T); return { ...f, ...F.derive(f) }; };
+  assert.strictEqual(all('公司拖欠我工资2万4').wages_owed_amount, 24000);
+  assert.strictEqual(all('公司拖欠我工资2万4').monthly_wage, undefined);
+  assert.strictEqual(all('工资七千五，欠了我两万四').wages_owed_amount, 24000);
+  const named = all('月薪八千，8月到10月的工资都没发');
+  assert.strictEqual(named.wages_owed_amount, 24000);
+  assert.strictEqual(F.owedHow(named), '3 个月 × 每月 8,000 元 = 24,000 元（按月工资全额没发算）');
+  assert.strictEqual(all('公司欠我工资，9月和10月的没发，每月8000').wages_owed_amount, 16000);
+  const det = all('2025年7月工资欠了8000，8月欠了6000');
+  assert.strictEqual(det.wages_owed_amount, 14000);
+  assert.strictEqual(F.owedHow(det), '7月 8,000 + 8月 6,000 = 14,000 元');
+  assert.strictEqual(F.owedHow({ wages_owed_detail: [{ month: '2026-09', amount: 5000 }] }), '9月 5,000 = 5,000 元');
+  assert.strictEqual(F.keywordExtract('工资每月按时发', T).wages_owed, undefined);
+});

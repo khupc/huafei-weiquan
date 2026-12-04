@@ -1,0 +1,15 @@
+# 每次推送和 PR 自动跑测试和测试题集（改规则、改提示词后不用记得手动跑）
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/*.test.js
+      - name: 测试题集（代码层 + 关键词抽取，不调模型、不花钱）
+        run: node eval/run.js --all --extractor keyword
