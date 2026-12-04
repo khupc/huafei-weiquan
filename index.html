@@ -412,7 +412,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         </div>
         <div v-if="claimCheck.amounts[c.id]" class="row"><span class="sub grow">你自己算的</span><span>{{ E.yuan(claimCheck.amounts[c.id].mine) }} 元</span></div>
         <div v-if="claimCheck.amounts[c.id] && !pendingKeys.length && !claimCheck.amounts[c.id].same && claimCheck.amounts[c.id].code != null" class="warn">和按法定公式算的不一样，请在下面的「金额测算明细」里对照公式核对月工资、工作年限等参数。</div>
-        <div v-if="c.calc" class="row"><span class="sub grow">估算可主张</span><span class="amount">{{ pendingKeys.length ? '确认参数后计算' : c.calc.amount != null ? E.yuan(c.calc.amount) + ' 元' : '缺' + c.calc.lack.join('、') }}</span></div>
+        <div v-if="c.calc" class="row"><span class="sub grow">估算可主张</span><span class="amount">{{ pendingKeys.length ? '确认参数后计算' : c.calc.amount != null ? E.yuan(c.calc.amount) + ' 元' : c.calc.floor ? '至少 ' + E.yuan(c.calc.floor) + ' 元' : '缺' + c.calc.lack.join('、') }}</span></div>
+        <div v-if="c.calc && c.calc.amount == null && c.calc.floor && !pendingKeys.length" class="sub">还缺{{ c.calc.lack.join('、') }}，先按当地最低工资算的保底数，补上后重算。</div>
         <div v-for="d in c.disputes" class="warn">争议点：{{ d }}</div>
         <details>
           <summary>依据的法条（{{ c.laws.length }} 条）</summary>
@@ -470,6 +471,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <div class="row"><b class="grow">{{ c.title }}</b><span class="amount">{{ c.calc ? (c.calc.amount != null ? E.yuan(c.calc.amount) + ' 元' : '—') : '不涉及金额' }}</span></div>
           <div v-if="c.calc && c.calc.formula" class="formula">{{ c.calc.formula }}</div>
           <div v-if="c.calc && c.calc.lack" class="formula">还缺：{{ c.calc.lack.join('、') }}</div>
+          <div v-if="c.calc && c.calc.floorFormula" class="formula">保底：{{ c.calc.floorFormula }}</div>
           <div v-if="c.calc && c.calc.conservative != null" class="formula">保守值：{{ E.yuan(c.calc.conservative) }} 元（{{ c.calc.conservativeNote }}）</div>
           <div v-for="n in (c.calc && c.calc.notes) || []" class="formula">注：{{ n }}</div>
           <div v-if="std && std.local_notes && std.local_notes[c.id]" class="formula">{{ stdCity }}口径：{{ std.local_notes[c.id] }}</div>
@@ -486,7 +488,17 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <section class="card stack">
         <span class="eyebrow">预计可主张总额 · {{ st.facts.city }}</span>
         <div v-if="pendingKeys.length" class="sub">有参数待确认，确认后显示金额。</div>
-        <div v-else class="big">{{ E.yuan(totals.total) }} <small style="font-size:16px">元</small></div>
+        <div v-else-if="totals.total" class="big">{{ E.yuan(totals.total) }} <small style="font-size:16px">元</small></div>
+        <!-- 算不出的不当 0：说清还差什么，能保底的按当地最低工资给「至少」的数，并就地补上 -->
+        <div v-if="!pendingKeys.length && totals.lacking.length" class="stack" id="lacking">
+          <b>{{ totals.total ? '另有 ' + totals.lacking.length + ' 项还算不出：' : '还算不出准确金额，不是 0：' }}{{ totals.lacking.map(l => l.title + '（缺' + l.lack.join('、') + '）').join('；') }}</b>
+          <p v-if="totals.floor" class="sub">月工资先按{{ stdCity }}最低工资算，这几项至少能主张 <b class="amount">{{ E.yuan(totals.floor) }} 元</b>。实际工资更高的，金额会更多。</p>
+          <label v-if="totals.lacking.some(l => l.lack.includes('月工资'))" class="f">月工资说个大概就行（元，税前，奖金补贴都算）
+            <input id="lack-wage" type="number" inputmode="decimal" @change="e => editFact('monthly_wage', e.target.value)" placeholder="如 8000"></label>
+          <label v-if="totals.lacking.some(l => l.lack.includes('欠付金额'))" class="f">大概欠了多少工资（元）
+            <input id="lack-owed" type="number" inputmode="decimal" @change="e => editFact('wages_owed_amount', e.target.value)" placeholder="如 15000"></label>
+          <p class="sub">记不清可以查：工资条、银行卡流水、「个人所得税」App 的收入纳税明细；也可以把截图发给我，在「准备材料」页读出来。</p>
+        </div>
         <div v-if="!pendingKeys.length" class="tri"><i :style="{width: pct('基本稳')}"></i><i :style="{width: pct('需补证')}"></i><i :style="{width: pct('有争议')}"></i></div>
         <div v-if="!pendingKeys.length" class="legend"><b style="color:var(--solid)">基本稳 {{ E.yuan(totals['基本稳']) }}</b><b style="color:var(--need)">需补证 {{ E.yuan(totals['需补证']) }}</b><b style="color:var(--dispute)">有争议 {{ E.yuan(totals['有争议']) }}</b></div>
         <p v-if="!pendingKeys.length && totals.conservative !== totals.total" class="sub">按更不利的口径算，保守值为 {{ E.yuan(totals.conservative) }} 元。</p>

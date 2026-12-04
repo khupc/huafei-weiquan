@@ -111,7 +111,12 @@
 
   function directAnswer(slot, text) {
     if (slot.type === 'city') { const c = findCity(text); return c ? { city: c } : {}; }
-    if (slot.type === 'number') { const m = text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(万)?/); return m ? { [slot.key]: parseFloat(m[1]) * (m[2] ? 10000 : 1) } : {}; }
+    if (slot.type === 'number') {
+      const m = text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(万)?/);
+      if (m) return { [slot.key]: parseFloat(m[1]) * (m[2] ? 10000 : 1) };
+      const cn = F.keywordExtract('每月' + text).monthly_wage;   // 「八千左右」「七八千」这类口语金额
+      return cn ? { [slot.key]: cn } : {};
+    }
     if (slot.type === 'date') { const d = parseDate(text); return d ? { [slot.key]: d } : {}; }
     if (slot.type === 'text') return { [slot.key]: text.trim() };
     if (slot.type === 'multi' && /^(都)?(没有|没|无|不是|都不是)[。！!.]?$/.test(text.trim())) return Object.fromEntries(slot.keys.map(k => [k, 'no']));
@@ -408,7 +413,12 @@
         st.chat.push({ role: 'user', text: '不确定，跳过' });
         const keys = (next.value && next.value.key === slotKey && next.value.keys) || [slotKey];
         for (const k of keys) st.uncertain[k] = 2;   // 点「不确定」直接跳过，不再换问法（以前要点两次，容易以为卡住）
-        st.chat.push({ role: 'ai', text: '这一题先跳过，之后可以在事实摘要里补充。' });
+        // 金额相关的题跳过时说清：不会按 0 算，告诉她去哪查、说个大概也行
+        const HINT = {
+          monthly_wage: '这一题先跳过，不会按 0 算：先按当地最低工资给你算一个保底数。说个大概也行，比如「每月到手七八千」；工资条、银行卡流水、「个人所得税」App 的收入纳税明细里都能查到，截图发给我也可以。',
+          wages_owed_amount: '这一题先跳过，不会按 0 算。说个大概也行，比如「三个月没发，每月八千左右」，我来算合计；工资条或银行流水截图发给我也可以。',
+        };
+        st.chat.push({ role: 'ai', text: keys.map(k => HINT[k]).find(Boolean) || '这一题先跳过，之后可以在事实摘要里补充。' });
         askNext(); scrollChat();
       }
       function scrollChat() { nextTick(() => { const el = document.getElementById('chat-end'); if (el) el.scrollIntoView({ block: 'end', behavior: 'smooth' }); }); }

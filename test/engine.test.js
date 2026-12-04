@@ -349,3 +349,24 @@ test('第二、三轮核实：杭州全程网上，成都扫码确认，南京�
   assert.ok(f('上海').court_note.includes('青浦'));
   assert.strictEqual(f('成都').copy_rule.plus, 2);
 });
+
+test('只差月工资时不报 0：按当地最低工资给保底数，totals 列出还算不出的请求', () => {
+  const std = { min_wage: 2540, avg_wage: 12000 };
+  const f = { separation: 'company_terminated', start_date: '2022-03-01', end_date: '2026-10-31', signed_contract: 'yes', wages_owed: 'yes' };
+  const a = E.analyze(f, std, {}, '2026-12-04');
+  const it = a.claims.find(c => c.id === 'illegal_termination');
+  assert.strictEqual(it.calc.amount, null);
+  assert.strictEqual(it.calc.floor, 2540 * 5 * 2);
+  assert.match(it.calc.floorFormula, /最低工资 2,?540/);
+  const t = E.totals(a.claims.filter(c => ['illegal_termination', 'unpaid_wages'].includes(c.id)));
+  assert.strictEqual(t.total, 0);
+  assert.strictEqual(t.floor, 25400);
+  assert.deepStrictEqual(t.lacking.map(l => l.id), ['illegal_termination', 'unpaid_wages']);
+  // 没有最低工资数据时不编数
+  const b = E.analyze(f, null, {}, '2026-12-04').claims.find(c => c.id === 'illegal_termination');
+  assert.strictEqual(b.calc.floor, undefined);
+});
+
+test('口语范围金额「七八千」取小的那个', () => {
+  assert.strictEqual(F.keywordExtract('每月到手七八千', '2026-12-04').monthly_wage, 7000);
+});
