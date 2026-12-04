@@ -255,6 +255,7 @@
     const mw = list[0].filter(m => m.from <= day).sort((a, b) => a.from < b.from ? 1 : -1)[0];
     out.min_wage = mw ? mw.value : null; out.origin.min_wage = mw ? (mw.pending ? list[1] + '，待核' : list[1]) : '待补';
     for (const k of POLICY_FIELDS) { out[k] = over[k] || base[k]; out.origin[k] = over[k] ? '市级' : '省级'; }
+    if (over.application_format) out.application_format = { ...base.application_format, ...over.application_format };
     return out;
   }
 
@@ -274,7 +275,8 @@
   const setCity = (city, { application_format: af, ...rest }) => {
     const prov = provinceOf(city); if (!prov) return;
     const cur = CITY_OVERRIDES[city] || {};
-    CITY_OVERRIDES[city] = { ...cur, ...rest, ...(af ? { application_format: { ...(cur.application_format || PROVINCE_DEFAULTS[prov].application_format), ...af } } : {}) };
+    // 只存城市自己的差异；省级字段在 standardsFor 里合并，省里后改的字段（调解、开庭提示等）城市也能拿到
+    CITY_OVERRIDES[city] = { ...cur, ...rest, ...(af ? { application_format: { ...(cur.application_format || {}), ...af } } : {}) };
   };
 
   // 先行调解（省级）：立案前调解不是必经，可以拒绝
@@ -412,17 +414,21 @@
     if (!r || !ROUTES[r.type]) return { type: 'window', ...ROUTES.window, unverified: true };
     return { ...ROUTES[r.type], ...r, steps: r.steps || ROUTES[r.type].steps };
   };
-  const RT = (type, source, pending, note) => ({ type, source, checked: CK, pending: !!pending, note: note || '' });
+  const RT = (type, source, pending, note, steps) => ({ type, source, checked: CK, pending: !!pending, note: note || '', ...(steps ? { steps } : {}) });
   fmtProv('北京市', { route: RT('online', '北京市劳动人事争议调解仲裁网上服务平台') });
   fmtProv('上海市', { route: RT('window', '上海市人社局 2024-05-17 答复：仲裁不收网上申请', false, '可以委托代理人去窗口交。') });
   fmtProv('天津市', { route: RT('online', '天津政务服务事项「天津市劳动人事争议仲裁申请」：网上办理，无需到现场') });
-  fmtProv('重庆市', { route: RT('online', '重庆人社局办事指南（网上能办到哪一步没写）', true) });
+  fmtProv('重庆市', { route: RT('online', '重庆市仲裁院供稿（搜狐 2021-12）：「重庆易简裁」全程在线', true, '电脑端或微信小程序「重庆易简裁」。') });
   setCity('广州', { application_format: { route: RT('online_then_mail', '广州市人社局邮寄立案说明', false, '只收网上（粤省事、gzlss）预受理通过、通知可以邮寄的案件。市仲裁院案件寄天河区龙口西路穗园东街21号之一首层，广州市劳动人事争议仲裁院三号文书窗口（020-22044515）；区仲裁委的案件按通知寄。') } });
   setCity('深圳', { application_format: { route: RT('online', '深圳市政府网 2023-11-03：平台提供预约递交、邮寄递交和网上递交', true, '也可以在平台上预约去窗口递交，或邮寄递交。网上递交后还要不要交纸质材料没核实，按平台通知办。') } });
-  setCity('成都', { application_format: { route: RT('online', '四川人社 2025-01-20 新系统：线上登记后分流到有管辖权的仲裁机构', true, '用「四川人社」APP 或四川人社公共服务网站登记，系统会分到管你这个案子的仲裁机构。网上登记算不算正式立案没写，按通知办。') } });
+  setCity('成都', { application_format: { route: RT('online_then_window', '四川人社厅 2025-01-15 新办案系统通知（转载，页面标「全文有效」）', true, '用「四川人社」APP 或四川人社公共服务网站登记，生成案件二维码；带二维码到全省任一个仲裁机构，工作人员扫码审核确认后才算登记成功，再分给管你这个案子的仲裁机构。', ['在「四川人社」APP 或公共服务网站填写登记，生成案件二维码', '带身份证、二维码和打印好的申请书（亲笔签名并按手印），到就近任一个仲裁机构', '工作人员扫码审核确认后才算登记成功，系统会分给有管辖权的仲裁机构', '拿到受理通知，日期记到下面「交完了」里']) } });
   setCity('南昌', { application_format: { route: RT('online', '江西人社 2020-10：赣裁通网上申请', true, '用微信小程序「赣裁通」申请。交完要不要再交纸质材料没写，按通知办。') } });
   setCity('福州', { application_format: { route: RT('online_then_window', '福州市劳动人事争议仲裁服务指南（2025）', false, '网上只是预申请，审核通过后带书面申请书和原件到受理窗口核对，5 个工作日内出受理通知。') } });
-  setCity('杭州', { application_format: { route: RT('online_then_window', '央广网报道：线上申请的案件，只需带身份证到仲裁机构现场办理', true) } });
+  setCity('杭州', { application_format: { route: RT('online', '中新网、央广网 2019-11 报道：浙江劳动人事争议调解仲裁网络平台可申请仲裁、提交证据、在线庭审，「零跑次」', true, '电脑上用「浙江劳动人事争议调解仲裁网」，手机上用浙里办。想改去线下办，带身份证到仲裁机构就行。2026 年平台是否改版待核。') } });
+  setCity('南京', { application_format: { route: RT('online_then_window', '江苏政务服务网「劳动人事争议仲裁申请」事项页：到现场 3 次，仲裁申请要确认当事人身份；南京市政府 2026-06：江苏人社网站可网上立案', true, '在江苏人社网站「我要办 → 劳动关系 → 劳动人事争议调解仲裁 → 劳动人事争议仲裁申请」网上提交。之后大概率还要去窗口确认身份一次，或按通知邮寄材料。', ['在江苏人社网站或「江苏智慧人社」APP 提交仲裁申请，上传证据', '等工作人员联系', '按通知带身份证原件到窗口确认身份（或按通知邮寄材料）', '拿到受理通知，日期记到下面「交完了」里']) } });
+  setCity('贵阳', { application_format: { route: RT('online', '贵阳日报 2024-12：贵阳贵安网上申请、远程视频开庭、电子送达，线上全流程仲裁', true, '平台：贵阳市劳动人事争议仲裁服务平台（rsj.guiyang.gov.cn/gysldrszyzcfwpt/）。') } });
+  setCity('银川', { application_format: { route: RT('online', '宁夏人社厅转中国劳动保障报 2025-07：仲裁申请、网上开庭、电子送达全流程一网通办', true, '用微信小程序「宁夏劳动人事争议调解仲裁微服务」或「我的宁夏」App，也可以到仲裁院的自助立案机。') } });
+  setCity('长沙', { application_format: { route: RT('online', '新湖南 2026-04：湖南智慧仲裁在长沙试点，手机上提交预申请，立案完成后短信通知', true, '网上提交的是预申请，系统检查后立案，立案结果短信通知。入口名称报道没写，先打 0731-12333 问。', ['在湖南智慧仲裁系统用手机描述诉求、上传证据', '核对系统生成的申请书，电子签名提交预申请', '等立案短信', '收到立案通知后，日期记到下面「交完了」里']) } });
   setCity('武汉', { application_format: { route: RT('online_then_window', '2023 年媒体文章：网上申请后也需要现场一次，提供材料', true) } });
   setCity('苏州', { application_format: { route: RT('any_window', '苏人保仲〔2021〕8号全域受理（2021 年文件，是否仍执行要确认）', true, '苏州也有网上预受理后邮寄的流程，寄到哪里没核实。') } });
 
@@ -431,6 +437,34 @@
   for (const [c, src] of Object.entries(N1)) setCity(c, { application_format: { copy_rule: { plus: 1, keep: 1, source: src + '：正本 1 份，并按被申请人人数提交副本' } } });
   setCity('广州', { application_format: { copy_rule: { plus: 1, keep: 1, source: '广州邮寄立案说明：申请书、证据清单、证据复印件各 n + 1 份' } } });
   setCity('苏州', { application_format: { copy_rule: { plus: 1, keep: 1, source: '苏州预受理材料说明：被申请人和第三人总数 + 1 份' } } });
+  setCity('成都', { application_format: { copy_rule: { plus: 2, keep: 1, source: '成都人社局仲裁指南（本地宝 2024 转载）：申请书 3 份，每多一个被申请人加 1 份' } } });
+  setCity('南京', { application_format: { copy_rule: { plus: 2, keep: 1, source: '南京人社局办理仲裁申请要求（2017 官方页面）：申请书被申请人数 + 2 份' } } });
+
+  // ===== 第 3 步（调解）、第 6 步（开庭送达）、第 7 步（起诉执行）的地区差异（2026-12-04 第二、三轮核）=====
+  fmtProv('江苏省', { pre_mediation: '调解不是必经，可以直接申请仲裁；立案后仲裁委可以委托调解组织调解，15 日内结束（江苏省劳动人事争议调解仲裁办法，省政府令第 90 号）。' });
+  setCity('苏州', { application_format: { pre_mediation: '交材料时要填《调解征询意见书》：同意的先做案前调解，15 天调不成再立案；不同意的直接立案（苏州仲裁院收件说明）。' } });
+  fmtProv('北京市', { pre_mediation: '直接申请仲裁的，仲裁机构可能发调解建议书引导你去调解组织，你不同意的应当依法受理；立案后开庭前，双方同意可以委托调解，10 个工作日调不成就恢复审理（北京市劳动人事争议调解组织工作办法第 34、35 条）。',
+    hearing_note: '受理、开庭等通知经你同意可以只发到网上平台账号，留意短信；裁决书、调解书除北京自贸区外仍是纸质送达。可以申请在线庭审。找不到人的，网上公告满 30 日算送达（京人社 2023-11 电子送达规定第 6、21 条）。' });
+  if (PROVINCE_DEFAULTS['重庆市']) Object.assign(PROVINCE_DEFAULTS['重庆市'].application_format, {
+    pre_mediation: '简单案件立案前，经双方同意先调解，5 个工作日调不成就受理；立案后双方都到场的，应当先在庭前调解（重庆市劳动争议调解仲裁办法第 13 条）。',
+    hearing_note: '开庭 3 日前交换证据，逾期提交的证据对方不同意的不质证（重庆市劳动争议调解仲裁办法第 42 条）。' });
+  fmtProv('山东省', { hearing_note: '适用简易程序的案件 30 日内结案（山东省劳动人事争议调解仲裁条例第 39 条）。' });
+  fmtProv('宁夏回族自治区', { pre_mediation: '立案前适合调解的案件会先做案前调解（宁夏仲裁院，2025 报道）。',
+    hearing_note: '可以网上开庭、电子送达；事实清楚的简易案件 30 日内办结，可能当庭裁决（宁夏仲裁院，2025 报道）。' });
+  setCity('南宁', { application_format: { pre_mediation: '可以在「南宁人社」公众号在线申请案前调解，仲裁委一般当天安排调解员联系双方（南国早报报道）。不是必经。' } });
+  setCity('贵阳', { application_format: { hearing_note: '可以申请远程视频开庭；同意电子送达的，通知书通过短信链接进小程序签收（贵阳日报 2024-12）。' } });
+  setCity('成都', { application_format: { hearing_note: '四川新办案系统支持在线庭审，人在外地不能按时到庭的可以申请（川人社 2025-01 通知）。' } });
+  setCity('深圳', { application_format: { hearing_note: '受理文书 95% 以上电子送达，重要节点发短信；可以在线庭审（深圳市政府网 2023-11）。' } });
+  fmtProv('上海市', { court_note: '在青浦区法院起诉劳动纠纷的，可能先被引导到诉前调解，调不成 5 个工作日内立案（青法〔2022〕81号）。' });
+
+  // ===== 管辖（2026-12-04 第二、三轮核）=====
+  fmtProv('天津市', { jurisdiction: '注册、登记地在市内六区（和平、河东、河西、南开、河北、红桥），且注册资本 6000 万元（或 1000 万美元）以上的企业归天津市仲裁委；中央驻津、市属机关事业单位也归市；其余按劳动合同履行地或单位所在地归区仲裁委（津人社局发〔2022〕29号，转载）。' });
+  setCity('郑州', { application_format: { jurisdiction: '注册资本 3000 万元以上的企业（在郑州以外登记的也算），以及中直、省直、市直机关事业单位等，劳动合同履行地在郑州的，归郑州市仲裁委；其余归各区县（市）、开发区仲裁委。多个被申请人的按你排的第一个定（郑人社〔2024〕15号）。' } });
+  setCity('济南', { application_format: { jurisdiction: '中央、省、部队属企业及其参股企业，所在地在历下、市中、天桥、槐荫、历城和高新区的，归济南市仲裁委；银行、保险、证券驻这些区的也归市；其余归县区，不看注册资本。中央省属单位所在地不在这些区的，按工作地归县区（济南人社局 2025-12 问答）。' } });
+  setCity('西安', { application_format: { jurisdiction: '金融、电力、石油、铁路、民航、煤炭、有色、建设、水利、邮电、交通 11 个行业统筹单位，外商和港澳台投资企业，中央驻陕单位，在西安没注册机构的外省单位等归西安市仲裁委；其余归区县、开发区，不看注册资本（西安人社局 2015 通知，转载）。' } });
+  fmtProv('甘肃省', { jurisdiction: '按单位的登记机关级别分：在省级登记机关登记的、省直单位、外省省级登记的单位归甘肃省仲裁委；在市（州）级登记的归市；在县（区）级登记的归县区。不看注册资本。多个单位按第一个被申请人定，劳务派遣按用工单位（甘人社通〔2024〕138号）。' });
+  setCity('乌鲁木齐', { application_format: { jurisdiction: '在市市场监管局登记的企业，或在区（县）登记且注册资本 2000 万元以上的企业（达坂城区、乌鲁木齐县、甘泉堡除外），以及市级机关事业单位，归乌鲁木齐市仲裁委；其余归区（县）；外地注册在乌鲁木齐用工的按工作地归区（县）。都有管辖权的由你选（乌鲁木齐人社局 2023-01 通知）。' } });
+  fmtProv('湖北省', { jurisdiction: '由工作地或单位所在地的仲裁委管辖，两地都申请的归工作地。省仲裁委只管驻汉中央垂直机构、军级以上部队等；市和区县怎么分各市自定，武汉的分工文件还没核到，先打电话问（鄂人社发〔2015〕4号）。' });
 
   const api = { PROVINCES, PROVINCE_DEFAULTS, CITY_OVERRIDES, provinceOf, standardsFor, ROUTES, routeOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

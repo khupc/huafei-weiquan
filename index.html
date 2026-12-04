@@ -906,6 +906,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <section class="card stack" id="hearing-docs">
         <h2>收到的通知和对方答辩书</h2>
         <p class="sub">收到开庭通知或对方的答辩书，拍照发过来。开庭时间会写进时间线，对方的观点用来准备你的回应。</p>
+        <div v-if="appFormat.hearing_note" class="warn">{{ st.facts.city }}：{{ appFormat.hearing_note }}</div>
         <div class="row"><button id="notice-upload" class="btn ghost" :disabled="!!ui.docBusy" @click="readHearingDoc('notice')">{{ ui.docBusy === 'notice' ? '正在读…' : '拍开庭通知' }}</button><button id="defense-upload" class="btn ghost" :disabled="!!ui.docBusy" @click="readHearingDoc('defense')">{{ ui.docBusy === 'defense' ? '正在读…' : '拍对方答辩书' }}</button></div>
         <p v-if="st.submission.hearing" class="sub">开庭：{{ st.submission.hearing }} {{ (st.notice && st.notice.time) || '' }} {{ (st.notice && st.notice.place) || '' }}</p>
         <div v-if="st.defense && st.defense.points.length" class="stack">
@@ -987,6 +988,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <h2>{{ { wait_effective: '等它生效', wait_pay: '等公司付钱', enforce: '可以申请强制执行', done: '案子结束了', sued: '转到法院' }[outcomeView.stage] }}</h2>
         <p class="sub">{{ outcomeView.effectiveNote }}</p>
         <p v-for="(t, i) in outcomeView.steps" :key="i">{{ t }}</p>
+        <p v-if="appFormat.court_note && ['wait_effective', 'sued'].includes(outcomeView.stage)" class="warn">{{ appFormat.court_note }}</p>
         <button v-if="['wait_effective', 'wait_pay', 'enforce'].includes(outcomeView.stage)" class="btn ghost block" @click="saveEnforceIcs">期限加到手机日历</button>
       </section>
       <section v-if="['wait_pay', 'enforce'].includes(outcomeView.stage)" class="card stack" id="enforce">

@@ -328,3 +328,24 @@ test('提交路线按城市定，没核实的城市走窗口并标未核实', ()
   assert.ok(r('广州').steps.length >= 4);
   assert.strictEqual(G.standardsFor('福州', '2026-11-01').application_format.copy_rule.plus, 1);
 });
+
+test('第二、三轮核实：杭州全程网上，成都扫码确认，南京网上后去窗口，省级后加的字段城市也能拿到', () => {
+  const G = require('../rules/regions.js');
+  const f = c => G.standardsFor(c, '2026-12-04').application_format;
+  const r = c => G.routeOf(f(c));
+  assert.strictEqual(r('杭州').type, 'online');
+  assert.strictEqual(r('成都').type, 'online_then_window');
+  assert.ok(r('成都').steps.some(s => s.includes('扫码')));
+  assert.strictEqual(r('南京').type, 'online_then_window');
+  assert.strictEqual(r('重庆').type, 'online');
+  // 江苏省级调解规则：南京有城市覆盖，也要拿到；苏州用自己的调解征询
+  assert.ok(f('南京').pre_mediation.includes('不是必经'));
+  assert.ok(f('苏州').pre_mediation.includes('调解征询'));
+  // 甘肃管辖是省级字段，兰州有窗口覆盖，也要拿到
+  assert.ok(f('兰州').jurisdiction.includes('登记机关级别'));
+  assert.ok(f('兰州').institution);
+  assert.ok(f('济南').hearing_note.includes('30 日'));
+  assert.ok(f('北京').hearing_note.includes('30 日'));
+  assert.ok(f('上海').court_note.includes('青浦'));
+  assert.strictEqual(f('成都').copy_rule.plus, 2);
+});
