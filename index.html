@@ -527,19 +527,20 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 
     <!-- P5 证据清单 -->
     <template v-if="st.page === 'P5'">
-      <!-- 证据清单：代码按「每项请求要证明什么」和案情列出该准备的材料；上传后标已有、还缺，缺的在下面的对话里追问 -->
+      <!-- 证据清单：代码按「每项请求要证明什么」和案情列出该准备的材料；收到文件才标已收到，只在对话里提到的标还没收到，缺的在下面的对话里追问 -->
       <section class="card stack" id="ev-check">
         <h2>先准备这些材料</h2>
         <p class="sub">按你的情况列的。不用一一对应，准备好后在下面一次发给我，我来归类。</p>
         <div v-for="x in evChecklist" :key="x.group" class="stack" style="gap:2px">
-          <div class="el"><span style="flex:none">{{ x.title }}</span><span :class="x.have.length ? 'ok' : 'need'">{{ x.have.length ? '已有：' + x.have.join('、') : x.none ? '暂时没有' : '还缺' }}</span></div>
-          <span v-if="!x.have.length && !x.none" class="sub">比如：{{ x.suggest.join('、') }}</span>
+          <div class="el"><span style="flex:none">{{ x.title }}</span><span :class="x.have.length ? 'ok' : 'need'">{{ x.have.length ? '已收到：' + x.have.join('、') : x.told.length ? '还没收到文件' : x.none ? '暂时没有' : '还缺' }}</span></div>
+          <span v-if="x.told.length" class="sub">你提到有{{ x.told.join('、') }}，请把照片或截图发给我，证据目录要用。</span>
+          <span v-else-if="!x.have.length && !x.none" class="sub">比如：{{ x.suggest.join('、') }}</span>
         </div>
         <div class="stack" style="gap:2px">
           <div class="el"><span style="flex:none">双方身份信息</span><span :class="partyMissing.length ? 'need' : 'ok'">{{ partyMissing.length ? `还缺 ${partyMissing.length} 项` : '已齐' }}</span></div>
           <span v-if="partyMissing.length" class="sub">你的身份证，公司的营业执照或企业信用信息截图。申请书里的双方信息会自动填好；身份证信息只存在这台设备上。</span>
         </div>
-        <button v-if="evChecklist.some(x => !x.have.length && !x.none) && !ui.busy" id="ev-ask" class="btn ghost" @click="askMissingEvidence">问我还缺什么</button>
+        <button v-if="evChecklist.some(x => x.told.length || (!x.have.length && !x.none)) && !ui.busy" id="ev-ask" class="btn ghost" @click="askMissingEvidence">问我还缺什么</button>
       </section>
       <!-- 一个入口：照片、截图、文件、录音、想补充的话都从这里进来，AI 判断是什么、证明什么，分组只在后台 -->
       <section class="card stack" id="supplement">

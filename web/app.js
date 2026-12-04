@@ -559,6 +559,10 @@
             tag = ALL_EVIDENCE.includes(data && data.tag) ? data.tag : D.KINDS[kind].title;
             r.kind = kind; r.tag = tag;
             if (ALL_EVIDENCE.includes(tag)) r.ticked = tickEvidence([tag]).length > 0;
+            // 对话里传的文件按识别结果归到对应证据下，证据目录和复印件才数得到
+            const g = R.EVIDENCE.find(g => g.options.includes(tag));
+            const to = g ? g.group + '|' + tag : kind === 'id_card' ? 'party|身份证' : '';
+            if (to && to !== slot) { files[to] = [...(files[to] || []), ...(files[slot] || [])]; delete files[slot]; }
             if (data && data.summary && !/元/.test(data.summary)) r.note = String(data.summary);
           }
           if (data && typeof data.doc_date === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(data.doc_date)) r.doc_date = data.doc_date;
@@ -639,16 +643,23 @@
         const opts = g.options.filter(o => !skip.includes(o));
         return [...new Set([...first.filter(o => opts.includes(o)), ...opts])].slice(0, 3);
       }
-      // 证据清单：上传前按案情列出该准备什么，上传后标出已有、还缺；用户说「没有」的不再追问
+      // 收到文件才算「已收到」；对话里只是提到有的，算「还没发」。录音转写过的算收到（录音本身不保存，开庭带原始录音）
+      const received = (group, tag) => (files[group + '|' + tag] || []).length > 0 || (tag === '通话录音' && st.recordings.some(r => r.auto));
+      // 证据清单：上传前按案情列出该准备什么，上传后标出已收到、提到但还没发、还缺；用户说「没有」的不再追问
       const evChecklist = computed(() => evidenceGroups.value.map(g => {
-        const have = st.evidence[g.group], suggest = suggestFor(g);
-        return { group: g.group, title: g.title, purpose: g.purpose, have, none: !have.length && (st.evNone || {})[g.group], suggest, hint: suggest.join('、') };
+        const tags = st.evidence[g.group], suggest = suggestFor(g);
+        const got = tags.filter(t => received(g.group, t)), told = tags.filter(t => !received(g.group, t));
+        return { group: g.group, title: g.title, purpose: g.purpose, have: got, told, none: !tags.length && (st.evNone || {})[g.group], suggest, hint: suggest.join('、') };
       }));
       // 缺什么用对话追问：一次只问一项
       function askMissingEvidence() {
-        const miss = evChecklist.value.find(x => !x.have.length && !x.none);
+        const miss = evChecklist.value.find(x => !x.have.length && !x.told.length && !x.none);
+        const told = !miss && evChecklist.value.find(x => x.told.length && !(st.evToldAsked || {})[x.group]);
         st.evAsked = miss ? miss.group : '';
-        if (miss) st.supplements.push({ kind: 'ask', text: '', reply: `还缺能证明「${miss.title}」的材料，比如${miss.hint}。有的话直接发给我；没有就说「没有」。`, at: new Date().toISOString(), recap: '', ticked: [], diffs: [] });
+        if (told) st.evToldAsked = { ...(st.evToldAsked || {}), [told.group]: true };   // 每组只催一次
+        const reply = miss ? `还缺能证明「${miss.title}」的材料，比如${miss.hint}。有的话直接发给我；没有就说「没有」。`
+          : told ? `你提到有${told.told.map(t => '「' + t + '」').join('、')}，我还没收到文件。做证据目录和复印件要用，请拍照或截图发给我。` : '';
+        if (reply) st.supplements.push({ kind: 'ask', text: '', reply, at: new Date().toISOString(), recap: '', ticked: [], diffs: [] });
       }
       // 证据目录的「证明内容」：模型根据合并记录逐项总结，代码校验（不许有金额和记录外日期），不合格用通用说明
       const evItems = computed(() => evidenceGroups.value.flatMap(g => st.evidence[g.group].map(tag => ({ tag, group: g, purpose: st.evPurpose[tag] || g.purpose }))));
