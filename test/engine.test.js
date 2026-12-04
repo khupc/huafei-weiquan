@@ -370,3 +370,11 @@ test('只差月工资时不报 0：按当地最低工资给保底数，totals �
 test('口语范围金额「七八千」取小的那个', () => {
   assert.strictEqual(F.keywordExtract('每月到手七八千', '2026-12-04').monthly_wage, 7000);
 });
+
+test('第 1 步复述：代码把读到的事实拼成一句人话，只说这次读到的', () => {
+  const f = { city: '北京', start_date: '2022-03-01', end_date: '2026-10-31', separation: 'company_terminated', termination_form: 'oral', termination_reason: 'none', signed_contract: 'no', monthly_wage: 8000, wages_owed: 'yes', wages_owed_months: 3, wages_owed_amount: 24000 };
+  const s = F.restate(f, Object.keys(f));
+  assert.strictEqual(s, '你在北京上班，2022 年 3 月入职，2026 年 10 月 31 日被公司辞退，是当面口头说的，没给理由，一直没签书面劳动合同，月工资约 8,000 元，公司还欠你工资（3 个月，共 24,000 元）');
+  assert.strictEqual(F.restate(f, ['separation']), '你被公司辞退');
+  assert.strictEqual(F.restate(f, []), '');
+});

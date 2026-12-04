@@ -389,7 +389,8 @@
         ui.busy = false;
         const extra = (party.length ? `申请书里的${party.join('、')}已帮你填上。` : '') + (ticked.length ? `证据清单已勾上：${ticked.join('、')}。` : '')
           + (claims.length ? `你提到要主张：${claims.map(id => R.CLAIMS[id].title + (st.userClaims[id] != null ? `（你算的 ${E.yuan(st.userClaims[id])} 元）` : '')).join('、')}。我会按你的事实逐项核对能不能主张，金额按法定公式重算后和你的对照。` : '');
-        if (first) st.chat.push({ role: 'ai', text: changed.length ? `我先复述一下听懂的：${recapOf(changed)}。${extra}` : extra || '好的，我们一个个来。' });
+        const heard = first && F.restate(st.facts, changed);
+        if (first) st.chat.push({ role: 'ai', text: heard ? `我听到的是：${heard}。说得不对的直接告诉我，我来改。${extra}` : extra || '好的，我们一个个来。' });
         else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
         else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这句话我没有读出答案。请点上面的选项，或换种说法再发一次。' }); }
         askNext(); scrollChat();
@@ -524,10 +525,14 @@
       function uploadInChat(mode) {
         ui.attachOpen = false;
         pickFiles(mode, async list => {
+          const first = !st.chat.some(m => m.role === 'user'), before = { ...st.facts };
           st.chat.push({ role: 'user', text: `上传了 ${list.length} 份材料：${list.map(f => f.name).join('、')}` });
           ui.busy = true; scrollChat();
           const lines = await intakeFiles(list);
           ui.busy = false; ui.busyText = '';
+          // 一上来就发材料的，也先复述读到了什么，再问第一个缺的
+          const heard = first && F.restate(st.facts, Object.keys(st.facts).filter(k => st.facts[k] !== before[k]));
+          if (heard) lines.push(`我从材料里读到的是：${heard}。不对的直接告诉我，我来改。`);
           st.chat.push({ role: 'ai', text: lines.join('\n') + (st.asks.length ? '\n有和你说的对不上的地方，请在上方选以哪个为准。' : '') + (W.CALC_KEYS.some(k => st.pending[k]) ? '\n读到的日期和工资在测算页核对一下就行。' : '') });
           askNext(); scrollChat();
         });
