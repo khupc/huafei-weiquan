@@ -102,7 +102,7 @@
     if (routeType === 'online_mail' && s.preApplied) {
       out.push({ key: 'pre', date: s.preApplied, title: '已在平台提交申请（邮寄递交）', note: '记下申请编号，留意短信和平台消息。', law: '' });
       const by = addDays(s.preApplied, 5);
-      out.push({ key: 'mail', date: s.sentOrChecked || by, due: !s.sentOrChecked, title: s.sentOrChecked ? '已寄出证据和证据清单' : `${by} 前寄出证据和证据清单`, note: `用 EMS 或顺丰，保留单号。仲裁机构到 ${addDays(s.preApplied, 20)} 还没收到的，这次申请自动失效，要重新申请。`, law: '' });
+      out.push({ key: 'mail', date: s.sentOrChecked || by, due: !s.sentOrChecked, title: s.sentOrChecked ? '已寄出证据和证据清单' : `${by} 前寄出证据和证据清单`, note: `用 EMS 或顺丰，保留单号，不要用同城急送或跑腿。寄出后一周没消息，打电话给对应的仲裁庭确认收到没有。仲裁机构到 ${addDays(s.preApplied, 20)} 还没收到的，这次申请自动失效，要重新申请。`, law: '' });
     }
     if (!s.submitted) return out;
     out.push({ key: 'submitted', date: s.submitted, title: '已提交申请', note: '收好收件回执。材料不齐的，仲裁委会当场或 5 个工作日内一次性告诉你要补什么。', law: '办案规则第 29 条' });
