@@ -111,7 +111,12 @@
 
   function directAnswer(slot, text) {
     if (slot.type === 'city') { const c = findCity(text); return c ? { city: c } : {}; }
-    if (slot.type === 'number') { const m = text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(万)?/); return m ? { [slot.key]: parseFloat(m[1]) * (m[2] ? 10000 : 1) } : {}; }
+    if (slot.type === 'number') {
+      const m = text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(万)?/);
+      if (m) return { [slot.key]: parseFloat(m[1]) * (m[2] ? 10000 : 1) };
+      const cn = F.keywordExtract('每月' + text).monthly_wage;   // 「八千左右」「七八千」这类口语金额
+      return cn ? { [slot.key]: cn } : {};
+    }
     if (slot.type === 'date') { const d = parseDate(text); return d ? { [slot.key]: d } : {}; }
     if (slot.type === 'text') return { [slot.key]: text.trim() };
     if (slot.type === 'multi' && /^(都)?(没有|没|无|不是|都不是)[。！!.]?$/.test(text.trim())) return Object.fromEntries(slot.keys.map(k => [k, 'no']));
@@ -167,7 +172,7 @@
         respondent: { name: '', company_type: '', credit_code: '', legal_rep: '', legal_rep_title: '', address: '', office_address: '', contact: '', contact_title: '', phone: '' }, reasons: '', step: 1,
         agent: { on: false, type: 'general', name: '', gender: '', age: '', work: '', residence: '', phone: '' } },
       cloud: null, qa: [], hashes: [], recordings: [], aiRisks: null, hearing: null, negotiation: null, claimSnap: null, claimLog: [], lastTrigger: '', exported: {}, notice: null, defense: null, outline: null,
-      checked: {}, submission: { submitted: '', receiptNo: '', accepted: '', evidenceDeadline: '', hearing: '', awardReceived: '', finalAward: false },
+      checked: {}, submission: { preApplied: '', reviewPassed: '', sentOrChecked: '', submitted: '', receiptNo: '', accepted: '', evidenceDeadline: '', hearing: '', awardReceived: '', finalAward: false },
       outcome: { kind: '', caseNo: '', payDays: '', awarded: {}, extra: [], paid: '', sued: false, read: false, notAccepted: [], companyArgs: '', court: '' },
     };
   }
@@ -384,7 +389,8 @@
         ui.busy = false;
         const extra = (party.length ? `申请书里的${party.join('、')}已帮你填上。` : '') + (ticked.length ? `证据清单已勾上：${ticked.join('、')}。` : '')
           + (claims.length ? `你提到要主张：${claims.map(id => R.CLAIMS[id].title + (st.userClaims[id] != null ? `（你算的 ${E.yuan(st.userClaims[id])} 元）` : '')).join('、')}。我会按你的事实逐项核对能不能主张，金额按法定公式重算后和你的对照。` : '');
-        if (first) st.chat.push({ role: 'ai', text: changed.length ? `我先复述一下听懂的：${recapOf(changed)}。${extra}` : extra || '好的，我们一个个来。' });
+        const heard = first && F.restate(st.facts, changed);
+        if (first) st.chat.push({ role: 'ai', text: heard ? `我听到的是：${heard}。说得不对的直接告诉我，我来改。${extra}` : extra || '好的，我们一个个来。' });
         else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
         else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这句话我没有读出答案。请点上面的选项，或换种说法再发一次。' }); }
         askNext(); scrollChat();
@@ -408,7 +414,12 @@
         st.chat.push({ role: 'user', text: '不确定，跳过' });
         const keys = (next.value && next.value.key === slotKey && next.value.keys) || [slotKey];
         for (const k of keys) st.uncertain[k] = 2;   // 点「不确定」直接跳过，不再换问法（以前要点两次，容易以为卡住）
-        st.chat.push({ role: 'ai', text: '这一题先跳过，之后可以在事实摘要里补充。' });
+        // 金额相关的题跳过时说清：不会按 0 算，告诉她去哪查、说个大概也行
+        const HINT = {
+          monthly_wage: '这一题先跳过，不会按 0 算：先按当地最低工资给你算一个保底数。说个大概也行，比如「每月到手七八千」；工资条、银行卡流水、「个人所得税」App 的收入纳税明细里都能查到，截图发给我也可以。',
+          wages_owed_amount: '这一题先跳过，不会按 0 算。说个大概也行，比如「三个月没发，每月八千左右」，我来算合计；工资条或银行流水截图发给我也可以。',
+        };
+        st.chat.push({ role: 'ai', text: keys.map(k => HINT[k]).find(Boolean) || '这一题先跳过，之后可以在事实摘要里补充。' });
         askNext(); scrollChat();
       }
       function scrollChat() { nextTick(() => { const el = document.getElementById('chat-end'); if (el) el.scrollIntoView({ block: 'end', behavior: 'smooth' }); }); }
@@ -514,10 +525,14 @@
       function uploadInChat(mode) {
         ui.attachOpen = false;
         pickFiles(mode, async list => {
+          const first = !st.chat.some(m => m.role === 'user'), before = { ...st.facts };
           st.chat.push({ role: 'user', text: `上传了 ${list.length} 份材料：${list.map(f => f.name).join('、')}` });
           ui.busy = true; scrollChat();
           const lines = await intakeFiles(list);
           ui.busy = false; ui.busyText = '';
+          // 一上来就发材料的，也先复述读到了什么，再问第一个缺的
+          const heard = first && F.restate(st.facts, Object.keys(st.facts).filter(k => st.facts[k] !== before[k]));
+          if (heard) lines.push(`我从材料里读到的是：${heard}。不对的直接告诉我，我来改。`);
           st.chat.push({ role: 'ai', text: lines.join('\n') + (st.asks.length ? '\n有和你说的对不上的地方，请在上方选以哪个为准。' : '') + (W.CALC_KEYS.some(k => st.pending[k]) ? '\n读到的日期和工资在测算页核对一下就行。' : '') });
           askNext(); scrollChat();
         });
@@ -754,7 +769,7 @@
       const evPages = computed(() => evItems.value.reduce((n, it) => n + ((files[it.group.group + '|' + it.tag] || []).length), 0));
       const materialList = computed(() => P.materials({ copies: copyCount.value, hasAgent: st.app.agent.on, evidenceCount: evItems.value.length, evidencePages: evPages.value }));
       const checkItems = computed(() => P.checklist({ copies: copyCount.value, hasAgent: st.app.agent.on, hasRecording: hasRecording.value }));
-      const events = computed(() => P.timeline(st.submission));
+      const events = computed(() => P.timeline(st.submission, route.value.type));
       // 断点续办：新开的空案件，如果本机有没办完的案子，提示上次停在哪、下一步、离截止几天（全部代码算）
       const resumeCard = computed(() => {
         if (ui.resumeHidden || st.chat.some(m => m.role === 'user')) return null;
@@ -978,6 +993,8 @@
       }
       const reasonProblems = computed(() => W.checkReasons(st.app.reasons, st.facts, record.value.user_words));
       const appFormat = computed(() => (std.value && std.value.application_format) || {});
+      // 提交路线：按城市定，第 5 步只显示这条路线的小动作（rules/regions.js ROUTES）
+      const route = computed(() => G.routeOf(appFormat.value, triageOn.value && st.facts.city_level === 'yes'));
       function appNext() {
         if (!validate(st.app.step)) return;
         if (st.app.step === 1 && !st.app.respondent.name && st.facts.company_name) st.app.respondent.name = st.facts.company_name;
@@ -1436,7 +1453,7 @@
       const pct = k => totals.value.total ? (totals.value[k] / totals.value.total * 100) + '%' : '0%';
 
       return { cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
-        answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
+        answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, route, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
         resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },

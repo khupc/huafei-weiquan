@@ -164,3 +164,29 @@ test('求助摘要：金额只用传进来的代码结果；参数没确认时�
   const pending = JSON.stringify(P.helpSummary({ ...x, pending: true }));
   assert.doesNotMatch(pending, /40,000/);
 });
+
+test('网上预受理、预申请路线：正式提交前多出审核和寄出、到窗口节点', () => {
+  const m = P.timeline({ preApplied: '2026-12-01' }, 'online_then_mail');
+  assert.deepStrictEqual(m.map(e => e.key), ['pre', 'review']);
+  assert.strictEqual(m[1].date, '2026-12-08');
+  assert.ok(m[1].due);
+  const m2 = P.timeline({ preApplied: '2026-12-01', reviewPassed: '2026-12-03' }, 'online_then_mail');
+  assert.deepStrictEqual(m2.map(e => e.key), ['pre', 'review', 'mail']);
+  assert.strictEqual(m2[2].date, '2026-12-10');
+  const w = P.timeline({ preApplied: '2026-12-01', reviewPassed: '2026-12-03', sentOrChecked: '2026-12-04', submitted: '2026-12-04' }, 'online_then_window');
+  assert.deepStrictEqual(w.slice(0, 4).map(e => e.key), ['pre', 'review', 'window', 'submitted']);
+  // 窗口路线不出预受理节点
+  assert.strictEqual(P.timeline({ preApplied: '2026-12-01' }, 'window').length, 0);
+});
+
+test('深圳：市仲裁委案件网上递交不用纸质材料；区级案件 5 个自然日内寄证据，20 天没收到失效', () => {
+  const G = require('../rules/regions.js');
+  const fmt = G.standardsFor('深圳', '2026-10-01').application_format;
+  assert.strictEqual(G.routeOf(fmt).type, 'online_mail');
+  assert.strictEqual(G.routeOf(fmt, true).type, 'online');
+  assert.match(G.routeOf(fmt, true).note, /不用再另交纸质/);
+  assert.strictEqual(G.routeOf(G.standardsFor('广州', '2026-10-01').application_format, true).type, 'online_then_mail');
+  const ev = P.timeline({ preApplied: '2026-12-01' }, 'online_mail');
+  assert.deepStrictEqual(ev.map(e => [e.key, e.date]), [['pre', '2026-12-01'], ['mail', '2026-12-06']]);
+  assert.match(ev[1].note, /2026-12-21/);
+});

@@ -250,8 +250,8 @@
       if (wage[2] === '万') v *= 10000; else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;
       out.monthly_wage = v;
     } else {
-      // 口语金额：「一个月七千五」「月薪八千」「工资一万二」
-      const cw = t.match(/(?:月薪|工资|月工资|每月|一个月)[^一二两三四五六七八九十]{0,3}([一二两三四五六七八九])(千|万)([一二两三四五六七八九])?/);
+      // 口语金额：「一个月七千五」「月薪八千」「工资一万二」；「七八千」这种范围取小的那个
+      const cw = t.match(/(?:月薪|工资|月工资|每月|一个月)[^一二两三四五六七八九十]{0,3}([一二两三四五六七八九])[一二两三四五六七八九]?(千|万)([一二两三四五六七八九])?/);
       if (cw) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const unit = cw[2] === '万' ? 10000 : 1000; out.monthly_wage = n[cw[1]] * unit + (cw[3] ? n[cw[3]] * unit / 10 : 0); }
     }
 
@@ -388,7 +388,37 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
 用户说：${text}`;
   }
 
-  const api = { RISK_GROUP, SLOT_SCHEMA, extractPrompt, derive, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
+  // 第 1 步复述「我听到的是……」：按读到的事实用代码拼成一句人话，不交给模型编；说错了用户直接纠正
+  function restate(facts, keys) {
+    const has = k => keys.includes(k) && isFilled(facts[k]);
+    const day = v => { const [y, m, d] = String(v).split('-'); return `${+y} 年 ${+m} 月` + (d && d !== '01' ? ` ${+d} 日` : ''); };
+    const money = v => (+v).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' 元';
+    const SEP = { company_terminated: '被公司辞退', resigned: '自己辞职', mutual: '和公司协商离职', contract_expired: '合同到期没续', still_employed: '现在还在职' };
+    const parts = [];
+    let job = [];
+    if (has('company_name')) job.push(`在${facts.company_name}`);
+    if (has('city')) job.push(`在${facts.city}上班`);
+    if (job.length) parts.push('你' + job.join('，'));
+    if (has('start_date')) parts.push(`${day(facts.start_date)}入职`);
+    if (has('end_date') && facts.separation !== 'still_employed') parts.push(`${day(facts.end_date)}${has('separation') ? SEP[facts.separation] : '离职'}`);
+    else if (has('separation')) parts.push(SEP[facts.separation]);
+    if (has('termination_form')) parts.push({ written: '公司是书面通知的', chat: '是微信或短信通知的', oral: '是当面口头说的' }[facts.termination_form]);
+    if (has('termination_reason')) parts.push({ none: '没给理由', misconduct: '说你违纪', incompetence: '说你不胜任', layoff: '说是裁员或经营困难', other: '给了别的理由' }[facts.termination_reason]);
+    if (has('mutual_initiator')) parts.push(facts.mutual_initiator === 'company' ? '是公司先提的' : '是你先提的');
+    if (has('signed_exit_doc')) parts.push(facts.signed_exit_doc === 'yes' ? '签过离职文件' : '没签过离职文件');
+    if (has('signed_contract')) parts.push({ yes: '签了书面劳动合同', no: '一直没签书面劳动合同', later: '入职很久后才补签合同' }[facts.signed_contract] + (has('contract_signed_date') ? `（${day(facts.contract_signed_date)}补签）` : ''));
+    if (has('monthly_wage')) parts.push(`月工资约 ${money(facts.monthly_wage)}` + (has('monthly_overtime') ? `，其中加班费每月 ${money(facts.monthly_overtime)}` : ''));
+    if (has('wages_owed')) {
+      const d = [has('wages_owed_months') ? `${facts.wages_owed_months} 个月` : '', has('wages_owed_amount') ? `共 ${money(facts.wages_owed_amount)}` : ''].filter(Boolean).join('，');
+      parts.push(facts.wages_owed === 'yes' ? '公司还欠你工资' + (d ? `（${d}）` : '') : '公司没欠工资');
+    }
+    if (has('labor_proof')) parts.push({ social: '有社保缴费记录', payroll: '有公司账户发的工资流水', badge: '有工牌、工作证或考勤记录', chat: '只有工作群聊天能证明在这上班', none: '暂时没有证明劳动关系的材料' }[facts.labor_proof]);
+    if (has('company_offer')) parts.push(`公司开价 ${money(facts.company_offer)}`);
+    const out = parts.filter(Boolean).join('，');
+    return out && !out.startsWith('你') ? '你' + out : out;
+  }
+
+  const api = { restate, RISK_GROUP, SLOT_SCHEMA, extractPrompt, derive, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { facts: api });
 })(this);
