@@ -141,8 +141,8 @@
     },
     wages_owed_amount: {
       label: '欠付工资合计（元）', type: 'number', when: f => f.wages_owed === 'yes',
-      ask: '一共欠了多少钱？按每个月税前应发减去实际到手的差额加起来。',
-      alt: '换个问法：欠了几个月？每月大概少发多少？我们帮你乘一下。',
+      ask: '欠了几个月、每月少发多少？我来算合计。直接说总数也行。',
+      alt: '比如「8月、9月没发」「7月欠8000，8月欠6000」「一共欠2万」都可以。',
     },
     // 用户按月说欠薪时记下的原始数据，合计由 derive() 用代码算，不在问答里单独问
     wages_owed_months: { label: '欠薪月数', type: 'number' },
@@ -238,22 +238,29 @@
     return map[s] != null ? map[s] : NaN;
   }
 
+  // 口语金额：「8000」「2万4」「2.4万」「两万四」「七千五」「8k」→ 元
+  const AMT = '(?:\\d+(?:\\.\\d+)?(?:万|千|k|K)?[一二两三四五六七八九\\d]?|[一二两三四五六七八九十]+(?:万|千)[一二两三四五六七八九]?)';
+  function money(s) {
+    s = String(s).replace(/[元块,，]/g, '');
+    const d = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    const num = x => /^\d/.test(x) ? parseFloat(x) : x === '十' ? 10 : x.length === 2 && x[0] === '十' ? 10 + d[x[1]] : x.length === 2 && x[1] === '十' ? d[x[0]] * 10 : d[x];
+    const m = s.match(/^(\d+(?:\.\d+)?|[一二两三四五六七八九十]+)(万|千|k|K)?([一二两三四五六七八九\d])?/);
+    if (!m) return NaN;
+    const unit = m[2] === '万' ? 10000 : m[2] ? 1000 : 1;
+    const tail = m[3] && m[2] ? (/\d/.test(m[3]) ? +m[3] : d[m[3]]) * unit / 10 : 0;
+    return num(m[1]) * unit + tail;
+  }
+
   function keywordExtract(text, today) {
     let t = text.replace(/\s+/g, '');
     const out = {};
     const issues = [];
     const N = '(\\d+|[一二两三四五六七八九十半]+)';
 
-    const wage = t.match(/(?:月薪|工资|月工资|每月|一个月)[^\d]{0,4}(\d+(?:\.\d+)?)(万|千|k|K)?/);
-    if (wage) {
-      let v = parseFloat(wage[1]);
-      if (wage[2] === '万') v *= 10000; else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;
-      out.monthly_wage = v;
-    } else {
-      // 口语金额：「一个月七千五」「月薪八千」「工资一万二」
-      const cw = t.match(/(?:月薪|工资|月工资|每月|一个月)[^一二两三四五六七八九十]{0,3}([一二两三四五六七八九])(千|万)([一二两三四五六七八九])?/);
-      if (cw) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const unit = cw[2] === '万' ? 10000 : 1000; out.monthly_wage = n[cw[1]] * unit + (cw[3] ? n[cw[3]] * unit / 10 : 0); }
-    }
+    // 月工资：只看没提到欠薪的分句，避免把「欠我工资2万4」当成月薪
+    const payClauses = t.split(/[。，,；;！!？?]/).filter(c => !/欠|拖|没发|没给|少发/.test(c)).join('，');
+    const wage = payClauses.match(new RegExp('(?:月薪|工资|月工资|每月|一个月)[^\\d一二两三四五六七八九]{0,4}' + AMT));
+    if (wage) out.monthly_wage = money(wage[0].replace(/^(?:月薪|工资|月工资|每月|一个月)[^\d一二两三四五六七八九]{0,4}/, ''));
 
     // 公司开价：「公司/老板/HR…给/出/开…5万」且同一句里提到补偿、赔偿、协议或方案
     for (const clause of t.split(/[。，,；;！!？?]/)) {
@@ -281,16 +288,36 @@
     else if (/补签/.test(t)) out.signed_contract = 'later';
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
 
-    if (/欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/.test(t)) {
+    if (/欠.{0,8}(?:工资|钱|\d|[一二两三四五六七八九十]+[万千])|拖欠|欠薪|工资[^，。]{0,4}没(?:发|给)|没(?:发|给)[^，。]{0,3}工资|月[的份]?(?:工资)?(?:都|还)?没发/.test(t)) {
       out.wages_owed = 'yes';
       const cn = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
       // 先找挨着「欠」「没发」的月数，避免把「工资 7000 一个月」当成欠了一个月
       const months = t.match(/(?:欠|拖|没发)[^，。\d]{0,4}(\d+|[一两二三四五六七八九十])\s*个月/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月[^，。]{0,4}(?:工资)?(?:没发|没给|欠)/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月/);
       if (months && /欠|没发|拖/.test(t)) out.wages_owed_months = cn[months[1]] || +months[1];
-      const per = t.match(/每(?:个)?月[^\d]{0,6}(\d+(?:\.\d+)?)\s*(万)?/);
-      if (per && out.wages_owed_months) out.wages_owed_per_month = parseFloat(per[1]) * (per[2] ? 10000 : 1);
-      const owed = t.match(/(?:一共|总共|合计|共)?欠[^\d个]{0,6}(\d+(?:\.\d+)?)\s*(万)?\s*(?:元|块)/) || t.match(/(?:一共|总共|合计|共)欠[^\d]{0,4}(\d+(?:\.\d+)?)\s*(万)?(?!\s*个月)/);
-      if (owed) out.wages_owed_amount = parseFloat(owed[1]) * (owed[2] ? 10000 : 1);
+      const per = t.match(new RegExp('每(?:个)?月[^\\d一二两三四五六七八九]{0,6}' + AMT));
+      if (per && out.wages_owed_months) out.wages_owed_per_month = money(per[0].replace(/^每(?:个)?月[^\d一二两三四五六七八九]{0,6}/, ''));
+      // 逐月说的欠薪：「7月工资欠了8000，8月欠了6000」→ 明细，合计由 derive 加
+      const owedClauses = t.split(/[。，,；;！!？?]/).filter(c => /欠|拖|没发|没给/.test(c)).map(c => c.replace(/\d{4}年/g, ''));
+      const detail = [];
+      for (const c of owedClauses) {
+        const m = c.match(new RegExp('(\\d{1,2})月(?:份)?[^，\\d一二两三四五六七八九]{0,6}?(' + AMT + ')(?!\\s*个?月)'));
+        if (m && +m[1] >= 1 && +m[1] <= 12 && money(m[2]) >= 100) detail.push({ month: m[1], amount: money(m[2]) });
+      }
+      if (detail.length) { out.wages_owed_detail = detail; delete out.wages_owed_months; delete out.wages_owed_per_month; }
+      // 点名哪几个月没发：「9月和10月的没发」「8月到10月工资没发」→ 月数，金额由 derive 按月工资算
+      if (!out.wages_owed_months && !detail.length) {
+        for (const c of owedClauses) {
+          const range = c.match(/(\d{1,2})月(?:份)?(?:到|至|-|~)(\d{1,2})月/);
+          if (range) { const n = (+range[2] - +range[1] + 12) % 12 + 1; if (n <= 12) out.wages_owed_months = n; break; }
+          const ms = [...c.matchAll(/(?<![年\d])(\d{1,2})月(?!\d)/g)].map(m => +m[1]).filter(m => m >= 1 && m <= 12);
+          if (ms.length) { out.wages_owed_months = new Set(ms).size; break; }
+        }
+      }
+      // 欠薪总数：欠薪分句里不跟「个月」、前面不是「每月」的金额
+      for (const c of detail.length ? [] : owedClauses) {
+        const m = c.replace(/每(?:个)?月[^，]*/, '').replace(/\d{1,2}月(?:份)?/g, '').match(new RegExp(AMT + '(?!\\s*个?月)(?:元|块)?'));
+        if (m && /\d|[千万]/.test(m[0])) { const v = money(m[0]); if (v >= 100) { out.wages_owed_amount = v; break; } }
+      }
     }
 
     // 日期
@@ -352,12 +379,26 @@
     if ((out.wages_owed_amount || f.wages_owed_amount || +f.wages_owed_months > 0) && f.wages_owed !== 'yes') out.wages_owed = 'yes';
     return out;
   }
+  // derive 算出的欠薪合计是怎么来的，给用户核对用
+  function owedHow(f) {
+    const y = n => (+n).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+    const d = Array.isArray(f.wages_owed_detail) ? f.wages_owed_detail.filter(m => +m.amount > 0) : [];
+    if (d.length) {
+      const sum = d.reduce((s, m) => s + +m.amount, 0);
+      return d.map(m => `${String(m.month || '').replace(/^\d{4}-0?/, '').replace(/^0/, '')}${m.month ? '月 ' : ''}${y(m.amount)}`).join(' + ') + ` = ${y(sum)} 元`;
+    }
+    if (+f.wages_owed_months > 0) {
+      const own = +f.wages_owed_per_month > 0, per = own ? +f.wages_owed_per_month : +f.monthly_wage;
+      if (per > 0) return `${f.wages_owed_months} 个月 × 每月 ${y(per)} 元 = ${y(Math.round(f.wages_owed_months * per * 100) / 100)} 元` + (own ? '' : '（按月工资全额没发算）');
+    }
+    return null;
+  }
 
   const SLOT_SCHEMA = `city: 工作所在城市，写地级市名（如 苏州、深圳），不带「市」
 separation: company_terminated|resigned|mutual|contract_expired|still_employed
 start_date / end_date / contract_signed_date: YYYY-MM-DD（只知道月份就写该月 01 日）
 monthly_wage / wages_owed_amount: 数字（元）；wages_owed_amount 只在用户直接说了欠薪总数时输出
-wages_owed_months / wages_owed_per_month: 用户按月说欠薪时（如「欠了 3 个月，每月 9000」）分别输出月数和每月金额，不要自己相乘
+wages_owed_months / wages_owed_per_month: 用户按月说欠薪时（如「欠了 3 个月，每月 9000」）分别输出月数和每月金额，不要自己相乘；只说了哪几个月没发（如「9月10月没发」）就输出月数
 monthly_overtime: 数字（元），用户说月工资里每月有多少是加班费时输出
 wages_owed_detail: 用户逐月说了欠多少时输出数组 [{"month":"YYYY-MM","amount":数字}]，不要自己加总
 signed_contract: yes|no|later（later=入职很久后补签）
@@ -388,7 +429,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
 用户说：${text}`;
   }
 
-  const api = { RISK_GROUP, SLOT_SCHEMA, extractPrompt, derive, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
+  const api = { RISK_GROUP, SLOT_SCHEMA, extractPrompt, derive, owedHow, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { facts: api });
 })(this);

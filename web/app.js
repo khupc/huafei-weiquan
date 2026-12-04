@@ -295,9 +295,16 @@
         return changed;
       }
       // 由已知事实推出的值（如按月数算欠薪合计），代码算，标「待确认」
+      const DERIVED = '我按你说的算的：';
       function applyDerived() {
-        const d = F.derive(st.facts), keys = [];
-        for (const [k, v] of Object.entries(d)) if (!st.manual[k] && st.facts[k] !== v) { st.facts[k] = v; st.sources[k] = '按你说的月数和金额计算'; keys.push(k); if (W.CALC_KEYS.includes(k)) st.pending[k] = true; }
+        // 上次是代码算的合计，月数或月工资变了就重算
+        const wasDerived = String(st.sources.wages_owed_amount || '').startsWith(DERIVED);
+        const base = wasDerived ? { ...st.facts, wages_owed_amount: undefined } : st.facts;
+        const d = F.derive(base), keys = [];
+        for (const [k, v] of Object.entries(d)) if (!st.manual[k] && st.facts[k] !== v) {
+          st.facts[k] = v; keys.push(k); if (W.CALC_KEYS.includes(k)) st.pending[k] = true;
+          st.sources[k] = k === 'wages_owed_amount' ? DERIVED + (F.owedHow(base) || '') : '按你说的推出来的';
+        }
         return keys;
       }
       // 来源之间对不上、又会影响请求或金额时，弹卡问用户以哪个为准；选完两个值都留档
@@ -343,11 +350,14 @@
       }, { immediate: true });
 
       function recapOf(keys) {
-        return keys.filter(k => F.SLOTS[k] || F.PARAM_SLOTS[k]).map(k => `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).join('；');
+        const how = keys.includes('wages_owed_amount') && String(st.sources.wages_owed_amount || '').startsWith(DERIVED);
+        const text = keys.filter(k => (F.SLOTS[k] || F.PARAM_SLOTS[k]) && !(how && ['wages_owed_amount', 'wages_owed_months', 'wages_owed_per_month'].includes(k))).map(k => `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).join('；');
+        return text + (how ? `${text ? '。' : ''}欠薪合计我帮你算好了：${st.sources.wages_owed_amount.slice(DERIVED.length)}，不对的话直接告诉我实际数` : '');
       }
       function display(k, v) {
         if (v == null || v === '') return '未填';
         const s = F.SLOTS[k] || F.PARAM_SLOTS[k];
+        if (k === 'wages_owed_months') return v + ' 个月';
         if (s && s.type === 'number') return E.yuan(+v) + ' 元';
         return labelOf(k, v);
       }
