@@ -171,9 +171,12 @@ test('地区表：覆盖全部省级单位，市级覆盖优先于省级默认',
   assert.strictEqual(G.standardsFor('深圳', '2026-03-01').avg_wage, 12000);
   assert.strictEqual(G.standardsFor('深圳', '2026-03-01').origin.avg_wage, '市级');
   assert.strictEqual(G.standardsFor('深圳', '2026-03-01').overtime_in_base, '是');
-  assert.strictEqual(G.standardsFor('广州', '2026-03-01').origin.avg_wage, '省级');
-  assert.strictEqual(G.standardsFor('广州', '2025-03-01').origin.avg_wage, '待补');
-  assert.strictEqual(G.standardsFor('苏州', '2026-03-01').origin.avg_wage, '待补');
+  assert.strictEqual(G.standardsFor('佛山', '2026-03-01').origin.avg_wage, '省级');
+  assert.strictEqual(G.standardsFor('佛山', '2025-03-01').origin.avg_wage, '待补');
+  assert.strictEqual(G.standardsFor('无锡', '2026-03-01').origin.avg_wage, '待补');
+  // 核对清单整理的数据：待核的标「待核」
+  assert.strictEqual(G.standardsFor('沈阳', '2026-03-01').origin.avg_wage, '市级，待核');
+  assert.strictEqual(G.standardsFor('苏州', '2026-03-01').origin.avg_wage, '市级');
 });
 
 test('保守值按天切：跨过切点的月份只算切点之后的工作日', () => {

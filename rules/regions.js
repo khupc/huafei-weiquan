@@ -249,17 +249,154 @@
     const year = (onDate ? +onDate.slice(0, 4) : new Date().getFullYear()) - 1;
     const out = { city, province, year, origin: {} };
     const avg = (over.avg_wage && over.avg_wage[year]) ? [over.avg_wage[year], '市级'] : (base.avg_wage[year] ? [base.avg_wage[year], '省级'] : [null, '待补']);
-    out.avg_wage = avg[0] ? avg[0].value : null; out.avg_wage_scope = avg[0] ? avg[0].scope : null; out.origin.avg_wage = avg[1];
+    out.avg_wage = avg[0] ? avg[0].value : null; out.avg_wage_scope = avg[0] ? avg[0].scope : null; out.origin.avg_wage = avg[0] && avg[0].pending ? avg[1] + '，待核' : avg[1];
     const list = (over.min_wage && over.min_wage.length) ? [over.min_wage, '市级'] : (base.min_wage.length ? [base.min_wage, '省级'] : [[], '待补']);
     const day = onDate || new Date().toISOString().slice(0, 10);
     const mw = list[0].filter(m => m.from <= day).sort((a, b) => a.from < b.from ? 1 : -1)[0];
-    out.min_wage = mw ? mw.value : null; out.origin.min_wage = mw ? list[1] : '待补';
+    out.min_wage = mw ? mw.value : null; out.origin.min_wage = mw ? (mw.pending ? list[1] + '，待核' : list[1]) : '待补';
     for (const k of POLICY_FIELDS) { out[k] = over[k] || base[k]; out.origin[k] = over[k] ? '市级' : '省级'; }
     return out;
   }
 
   CITY_OVERRIDES['深圳'].local_notes = { double_wage: '深圳中院裁判指引第66条：补订劳动合同不免除补订前的二倍工资；但劳动者同意合同往前溯及的，视为放弃。',
     defenses: { '是你自己拒签': '深圳中院裁判指引第64条：即使你拒签，单位没有在法定期限内书面终止劳动关系的，仍要支付二倍工资。' } };
+
+  // ===== 各地核对清单整理（2026-12-04）=====
+  // 来源：各地劳动仲裁人工核对清单 https://claude.ai/artifact/G2p8WKMR6rfKYXYyQ1BLEK （每条的原始链接在清单对应项里）。
+  // 只收清单里「已核」「部分核」的内容；pending: true 表示来源是转载或二手、执行日期没写、或省会所在档没核实，页面会标「待核」。
+  const CK = '2026-12-04', LIST = '各地核对清单';
+  // 最低工资：只填省会（直辖市）所在档；省内其他城市分档没核，仍为空
+  const MW = (value, from, tier, source, pending) => ({ from: from || '', value, tier, source: source || LIST, pending: !!pending || !from });
+  // 社平工资：统计局公布的年平均工资 ÷ 12；口径优先「非私营单位在岗职工」，没有就用「非私营单位就业人员」。3 倍封顶用哪个口径各地不一，待律师确认
+  const AW = (annual, scope, source, pending) => ({ value: Math.round(annual / 12), annual, scope, source, published: CK, pending: pending !== false });
+  const WIN = (address, phone, hours, source, pending) => ({ address, phone: phone || null, hours: hours || null, source, checked: CK, pending: pending !== false });
+  const fmtProv = (prov, fields) => { if (PROVINCE_DEFAULTS[prov]) PROVINCE_DEFAULTS[prov].application_format = { ...PROVINCE_DEFAULTS[prov].application_format, ...fields }; };
+  const setCity = (city, { application_format: af, ...rest }) => {
+    const prov = provinceOf(city); if (!prov) return;
+    const cur = CITY_OVERRIDES[city] || {};
+    CITY_OVERRIDES[city] = { ...cur, ...rest, ...(af ? { application_format: { ...(cur.application_format || PROVINCE_DEFAULTS[prov].application_format), ...af } } : {}) };
+  };
+
+  // 先行调解（省级）：立案前调解不是必经，可以拒绝
+  fmtProv('浙江省', { pre_mediation: '调解按申请进行，不是必经；一方明确拒绝的不得调解，拒绝或调不成可以直接申请仲裁（浙江省劳动人事争议调解仲裁条例第 4、10 条，转载待核）。' });
+  fmtProv('山东省', { pre_mediation: '没调解直接申请仲裁的，仲裁委可以建议先调解，你不同意的应当及时受理（山东省劳动人事争议调解仲裁条例第 4、20 条）。' });
+  fmtProv('辽宁省', { pre_mediation: '简单案件立案前可能建议委托工会调解，要双方同意；你不同意或 15 日调不成的，仲裁委应及时立案（辽宁人社厅、省总工会调裁对接工作规则第 2、6 条）。' });
+  fmtProv('安徽省', { pre_mediation: '调解是「可以」申请，不是前置程序，可以直接申请仲裁（安徽省劳动人事争议调解仲裁条例，2026-05-01 施行，第 15、19 条）。' });
+  fmtProv('福建省', { pre_mediation: '立案前调解是「可以」，不是必须；立案后仲裁委会先行调解（福建省多元化解纠纷条例第 32、38 条）。' });
+  fmtProv('陕西省', { pre_mediation: '可以先找单位或街道调解组织调解，不是必经，可以直接申请仲裁（陕西省劳动人事争议调解仲裁办法第 9 条）。' });
+  if (PROVINCE_DEFAULTS['重庆市']) Object.assign(PROVINCE_DEFAULTS['重庆市'].application_format, {
+    pre_mediation: '仲裁机构可能建议先调解或委托调解，是引导不是强制（重庆市劳动争议调解仲裁办法第 13 条；渝人社〔2023〕553号）。' });
+
+  // 天津：全程可网上申请（政务服务事项，95 商服网转载）；市仲裁院立案庭
+  fmtProv('天津市', {
+    online: { name: '天津网上仲裁申请（天津政务统一身份认证登录）', url: 'https://tysfrzcs.tj.gov.cn/sso/login?utype=0&client_id=R4SK13N0T&goto=redirect:/personalNetwork/application_for_online_arbitration', review: '政务服务事项写明网上办理、无需到现场（转载，待核）' },
+    online_note: '咨询 022-27819612。',
+    institution: WIN('和平区西康路 2 号 天津市劳动人事争议仲裁院一楼立案庭；也可到天津市政务服务中心（河东区红星路 79 号，022-24538890）', '022-27819612', null, '天津政务服务事项（95 商服网转载）'),
+    pre_mediation: '立案前仲裁机构可能发《调解通知书》引导你先去调解组织；确认劳动关系、找不到对方、疑难复杂的案件不引导（津人社办发〔2018〕351号）。能否拒绝没写明，可以当场问。',
+  });
+
+  // 管辖、窗口、线上入口（省会）
+  setCity('沈阳', { application_format: {
+    jurisdiction: '注册在和平、沈河、铁西、皇姑、大东、浑南、于洪、沈北新、苏家屯区，注册资本 4000 万元（或 600 万美元）以上的企业，以及市直机关事业单位、师级以上部队单位、外籍人员等案件，归沈阳市仲裁委；其余归各区县（沈阳人社局 2023 问答第 4 问）。',
+    institution: WIN('沈河区八纬路 23 号（2022 年省人社厅名录写和平区总站路 111 号，两处不一致）', null, '工作日 8:30–11:30，13:00–16:00', '沈阳人社局 2023 年 4 月仲裁专题问答'),
+  } });
+  setCity('长春', { application_format: {
+    jurisdiction: '按单位的登记机关分：在市市场监管局、市民政局等市级登记的归长春市仲裁委；在区县、开发区登记的归所在区仲裁委；中韩示范区、净月高新区、莲花山登记的暂由市仲裁委受理。不看金额（长春仲裁院 2026-04 申请指南）。',
+    institution: WIN('朝阳区西民主大街 809 号 长春市人社局 B 座二楼 仲裁院立案庭（229 室）', null, null, '长春仲裁院 2026-04 申请指南（搜狐转载）'),
+    copy_rule: { plus: 2, keep: 1, source: '长春 2026 申请指南：申请书一式三份，或被申请人数 + 2 份' },
+  } });
+  setCity('合肥', { application_format: {
+    jurisdiction: '市直单位、市属国企，市区内注册资本 6000 万元或 800 万美元以上的非国有和外资企业，注册资本 2000 万元以上的民办非企业单位等，归合肥市仲裁委；其余归区（开发区），县（市）管本地；注册地和工作地在不同区的，先收到申请的管辖（合肥管辖规定，2021-01-01 施行）。',
+    institution: WIN('政务区政务环路 88 号 合肥市人社局', '0551-63536153', '工作日 8:00–12:00，14:30–17:30', '合肥仲裁服务指南（2017）、2022 名录（转载）'),
+  } });
+  setCity('福州', { application_format: {
+    jurisdiction: '单位在鼓楼、台江、仓山、晋安四城区的：国有、集体、国有控股单位，注册资本 1000 万元以上的非国有单位，市级事业单位社团，归福州市仲裁委；四城区其余归区仲裁委；其他县（市、区）和高新区管本地（榕人社仲〔2021〕2号）。',
+    institution: WIN('古田路 128 号劳动大厦 1 楼', '0591-83314938', null, '福州市劳动人事争议仲裁服务指南（2025）', false),
+    online_note: '可以在微信「福建人社」公众号 → 服务大厅 → 劳动人事争议调解仲裁服务，或闽政通 APP → 劳动人事争议仲裁申请，网上提交并查进度（福州 2025 指南）。',
+  } });
+  setCity('长沙', { application_format: {
+    jurisdiction: '芙蓉、天心、开福、雨花、望城 5 区内，市级或省级登记、审批的单位，外籍和港澳台人员，市直机关事业单位社团，归长沙市仲裁委；5 区其余归区仲裁委；湘江新区（岳麓区）管本区；各县（市）管本地。两地都有管辖权的由你选，都申请的归履行地（长沙 2023-08-01 管辖通知）。',
+  } });
+  setCity('南昌', { application_format: {
+    jurisdiction: '高新区、经开区、赣江新区的劳动争议归南昌市仲裁委；其他区县各有仲裁委（本地宝 2024 名录，按金额或单位级别的划分没核到）。',
+    institution: WIN('红谷滩丰和北大道 369 号人社大厦裙楼二楼 B202', '0791-86691232', null, '南昌本地宝 2024 仲裁机构一览'),
+    online_note: '江西全省可以用微信小程序「赣裁通」网上申请：填申请、上传证据、选仲裁机构，还能查进度、收电子送达（江西人社 2020-10）。',
+  } });
+  setCity('济南', { application_format: {
+    jurisdiction: '中央、省、部队属企事业单位，工作地在历下、市中、天桥、槐荫、历城和高新区的，归济南市仲裁委；其余按区县（济南市仲裁服务指南第四条）。',
+    institution: WIN('市中区经二路 164 号', '0531-89731850', null, '律所整理页（转载）'),
+  } });
+  setCity('郑州', { application_format: {
+    institution: WIN('中原区汝河路 86 号院 2 号楼 207 室', '0371-67177053', null, '郑州市劳动人事争议仲裁服务手册（未印日期）'),
+  } });
+  setCity('武汉', { application_format: {
+    institution: WIN('江汉区新华路 25 号伟业大厦', '027-85785556', null, '武汉仲裁机构名录（2022）'),
+    online_note: '湖北人社厅办事指南写网上办理走湖北政务服务网（zwfw.hubei.gov.cn），也有说用「鄂汇办」，具体入口请先打 12333 确认。',
+  } });
+  setCity('西安', { application_format: {
+    institution: WIN('碑林区盐店街 18 号', '029-87610526', null, '西安本地宝（2024-02）'),
+    online_note: '可以登录陕西政务服务网西安站 →「劳动仲裁」→「劳动人事争议仲裁申请（劳动者）」→ 选区县 →「在线办理」（西安本地宝 2024-02）。网上提交后是否还要交纸质材料，请先打电话问。',
+  } });
+  setCity('石家庄', { application_format: { institution: WIN('裕华区体育南大街 167 号', null, null, '12333 社保查询网（非官方）') } });
+  setCity('太原', { application_format: { institution: WIN('杏花岭区桃园三巷 11 号', null, null, '12333 社保查询网（非官方，和本地宝地址有出入）') } });
+  setCity('哈尔滨', { application_format: { institution: WIN('香坊区和兴路 38 号', '0451-84871841', null, '12333 社保查询网（2024-08，非官方）') } });
+  setCity('海口', { application_format: {
+    jurisdiction: '市直机关、事业单位、社团的争议，以及在省市场监管局登记、注册资本 1000 万元以下的驻海口企业，归海口市仲裁委；其余按企业住所地归各区仲裁委（海口本地宝流程页，正文较旧）。',
+    institution: WIN('美兰区西沙路 4 号（原劳动局大院 3 号楼）', '0898-66775828', null, '海口本地宝（2026-01）'),
+  } });
+  setCity('贵阳', { application_format: {
+    jurisdiction: '中央、省属、外省在筑的国有集体企业，省级和市直机关事业单位，市属企业等归贵阳市仲裁院；各区（市、县）管辖区内登记的其他企业；高新区、综保区暂归白云区，经开区暂归花溪区。履行地不明或有多个的由单位注册地管辖（贵阳本地宝 2024，转载仲裁院内容）。',
+  } });
+  setCity('兰州', { application_format: { institution: WIN('武都路 478 号', '0931-8487133', null, '成都户口网转载名录（2025-09）') } });
+  setCity('西宁', { application_format: { institution: WIN('城北区柴达木路 4 号', null, null, '114 城市通（2021，非官方）') } });
+  setCity('拉萨', { application_format: { institution: WIN('夺底北路 17 号 拉萨市人力资源市场（仲裁庭 406）', '0891-6323194', null, '拉萨仲裁委 2026 网上公告送达（官方）', false) } });
+  setCity('昆明', { application_format: { online_note: '呈贡区指南写可以窗口或 PC 端办理，没给网址；其他区请先打 12333 确认。' } });
+
+  // 最低工资（省会或直辖市所在档）
+  const mwCity = {
+    北京: MW(2540, '2025-09-01', '全市'), 上海: MW(2740, '2025-07-01', '全市', '沪人社规〔2025〕10号'), 天津: MW(2510, '2025-09-01', '全市'),
+    重庆: MW(2330, '2025-01-01', '一档（26 个区和两江新区等；其余 12 个区县为二档 2200 元）', '渝人社发〔2024〕22号'),
+    广州: MW(2680, '2026-09-01', '广州', '粤府函〔2026〕188号'), 深圳: MW(2700, '2026-09-01', '深圳', '粤府函〔2026〕188号（深圳特区报转载）', true),
+    杭州: MW(2660, '2026-01-01', '一档（杭州市区）'), 南京: MW(2660, '2026-01-01', '一类', '苏人社规〔2025〕3号；宁人社〔2025〕75号'),
+    成都: MW(2330, '', '一档（成都所在档待核）'),
+    济南: MW(2400, '2025-10-01', '一档（省会所在档待核）', '鲁政字〔2025〕140号', true), 合肥: MW(2320, '2025-09-01', '一档（省会所在档待核）', '皖政办秘〔2025〕32号', true),
+    郑州: MW(2350, '2025-12-01', '一档（省会所在档待核；河南标准含个人缴纳的社保和公积金）', '豫政〔2025〕25号', true),
+    长沙: MW(2200, '2025-09-01', '长沙市区（所辖县市 2000 元）', '湘人社规〔2025〕22号'),
+    西安: MW(2376, '2026-01-01', '一档（省会所在档待核）', '陕人社发〔2026〕4号', true),
+    武汉: MW(2400, '', '一档（执行日期转载前后矛盾）'),
+    石家庄: MW(2380, '', '一档'), 太原: MW(2350, '', '一档'), 呼和浩特: MW(2380, '', '一档'), 沈阳: MW(2230, '', '一档'),
+    长春: MW(2230, '', '一档'), 哈尔滨: MW(2270, '', '一档'), 福州: MW(2265, '', '一档'), 南昌: MW(2240, '', '一档'),
+    南宁: MW(2200, '', '一档'), 海口: MW(2250, '', '一档'), 贵阳: MW(2130, '', '一档'), 昆明: MW(2270, '', '一档'),
+    拉萨: MW(2360, '', '全区一档'), 兰州: MW(2200, '', '一档'), 西宁: MW(2080, '', '全省一档'), 银川: MW(2235, '', '一档'), 乌鲁木齐: MW(2270, '', '一档'),
+  };
+  for (const [c, m] of Object.entries(mwCity)) setCity(c, { min_wage: [m] });
+
+  // 社平工资（2025 年度，用于 2026 年解除的案件）
+  const awCity = {
+    广州: AW(171731, '非私营单位在岗职工', '广州市统计局', false), 深圳: AW(193881, '非私营单位在岗职工', '深圳市统计局（2026-07-24）', false),
+    杭州: AW(173817, '非私营单位在岗职工（含派遣）', '杭州 2025 工资统计公报（转述）'), 南京: AW(169759, '非私营单位在岗职工（另一转载为 169750）', '南京市统计局（转载）'),
+    苏州: AW(148364, '非私营单位在岗职工', '苏州市统计局（2026-06-25）', false), 成都: AW(131874, '非私营单位就业人员', '成都市统计局（转载）'),
+    重庆: AW(121162, '非私营单位就业人员', '重庆市统计局（2026-06-18，光明网转载）'), 北京: AW(232740, '非私营单位就业人员', '《中国统计年鉴2026》（二手）'),
+    上海: AW(250196, '非私营单位就业人员', '二手'), 天津: AW(149507, '非私营单位就业人员', '天津市统计局（2026-06-10，转载）'),
+    石家庄: AW(113424, '非私营单位在岗职工（含辛集）', '石家庄市统计局（转载）'), 太原: AW(116394, '非私营单位就业人员', '太原市统计局（2026-07-02 标题）'),
+    沈阳: AW(122627, '非私营单位在岗职工', '沈阳市统计局（2026-07-22，转载）'), 福州: AW(133548, '非私营单位在岗职工（含派遣）', '福州市统计局（2026-06-18）', false),
+    南昌: AW(120661, '非私营单位在岗职工', '搜狐转载'), 济南: AW(139307, '非私营单位在岗职工', '济南市统计局（2026-07-27）', false),
+    郑州: AW(111465, '非私营单位就业人员', '郑州市统计局（转载）'), 武汉: AW(117095, '城镇单位在岗职工', '武汉市统计局（2026-06-18）', false),
+    西安: AW(130904, '非私营单位就业人员（另有全口径 102641 元）', '西安本地宝转载'),
+  };
+  for (const [c, a] of Object.entries(awCity)) setCity(c, { avg_wage: { 2025: a } });
+
+  // 地方裁判口径（转载，待核）
+  setProv('广西壮族自治区', { double_wage_limitation: '逐月' });  // 桂高法会〔2020〕2号第 7 条：二倍工资时效 1 年，按月分别计算
+  setProv('内蒙古自治区', { double_wage_limitation: '逐月' });    // 内高法〔2015〕193号第 14 条：加付的一倍适用 1 年时效，从申请日往前倒推
+  setProv('贵州省', { double_wage_limitation: '整体',               // 黔高法〔2012〕136号第 25 条：从违法行为结束（或满一年）起算 1 年
+    local_notes: { illegal_termination: '黔高法〔2012〕136号第 35 条：以末位淘汰、竞争上岗单方解除，不符合劳动合同法第 40 条的，属违法解除。' } });
+  setProv('黑龙江省', { local_notes: { illegal_termination: '黑龙江省审理劳动人事争议案件若干问题的处理意见（2018）第 19 条：合同期内以末位淘汰、竞争上岗单方解除的，可以主张违法解除。' } });
+  setProv('吉林省', { local_notes: { illegal_termination: '吉高法〔2025〕104号第五问：末位淘汰不等于不能胜任工作，据此解除属违法解除，可以主张赔偿金。',
+    economic_compensation: '吉林高院解答（二）第 14 问：按应发工资算，年终奖、提成要对应到计算期间；最后 12 个月没工资的按最低工资。' } });
+  setProv('天津市', { local_notes: { double_wage: '津高法〔2017〕246号第 13–15 条：满一年视为无固定期限合同，之后不再支持二倍；到期续用没续签的也支持，时效整体计算；应签无固定期限而不签的，时效按月计算。',
+    illegal_termination: '津高法〔2017〕246号第 22、28 条：口头解除由单位举证；赔偿金基数为解除前 12 个月平均工资，上限为本市上年职工月平均工资 3 倍。' } });
+  setProv('陕西省', { local_notes: { double_wage: '陕西高院 2020 年劳动争议解答已于 2025-12-26 废止（陕高法〔2025〕82号），陕西现在没有省级口径，按全国规则。' } });
 
   const api = { PROVINCES, PROVINCE_DEFAULTS, CITY_OVERRIDES, provinceOf, standardsFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
