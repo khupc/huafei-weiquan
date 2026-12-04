@@ -11,7 +11,7 @@
     },
     separation: {
       label: '离职方式', type: 'choice',
-      ask: '公司是怎么让你走的？还是你现在仍在职？',
+      ask: '你现在和公司是什么情况？请选一项。',
       alt: '换个问法：最后一天上班，是谁先提出不干了？公司说的，还是你自己说的？',
       options: [
         { label: '公司辞退/开除', value: 'company_terminated' },
@@ -23,17 +23,17 @@
     },
     start_date: {
       label: '入职日期', type: 'date',
-      ask: '你是哪天开始在这家公司上班的？记不清具体哪天，写到月份也行。',
+      ask: '你哪天开始在这家公司上班？记不清具体日期，写到月份也可以。',
       alt: '换个问法：第一个月工资是哪个月发的？往前推一个月大概就是入职时间。',
     },
     end_date: {
       label: '离职日期', type: 'date', when: f => f.separation && f.separation !== 'still_employed',
-      ask: '最后一天上班，或者被通知离开，是哪天？',
+      ask: '你最后一天上班是哪天？',
       alt: '换个问法：最后一次在工作群里说话或打卡，大概是哪天？',
     },
     monthly_wage: {
       label: '月工资（元）', type: 'number',
-      ask: '离职前 12 个月，平均每月应发工资大概多少？奖金、提成、补贴都算进去，按扣社保个税之前的数。',
+      ask: '离职前 12 个月，你平均每月的税前工资是多少元？奖金、提成、补贴都算在内。',
       alt: '换个问法：每月到你卡上或微信里大概多少钱？我们先按这个算，之后可以改。',
     },
     signed_contract: {
@@ -53,7 +53,7 @@
     },
     termination_form: {
       label: '辞退方式', type: 'choice', when: f => f.separation === 'company_terminated',
-      ask: '公司是用什么方式通知你走的？',
+      ask: '公司用什么方式通知你离开？',
       alt: '换个问法：你手上有没有能看出「公司让你走」的东西，比如通知、聊天记录或录音？',
       options: [
         { label: '书面通知', value: 'written' },
@@ -63,7 +63,7 @@
     },
     termination_reason: {
       label: '公司给的理由', type: 'choice', when: f => f.separation === 'company_terminated',
-      ask: '公司让你走的时候，说了什么理由吗？',
+      ask: '公司让你离开时，给的理由是什么？',
       alt: '换个问法：公司有没有说你犯了什么错、干不好，或者是公司裁员？',
       options: [
         { label: '没说理由', value: 'none' },
@@ -84,7 +84,7 @@
     },
     notice_30days: {
       label: '是否提前 30 天书面通知', type: 'choice', when: f => f.separation === 'company_terminated' && f.termination_reason === 'incompetence',
-      ask: '公司是提前 30 天书面通知你要解除的吗？',
+      ask: '公司有没有提前 30 天书面通知你解除合同？',
       alt: '换个问法：从公司书面告诉你要解除，到你最后一天上班，隔了有没有一个月？',
       options: [
         { label: '没有提前通知', value: 'no' },
@@ -93,7 +93,7 @@
     },
     signed_exit_doc: {
       label: '是否签过离职文件', type: 'choice', when: f => f.separation === 'company_terminated',
-      ask: '离开时你有没有签过任何文件，比如离职协议、离职申请、交接单？',
+      ask: '离开时，你签过离职协议、离职申请或交接单吗？',
       alt: '换个问法：最后几天公司有没有让你在什么纸上签字？',
       options: [
         { label: '没签过', value: 'no' },
@@ -102,7 +102,7 @@
     },
     hr_role: {
       label: '职务是否涉及人事或管理', type: 'choice', when: f => f.signed_contract === 'no' || f.signed_contract === 'later',
-      ask: '你的工作是不是负责人事，或者是公司管理层？（比如负责给员工签合同）',
+      ask: '你的工作是负责人事，或者属于公司管理层吗？',
       alt: '换个问法：给新员工办入职、签合同是不是你的活？',
       options: [
         { label: '不是', value: 'no' },
@@ -111,7 +111,7 @@
     },
     refused_to_sign: {
       label: '公司是否书面通知签合同', type: 'choice', when: f => f.signed_contract === 'no' || f.signed_contract === 'later',
-      ask: '公司有没有书面通知过你签合同，而你没签？',
+      ask: '公司是否书面通知过你签合同，而你没有签？',
       alt: '换个问法：公司有没有发过合同让你签，你当时没签？',
       options: [
         { label: '没有，公司从没提', value: 'no' },
@@ -120,7 +120,7 @@
     },
     labor_proof: {
       label: '能证明劳动关系的材料', type: 'choice',
-      ask: '没签合同的话，你手上有什么能证明在这家公司上班？挑最有力的一样说就行。',
+      ask: '你手上有哪种材料能证明你在这家公司上班？请选最有力的一项。',
       alt: '换个问法：工资是谁转给你的？有没有工牌、打卡记录、工作群？',
       options: [
         { label: '有社保缴费记录', value: 'social' },
@@ -141,7 +141,7 @@
     },
     wages_owed_amount: {
       label: '欠付工资合计（元）', type: 'number', when: f => f.wages_owed === 'yes',
-      ask: '一共欠了多少钱？按每个月税前应发减去实际到手的差额加起来。',
+      ask: '公司一共欠你多少元工资？',
       alt: '换个问法：欠了几个月？每月大概少发多少？我们帮你乘一下。',
     },
     // 用户按月说欠薪时记下的原始数据，合计由 derive() 用代码算，不在问答里单独问
@@ -149,7 +149,7 @@
     wages_owed_per_month: { label: '每月欠付（元）', type: 'number' },
     company_name: {
       label: '公司全称', type: 'text',
-      ask: '公司全称是什么？可以对照营业执照、工资转账备注或社保记录。',
+      ask: '公司的全称是什么？可以看营业执照、工资转账备注或社保记录。',
       alt: '不知道全称也没关系，先写你知道的名字，申请书那一步可以再查。',
     },
     // 公司开的价（离职协议/补偿方案）：不追问，用户说了就记下，测算页和法定金额并排对比
@@ -196,7 +196,7 @@
     hr_role: '我负责人事，或者是公司管理层',
     refused_to_sign: '公司书面通知过签合同，我没签',
   };
-  // 下一个要问的事实。uncertain 记录用户已答「不确定」的次数：1 次换问法，2 次跳过。
+  // 下一个要问的事实。uncertain 记录用户已答「不确定」的次数：页面上点「不确定」直接记 2 次，即跳过；1 次换问法只在没读懂回答时用。
   function nextSlot(facts, uncertain = {}) {
     const open = neededSlots(facts).filter(({ key }) => !isFilled(facts[key]) && (uncertain[key] || 0) < 2);
     if (!open.length) return null;
@@ -206,7 +206,7 @@
       if (group.length > 1) {
         const keys = group.map(s => s.key);
         return { key: 'risk_check', keys, type: 'multi', label: '可能的争议点',
-          ask: '下面这些情况有没有？有的点一下，可以多选；都没有就直接点「都没有」。',
+          ask: '下面几种情况，符合的请点选（可多选），再点「确定」。都不符合，直接点「都不符合」。',
           alt: '换个问法：下面哪一条和你的情况一样？都不一样就点「都没有」。',
           options: keys.map(k => ({ label: RISK_GROUP[k], value: k })),
           usedBy: [...new Set(group.flatMap(s => s.usedBy))], useAlt: keys.some(k => (uncertain[k] || 0) === 1) };

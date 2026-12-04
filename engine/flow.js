@@ -120,13 +120,15 @@
     const words = [
       // 回答金额类追问的那句（例如只答了「9000」）整句不放
       ...(c.chat || []).filter((m, i, all) => m.role === 'user' && !(all[i - 1] && all[i - 1].type === 'number')).map(m => m.text),
-      ...(c.supplements || []).map(s => s.text),
+      ...(c.supplements || []).filter(s => !s.kind).map(s => s.text),
     ].map(t => maskPII(redactMoney(String(t || '').trim()), names)).filter(Boolean);
     return {
       confirmed_facts: facts,
       user_words: words,
       materials: (c.recognized || []).filter(r => !r.busy).map(r => ({ name: r.tag, read: r.filled, note: r.note && !/元/.test(r.note) ? r.note : undefined })),
       evidence: Object.values(c.evidence || {}).flat(),
+      // 直接传的录音：代码核对过的原话（说话人：「原话」）
+      recordings: (c.recordings || []).filter(r => r.auto).flatMap(r => (r.quotes || []).map(q => maskPII(redactMoney(`${q.speaker}：「${q.quote}」`), names))),
       claims: (c.chosen || []).map(x => ({ title: x.title, tier: x.tier, disputes: x.disputes || [] })),
     };
   }
