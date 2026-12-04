@@ -167,7 +167,7 @@
         respondent: { name: '', company_type: '', credit_code: '', legal_rep: '', legal_rep_title: '', address: '', office_address: '', contact: '', contact_title: '', phone: '' }, reasons: '', step: 1,
         agent: { on: false, type: 'general', name: '', gender: '', age: '', work: '', residence: '', phone: '' } },
       cloud: null, qa: [], hashes: [], recordings: [], aiRisks: null, hearing: null, negotiation: null, claimSnap: null, claimLog: [], lastTrigger: '', exported: {}, notice: null, defense: null, outline: null,
-      checked: {}, submission: { submitted: '', receiptNo: '', accepted: '', evidenceDeadline: '', hearing: '', awardReceived: '', finalAward: false },
+      checked: {}, submission: { preApplied: '', reviewPassed: '', sentOrChecked: '', submitted: '', receiptNo: '', accepted: '', evidenceDeadline: '', hearing: '', awardReceived: '', finalAward: false },
       outcome: { kind: '', caseNo: '', payDays: '', awarded: {}, extra: [], paid: '', sued: false, read: false, notAccepted: [], companyArgs: '', court: '' },
     };
   }
@@ -754,7 +754,7 @@
       const evPages = computed(() => evItems.value.reduce((n, it) => n + ((files[it.group.group + '|' + it.tag] || []).length), 0));
       const materialList = computed(() => P.materials({ copies: copyCount.value, hasAgent: st.app.agent.on, evidenceCount: evItems.value.length, evidencePages: evPages.value }));
       const checkItems = computed(() => P.checklist({ copies: copyCount.value, hasAgent: st.app.agent.on, hasRecording: hasRecording.value }));
-      const events = computed(() => P.timeline(st.submission));
+      const events = computed(() => P.timeline(st.submission, route.value.type));
       // 断点续办：新开的空案件，如果本机有没办完的案子，提示上次停在哪、下一步、离截止几天（全部代码算）
       const resumeCard = computed(() => {
         if (ui.resumeHidden || st.chat.some(m => m.role === 'user')) return null;

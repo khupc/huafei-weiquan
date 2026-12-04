@@ -82,10 +82,23 @@
     return items;
   }
 
-  // 提交后的时间线。s = { submitted, accepted, evidenceDeadline, hearing, awardReceived, finalAward }
-  function timeline(s) {
+  // 提交后的时间线。s = { preApplied, reviewPassed, sentOrChecked, submitted, accepted, evidenceDeadline, hearing, awardReceived, finalAward }
+  // routeType：online_then_mail（网上预受理再邮寄）、online_then_window（网上预申请再去窗口）时，正式提交前多出审核、寄出或到窗口几个节点
+  function timeline(s, routeType) {
     const out = [];
-    if (!s || !s.submitted) return out;
+    if (!s) return out;
+    const pre = routeType === 'online_then_mail' || routeType === 'online_then_window';
+    if (pre && s.preApplied) {
+      const mail = routeType === 'online_then_mail';
+      out.push({ key: 'pre', date: s.preApplied, title: mail ? '已网上提交预受理' : '已网上提交预申请', note: '记下预受理号或申请编号，留意短信和平台消息。', law: '' });
+      const reviewBy = addWorkdays(s.preApplied, 5);
+      out.push({ key: 'review', date: s.reviewPassed || reviewBy, due: !s.reviewPassed, title: s.reviewPassed ? '审核通过' : `大约 ${reviewBy} 前出审核结果`, note: s.reviewPassed ? (mail ? '按通知把纸质材料寄出，没通知可以寄之前不要寄。' : '按通知带身份证原件和书面材料去窗口核对。') : '广州、福建写明 5 个工作日内审核，其他地方以通知为准。过了还没消息，打电话问。', law: '' });
+      if (s.reviewPassed) {
+        const by = addWorkdays(s.reviewPassed, 5);
+        out.push({ key: mail ? 'mail' : 'window', date: s.sentOrChecked || by, due: !s.sentOrChecked, title: s.sentOrChecked ? (mail ? '已寄出纸质材料' : '已到窗口核对') : (mail ? `${by} 前寄出纸质材料` : `${by} 前去窗口核对`), note: mail ? '用 EMS 或顺丰，保留单号。对方签收、审核通过那天才算申请日，寄出后几天打电话确认。' : '核对通过后拿到受理通知，把日期填到「提交日期」或「受理日期」。', law: '' });
+      }
+    }
+    if (!s.submitted) return out;
     out.push({ key: 'submitted', date: s.submitted, title: '已提交申请', note: '收好收件回执。材料不齐的，仲裁委会当场或 5 个工作日内一次性告诉你要补什么。', law: '办案规则第 29 条' });
     const acceptBy = addWorkdays(s.submitted, 5);
     out.push({ key: 'accept', date: s.accepted || acceptBy, due: !s.accepted, title: s.accepted ? '已受理' : `最晚 ${acceptBy} 前决定是否受理`, note: s.accepted ? '受理后 5 日内向公司送达申请书副本，公司 10 日内答辩。' : '收到申请 5 个工作日内决定（补正的从补齐之日起算）。不予受理或逾期未决定的，可以直接向法院起诉。', law: '调解仲裁法第 29 条；办案规则第 30、33 条' });
