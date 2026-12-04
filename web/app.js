@@ -978,6 +978,8 @@
       }
       const reasonProblems = computed(() => W.checkReasons(st.app.reasons, st.facts, record.value.user_words));
       const appFormat = computed(() => (std.value && std.value.application_format) || {});
+      // 提交路线：按城市定，第 5 步只显示这条路线的小动作（rules/regions.js ROUTES）
+      const route = computed(() => G.routeOf(appFormat.value));
       function appNext() {
         if (!validate(st.app.step)) return;
         if (st.app.step === 1 && !st.app.respondent.name && st.facts.company_name) st.app.respondent.name = st.facts.company_name;
@@ -1436,7 +1438,7 @@
       const pct = k => totals.value.total ? (totals.value[k] / totals.value.total * 100) + '%' : '0%';
 
       return { cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
-        answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
+        answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, route, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
         resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },

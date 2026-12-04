@@ -398,7 +398,41 @@
     illegal_termination: '津高法〔2017〕246号第 22、28 条：口头解除由单位举证；赔偿金基数为解除前 12 个月平均工资，上限为本市上年职工月平均工资 3 倍。' } });
   setProv('陕西省', { local_notes: { double_wage: '陕西高院 2020 年劳动争议解答已于 2025-12-26 废止（陕高法〔2025〕82号），陕西现在没有省级口径，按全国规则。' } });
 
-  const api = { PROVINCES, PROVINCE_DEFAULTS, CITY_OVERRIDES, provinceOf, standardsFor };
+  // ===== 提交路线（2026-12-04，步骤设计 Doc「按地区走不同流程」）=====
+  // 每个已核城市定一种路线，第 5 步只显示这条路线的小动作。没核实的城市走 window，并提示先打 12333 问能不能网上交。
+  const ROUTES = {
+    window: { label: '到窗口提交', steps: ['打印「准备提交材料」里的整套材料，签好名', '本人或委托代理人带身份证原件，到管辖仲裁委的窗口递交', '索要收件回执并拍照；材料不齐的，窗口会当场或 5 个工作日内一次性告诉你补什么', '回执上的日期就是申请日，记到下面「交完了」里'] },
+    online: { label: '网上正式递交', steps: ['登录当地平台（入口见下方）', '按平台顺序逐栏填写，内容从准备好的申请书里复制', '上传申请书、证据清单、证据照片、身份证正反面', '截下提交成功的页面', '留意短信或平台消息里的受理通知'] },
+    online_then_mail: { label: '网上预受理，通过后邮寄纸质材料', steps: ['先在网上提交预受理申请，记下预受理号', '等审核通过的通知；没通过前不要寄，直接邮寄的不受理', '打印整套材料，签名并按手印', '按通知用 EMS 或顺丰寄出，备注「邮寄申请仲裁（预受理号）」，保留单号', '对方签收、材料审核通过的那天才算申请日；寄出后几天打电话确认'] },
+    online_then_window: { label: '网上预申请，通过后带原件去窗口', steps: ['先在网上提交预申请', '等审核通过的通知', '带身份证原件和打印好的书面材料，到窗口核对', '拿到受理通知，日期记到下面「交完了」里'] },
+    any_window: { label: '就近任一仲裁窗口提交', steps: ['打印整套材料，签好名', '到离你最近的仲裁窗口递交，不归它管的窗口也要收下', '不归它管的，窗口 3 个工作日内转给有管辖权的仲裁委', '受理期限从有管辖权的仲裁委收到材料起算；索要回执并拍照'] },
+  };
+  const routeOf = fmt => {
+    const r = (fmt || {}).route;
+    if (!r || !ROUTES[r.type]) return { type: 'window', ...ROUTES.window, unverified: true };
+    return { ...ROUTES[r.type], ...r, steps: r.steps || ROUTES[r.type].steps };
+  };
+  const RT = (type, source, pending, note) => ({ type, source, checked: CK, pending: !!pending, note: note || '' });
+  fmtProv('北京市', { route: RT('online', '北京市劳动人事争议调解仲裁网上服务平台') });
+  fmtProv('上海市', { route: RT('window', '上海市人社局 2024-05-17 答复：仲裁不收网上申请', false, '可以委托代理人去窗口交。') });
+  fmtProv('天津市', { route: RT('online', '天津政务服务事项「天津市劳动人事争议仲裁申请」：网上办理，无需到现场') });
+  fmtProv('重庆市', { route: RT('online', '重庆人社局办事指南（网上能办到哪一步没写）', true) });
+  setCity('广州', { application_format: { route: RT('online_then_mail', '广州市人社局邮寄立案说明', false, '只收网上（粤省事、gzlss）预受理通过、通知可以邮寄的案件。市仲裁院案件寄天河区龙口西路穗园东街21号之一首层，广州市劳动人事争议仲裁院三号文书窗口（020-22044515）；区仲裁委的案件按通知寄。') } });
+  setCity('深圳', { application_format: { route: RT('online', '深圳市政府网 2023-11-03：平台提供预约递交、邮寄递交和网上递交', true, '也可以在平台上预约去窗口递交，或邮寄递交。网上递交后还要不要交纸质材料没核实，按平台通知办。') } });
+  setCity('成都', { application_format: { route: RT('online', '四川人社 2025-01-20 新系统：线上登记后分流到有管辖权的仲裁机构', true, '用「四川人社」APP 或四川人社公共服务网站登记，系统会分到管你这个案子的仲裁机构。网上登记算不算正式立案没写，按通知办。') } });
+  setCity('南昌', { application_format: { route: RT('online', '江西人社 2020-10：赣裁通网上申请', true, '用微信小程序「赣裁通」申请。交完要不要再交纸质材料没写，按通知办。') } });
+  setCity('福州', { application_format: { route: RT('online_then_window', '福州市劳动人事争议仲裁服务指南（2025）', false, '网上只是预申请，审核通过后带书面申请书和原件到受理窗口核对，5 个工作日内出受理通知。') } });
+  setCity('杭州', { application_format: { route: RT('online_then_window', '央广网报道：线上申请的案件，只需带身份证到仲裁机构现场办理', true) } });
+  setCity('武汉', { application_format: { route: RT('online_then_window', '2023 年媒体文章：网上申请后也需要现场一次，提供材料', true) } });
+  setCity('苏州', { application_format: { route: RT('any_window', '苏人保仲〔2021〕8号全域受理（2021 年文件，是否仍执行要确认）', true, '苏州也有网上预受理后邮寄的流程，寄到哪里没核实。') } });
+
+  // 份数：已核城市写明的都是「正本 1 份 + 按被申请人人数的副本」，即被申请人数 + 1
+  const N1 = { 福州: '福州市仲裁服务指南（2025）', 武汉: '湖北人社厅办事指南', 济南: '济南市仲裁指南', 合肥: '合肥仲裁服务指南（2017）', 郑州: '郑州仲裁手册', 贵阳: '贵阳本地宝指南，待核', 昆明: '昆明呈贡区指南，待核' };
+  for (const [c, src] of Object.entries(N1)) setCity(c, { application_format: { copy_rule: { plus: 1, keep: 1, source: src + '：正本 1 份，并按被申请人人数提交副本' } } });
+  setCity('广州', { application_format: { copy_rule: { plus: 1, keep: 1, source: '广州邮寄立案说明：申请书、证据清单、证据复印件各 n + 1 份' } } });
+  setCity('苏州', { application_format: { copy_rule: { plus: 1, keep: 1, source: '苏州预受理材料说明：被申请人和第三人总数 + 1 份' } } });
+
+  const api = { PROVINCES, PROVINCE_DEFAULTS, CITY_OVERRIDES, provinceOf, standardsFor, ROUTES, routeOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { regions: api });
 })(this);

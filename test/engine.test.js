@@ -314,3 +314,17 @@ test('争议点排查的是非题合成一道多选题；只剩一道时照常�
   assert.strictEqual(n2.key, 'refused_to_sign');
   assert.strictEqual(F.nextSlot({ ...f, signed_exit_doc: 'no', hr_role: 'no', refused_to_sign: 'no' }, {}).key, 'labor_proof');
 });
+
+test('提交路线按城市定，没核实的城市走窗口并标未核实', () => {
+  const G = require('../rules/regions.js');
+  const r = c => G.routeOf(G.standardsFor(c, '2026-11-01').application_format);
+  assert.strictEqual(r('上海').type, 'window');
+  assert.ok(!r('上海').unverified);
+  assert.strictEqual(r('广州').type, 'online_then_mail');
+  assert.strictEqual(r('福州').type, 'online_then_window');
+  assert.strictEqual(r('北京').type, 'online');
+  assert.strictEqual(r('沈阳').type, 'window');
+  assert.ok(r('沈阳').unverified);
+  assert.ok(r('广州').steps.length >= 4);
+  assert.strictEqual(G.standardsFor('福州', '2026-11-01').application_format.copy_rule.plus, 1);
+});
