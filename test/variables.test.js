@@ -70,3 +70,11 @@ test('D1 重庆新标准已对上官方文号和区县名单，不标待核', ()
   assert.strictEqual(R.standardsFor('重庆', '2026-12-05').min_wage, 2500);
   assert.doesNotMatch(R.standardsFor('重庆', '2026-12-05').origin.min_wage, /待核/);
 });
+
+test('P18 按月数开的价只记月数，用户自己想要的不算', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司说给我两个月工资作为补偿', '2026-12-08').company_offer_months, 2);
+  assert.strictEqual(F.keywordExtract('HR说补偿给一个半月工资', '2026-12-08').company_offer_months, 1.5);
+  assert.strictEqual(F.keywordExtract('我想要三个月补偿', '2026-12-08').company_offer_months, undefined);
+  assert.strictEqual(F.keywordExtract('公司给我5万补偿', '2026-12-08').company_offer, 50000);
+});

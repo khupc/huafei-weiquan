@@ -72,6 +72,10 @@
     const city = findCity(text);
     if (city) kw.city = city;
     if (currentSlot && !kw[currentSlot.key]) Object.assign(kw, directAnswer(currentSlot, text));
+    // 变量 P18：按月数开的价 × 月工资（代码算，不让模型算）；不知道月工资就先不记
+    const wage = kw.monthly_wage || (facts && facts.monthly_wage);
+    if (kw.company_offer_months && !kw.company_offer && wage && (!window.LA.flags || window.LA.flags.on('P18'))) kw.company_offer = Math.round(kw.company_offer_months * wage);
+    delete kw.company_offer_months;
     const has = o => { const i = text.indexOf(o); return i >= 0 && !/[没未无不]/.test(text.slice(Math.max(0, i - 4), i)); };
     const evidence = (evidenceOptions || []).filter(o => has(o) || (o === '通话录音' && /录音/.test(text)) || (o === '辞退聊天记录' && /聊天|截图/.test(text) && /辞|别来/.test(text)));
     return { facts: kw, parties: keywordParties(text), claims: keywordClaims(text), evidence, by: 'keyword' };
