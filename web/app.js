@@ -488,7 +488,8 @@
         if (!st.selected.length && mine.length) { for (const id of mine) if (!E.conflicts([...st.selected, id]).length) st.selected.push(id); }
         if (!st.selected.length) {
           const pref = { '2N': ['illegal_termination'], N: ['economic_compensation'], 'N+notice': ['economic_compensation', 'notice_pay'] }[(analysis.value.severance || {}).type] || [];
-          const ids = analysis.value.claims.map(c => c.id).filter(id => id !== 'reinstatement');
+          // 变量 P6：默认勾选时跳过还算不出金额的请求（否则用户没提过的「拖欠工资」被默认勾上，又因缺金额卡住下一步）；它仍在清单里，用户可以自己勾
+          const ids = analysis.value.claims.filter(c => !(flagOn('P6') && c.calc && c.calc.amount == null)).map(c => c.id).filter(id => id !== 'reinstatement');
           const pick = [];
           for (const id of [...pref.filter(id => ids.includes(id)), ...ids]) if (!pick.includes(id) && !E.conflicts([...pick, id]).length) pick.push(id);
           st.selected = pick;

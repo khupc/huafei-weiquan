@@ -1,7 +1,18 @@
 <title>劳动仲裁助手</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&display=swap">
+<script src="web/flags.js"></script>
+<script>
+/* 变量 T4：手机按真实宽度显示（缺这一行时，手机浏览器、微信按 980px 排版再缩小，字很小）。
+   变量 T5：不加载 Google 字体（境内常被拦，样式表会卡住首屏）；标题改用系统宋体。关掉 T5 = 照旧加载。 */
+(function (f, h) {
+  function add(tag, attrs) { var el = document.createElement(tag); for (var k in attrs) el.setAttribute(k, attrs[k]); h.appendChild(el); }
+  if (f.on('T4')) add('meta', { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' });
+  if (!f.on('T5')) {
+    add('link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' });
+    add('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&display=swap' });
+  }
+})(LA.flags, document.head);
+</script>
 <style>
 /* 布局：手机单栏，最宽 560px 居中；顶部步骤条 + 每页一张主卡片，像一份逐步填好的仲裁材料 */
 :root {
@@ -155,6 +166,11 @@ ol.path small { color: var(--muted); display: block; }
 .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn.danger { color: var(--danger); }
 .case-rename { font: inherit; font-weight: 600; padding: 4px 6px; }
+/* 变量 P7：手机细节。顶部按钮不折行；「问一问」从浮动按钮挪到顶栏；没解锁的步骤可以点，点了说明还差什么 */
+.bar .icon-btn.nw { white-space: nowrap; width: auto; padding: 0 6px; color: var(--accent); }
+/* 变量 P8：申请书里的选填项默认收起 */
+details.opt-fold > summary { cursor: pointer; color: var(--accent); font-size: 14px; padding: 4px 0; }
+.steps button.locked { color: var(--muted); opacity: .55; }
 .fab.fab-up { bottom: calc(200px + env(safe-area-inset-bottom, 0px)); }
 .fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 15; border-radius: 999px; padding: 10px 16px; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 78vh; background: var(--surface); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; z-index: 25; display: grid; grid-template-rows: auto 1fr auto; padding: 14px 16px calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 640px; margin: 0 auto; }
@@ -187,10 +203,11 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <div class="bar">
         <button class="icon-btn" @click="ui.drawer = true" aria-label="历史案件">☰</button>
         <h1>劳动仲裁助手 <span class="pending">测试版</span></h1>
-        <button v-if="st.page !== 'P1'" class="icon-btn" @click="go('P1')">补充事实</button>
+        <button v-if="st.page !== 'P1'" class="icon-btn" :class="{nw: flag('P7')}" @click="go('P1')">补充事实</button>
+        <button v-if="flag('P7') && !ui.qaOpen" id="qa-open-top" class="icon-btn nw" @click="ui.qaOpen = true">问一问</button>
       </div>
       <nav class="steps" v-if="st.chat.some(m => m.role === 'user')">
-        <button v-for="p in PAGES" :key="p.id" :class="{on: st.page === p.id}" :disabled="!gate[p.id].open" :title="gate[p.id].why.join('；')" @click="p.id === 'P2' ? toAnalysis() : go(p.id)">{{ p.name }}</button>
+        <button v-for="p in PAGES" :key="p.id" :class="{on: st.page === p.id, locked: flag('P7') && !gate[p.id].open}" :disabled="!flag('P7') && !gate[p.id].open" :title="gate[p.id].why.join('；')" @click="p.id === 'P2' ? toAnalysis() : go(p.id)">{{ p.name }}</button>
       </nav>
     </div>
   </header>
@@ -696,8 +713,10 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <label class="f">性别 <small class="src">{{ src('applicant.gender') }}</small><select id="a-gender" v-model="st.app.applicant.gender"><option value="">请选择</option><option>男</option><option>女</option></select></label>
           <label class="f">身份证号 <small class="src">{{ src('applicant.id_no') }}</small><input id="a-id" v-model="st.app.applicant.id_no"></label>
           <label class="f">出生日期 <small class="src">{{ src('applicant.birth') }}</small><input id="a-birth" type="date" v-model="st.app.applicant.birth"></label>
+          <component :is="flag('P8') ? 'details' : 'div'" class="stack opt-fold"><summary v-if="flag('P8')">民族、户口性质（建议填，不填也能导出）</summary>
           <label class="f">民族（建议填） <small class="src">{{ src('applicant.ethnicity') }}</small><input id="a-eth" v-model="st.app.applicant.ethnicity" placeholder="如：汉"></label>
           <label class="f">户口性质（建议填）<select id="a-hukou" v-model="st.app.applicant.hukou"><option value="">请选择</option><option>城镇</option><option>农村</option></select></label>
+          </component>
           <label class="f">住址 <small class="src">{{ src('applicant.address') }}</small><input id="a-addr" v-model="st.app.applicant.address"></label>
           <label class="f">电话 <small class="src">{{ src('applicant.phone') }}</small><input id="a-phone" v-model="st.app.applicant.phone"></label>
           <label class="f">送达地址（仲裁文书寄到哪）<input id="a-service" v-model="st.app.applicant.service_address" :placeholder="st.app.applicant.address ? '不填就用住址：' + st.app.applicant.address : '能稳定收到邮件的地址'"></label>
@@ -708,12 +727,14 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <label class="f">住所 <small class="src">{{ src('respondent.address') }}</small><input id="r-addr" v-model="st.app.respondent.address"></label>
           <label class="f">法定代表人（负责人）姓名 <small class="src">{{ src('respondent.legal_rep') }}</small><input id="r-rep" v-model="st.app.respondent.legal_rep"></label>
           <label class="f">法定代表人职务<input id="r-rep-title" v-model="st.app.respondent.legal_rep_title" placeholder="如：执行董事、总经理（企业信用信息公示系统「主要人员」里能查到）"></label>
+          <component :is="flag('P8') ? 'details' : 'div'" class="stack opt-fold"><summary v-if="flag('P8')">信用代码、企业性质、联系人等（选填，不填也能导出）</summary>
           <label class="f">统一社会信用代码（选填） <small class="src">{{ src('respondent.credit_code') }}</small><input id="r-code" v-model="st.app.respondent.credit_code"></label>
           <label class="f">企业性质（建议填） <small class="src">{{ src('respondent.company_type') }}</small><input id="r-type" v-model="st.app.respondent.company_type" placeholder="营业执照上的「类型」，如：有限责任公司"></label>
           <label class="f">办公地或经营地（建议填）<input id="r-office" v-model="st.app.respondent.office_address" placeholder="实际办公地址，和住所一样可以不填"></label>
           <label class="f">单位联系人（建议填）<input v-model="st.app.respondent.contact" placeholder="如：人事经理姓名"></label>
           <label class="f">联系人部门及职务（建议填）<input v-model="st.app.respondent.contact_title"></label>
           <label class="f">单位联系电话（建议填）<input v-model="st.app.respondent.phone"></label>
+          </component>
           <p v-if="suggestMiss.length" class="sub">「建议填」的几项不填也能导出，仲裁委要求的话现场补上。</p>
           <label class="check"><input id="agent-on" type="checkbox" v-model="st.app.agent.on"> 委托别人代我办（会多生成一份授权委托书）</label>
           <template v-if="st.app.agent.on">
@@ -1077,7 +1098,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <button class="btn ghost" @click="ui.shareImg = ''">关闭</button>
     </div>
   </template>
-  <button v-if="!ui.qaOpen && !ui.drawer" class="btn fab" :class="{ 'fab-up': st.page === 'P1' }" id="qa-open" @click="ui.qaOpen = true">问一问</button>
+  <button v-if="!flag('P7') && !ui.qaOpen && !ui.drawer" class="btn fab" :class="{ 'fab-up': st.page === 'P1' }" id="qa-open" @click="ui.qaOpen = true">问一问</button>
   <div v-if="ui.qaOpen" class="drawer-mask" @click="ui.qaOpen = false"></div>
   <section v-if="ui.qaOpen" class="sheet" id="qa">
     <div class="row"><b class="grow">问答助手</b><button class="btn plain" @click="ui.qaOpen = false">关闭</button></div>
@@ -1099,7 +1120,6 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script> -->
 <script src="web/vendor/vue.global.prod.js"></script>
 <script src="web/vendor/jszip.min.js"></script>
-<script src="web/flags.js"></script>
 <script src="rules/regions.js"></script>
 <script src="rules/minwage-2026.js"></script>
 <script src="rules/cities-2026.js"></script>
