@@ -1009,7 +1009,9 @@
       async function shareCard() {
         if (!window.LA.share) return;
         const items = chosen.value.filter(c => c.calc && c.calc.amount != null).map(c => [c.title.replace(/劳动合同|书面劳动合同/g, '').slice(0, 14), c.calc.amount]);
-        const canvas = window.LA.share.draw({ city: st.facts.city, total: totals.value.total, split: ['基本稳', '需补证', '有争议'].filter(k => totals.value[k]).map(k => [k, totals.value[k]]), items, version: R.VERSION, url: SHARE_URL });
+        // 变量 P24：大字总额不含「有争议」的部分，单列「另有争议（未计入）」，免得分享出去的数看着比能稳拿的大
+        const t = totals.value, cut = flagOn('P24') && t['有争议'] && t.total - t['有争议'] > 0;
+        const canvas = window.LA.share.draw({ city: st.facts.city, total: cut ? t.total - t['有争议'] : t.total, split: ['基本稳', '需补证', '有争议'].filter(k => t[k]).map(k => [cut && k === '有争议' ? '另有争议（未计入）' : k, t[k]]), items, version: R.VERSION, url: SHARE_URL });
         ui.shareImg = canvas.toDataURL('image/png');
         const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
         if (dl) { try { await dl.save({ filename: '劳动仲裁测算.png', data: await window.LA.share.toBlob(canvas) }); flash('已交给浏览器保存'); } catch (e) { /* 下方弹层可长按保存 */ } }
