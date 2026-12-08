@@ -74,7 +74,7 @@
     if (currentSlot && !kw[currentSlot.key]) Object.assign(kw, directAnswer(currentSlot, text));
     // 变量 P18：按月数开的价 × 月工资（代码算，不让模型算）；不知道月工资就先不记
     const wage = kw.monthly_wage || (facts && facts.monthly_wage);
-    if (kw.company_offer_months && !kw.company_offer && wage && (!window.LA.flags || window.LA.flags.on('P18'))) kw.company_offer = Math.round(kw.company_offer_months * wage);
+    if (kw.company_offer_months && !kw.company_offer && wage && (!window.LA.flags || window.LA.flags.on('P18'))) { kw.company_offer = Math.round(kw.company_offer_months * wage); kw.company_offer_note = `按你说的 ${kw.company_offer_months} 个月 × 月工资 ${wage} 元算`; }
     delete kw.company_offer_months;
     const has = o => { const i = text.indexOf(o); return i >= 0 && !/[没未无不]/.test(text.slice(Math.max(0, i - 4), i)); };
     const evidence = (evidenceOptions || []).filter(o => has(o) || (o === '通话录音' && /录音/.test(text)) || (o === '辞退聊天记录' && /聊天|截图/.test(text) && /辞|别来/.test(text)));
@@ -300,7 +300,7 @@
         source = source || '你在对话里说的';
         const changed = [];
         for (const [k, v] of Object.entries(found)) {
-          if (st.manual[k]) continue;
+          if (st.manual[k] || k === 'company_offer_note') continue;
           if (k === 'other_issues') { st.facts.other_issues = [...new Set([...(st.facts.other_issues || []), ...v])]; continue; }
           if (st.facts[k] === v) continue;
           // 用户确认过事实以后，AI 不能直接改影响请求或金额的字段，只能提出来让用户选
@@ -309,7 +309,7 @@
             addAsk({ key: k, label: (F.SLOTS[k] || {}).label || k, values: [{ v: old, source: st.sources[k] || '你之前说的' }, { v, source }] });
             continue;
           }
-          st.facts[k] = v; st.sources[k] = source; changed.push(k); if (W.CALC_KEYS.includes(k)) st.pending[k] = true;
+          st.facts[k] = v; st.sources[k] = k === 'company_offer' && found.company_offer_note || source; changed.push(k); if (W.CALC_KEYS.includes(k)) st.pending[k] = true;
         }
         return changed;
       }

@@ -618,7 +618,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       </section>
       </component>
       <!-- 协商和调解：只做提示，不展开（步骤设计第 3 步） -->
-      <details class="card stack" id="nego-fold">
+      <details class="card stack" id="nego-fold" :open="flag('P23') && !!st.facts.company_offer">
         <summary><b>还想先和公司谈，或者先调解？</b></summary>
         <ul class="stack" style="margin:0;padding-left:1.2em">
           <li class="sub">谈的时候可以拿上面算出的金额作参考，记得留下聊天记录或录音。</li>
