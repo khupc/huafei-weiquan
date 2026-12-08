@@ -431,6 +431,12 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <p class="sub"><b>建议：</b>{{ r.next }}</p>
       </section>
       <!-- 各项请求卡片已经写了补偿类型；只有「一般没有补偿」时单独说明原因 -->
+      <!-- 变量 P9：还在职、公司欠薪时，提醒先书面被迫解除再走（第 38、46 条），避免口头辞职丢掉经济补偿 -->
+      <section v-if="flag('P9') && st.facts.wages_owed === 'yes' && (!st.facts.separation || st.facts.separation === 'still_employed')" id="before-quit" class="card stack">
+        <h3>还没走？先别口头辞职</h3>
+        <p class="sub">公司欠工资，你可以依《劳动合同法》第 38 条解除合同，并按第 46 条要经济补偿（每满一年一个月工资）。</p>
+        <ul class="sub"><li>用书面通知写明「因公司拖欠工资，解除劳动合同」，寄给公司，留好快递单和签收记录</li><li>不要写「个人原因」，也别只在微信里说一句不干了，这两种都可能拿不到经济补偿</li></ul>
+      </section>
       <section v-if="analysis.severance && analysis.severance.type === '0'" class="card stack">
         <h3>按你说的离职方式：{{ {'2N': '违法解除赔偿金 2N', N: '经济补偿 N', 'N+notice': '经济补偿 N + 代通知金', '0': '一般没有经济补偿'}[analysis.severance.type] || '还要补充事实' }}</h3>
         <p class="sub">{{ analysis.severance.why }}</p>

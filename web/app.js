@@ -191,6 +191,8 @@
       const st = reactive(blankCase());
       // 变量开关（web/flags.js）：关掉的变量页面回到改动前的样子
       const flagOn = id => !window.LA.flags || window.LA.flags.on(id);
+      // 用户自己说过的请求：劳动关系以外的要件都已满足（P1 粗估和 P6 默认勾选共用）
+      const heardClaim = c => (c.elements || []).every(e => e.key === 'labor_relation' || e.status === '已满足');
       const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, addClaims: {}, outlineBusy: false, docBusy: '', privacyOpen: false, shareImg: '', cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
       let dictObj = null;
       dictationPromise.then(d => { dictObj = d; ui.canDictate = !!d; });
@@ -488,8 +490,9 @@
         if (!st.selected.length && mine.length) { for (const id of mine) if (!E.conflicts([...st.selected, id]).length) st.selected.push(id); }
         if (!st.selected.length) {
           const pref = { '2N': ['illegal_termination'], N: ['economic_compensation'], 'N+notice': ['economic_compensation', 'notice_pay'] }[(analysis.value.severance || {}).type] || [];
-          // 变量 P6：默认勾选时跳过还算不出金额的请求（否则用户没提过的「拖欠工资」被默认勾上，又因缺金额卡住下一步）；它仍在清单里，用户可以自己勾
-          const ids = analysis.value.claims.filter(c => !(flagOn('P6') && c.calc && c.calc.amount == null)).map(c => c.id).filter(id => id !== 'reinstatement');
+          // 变量 P6：只默认勾选用户自己说过的请求（劳动关系以外的要件都已满足）。否则没提过的「拖欠工资」会被勾上又因缺金额卡住下一步，
+          // 没说过没签合同的也会被算进二倍工资。其余请求仍在清单里，用户可以自己勾
+          const ids = analysis.value.claims.filter(c => !flagOn('P6') || heardClaim(c)).map(c => c.id).filter(id => id !== 'reinstatement');
           const pick = [];
           for (const id of [...pref.filter(id => ids.includes(id)), ...ids]) if (!pick.includes(id) && !E.conflicts([...pick, id]).length) pick.push(id);
           st.selected = pick;
@@ -769,7 +772,9 @@
       const chatEstimate = computed(() => {
         // 有待核对的参数时也先算（cheryl 12-04：先算好再请她核对，并说明怎么算的），但写明用的是「我听到的」哪几个数
         if (!st.chat.some(m => m.role === 'user')) return null;
-        const cs = analysis.value.claims.filter(c => c.calc && c.calc.amount != null && c.calc.amount > 0);
+        // 只算用户说过的请求，互斥的只留前一个（12-08 第 8 轮：原来会把没提过的代通知金、二倍工资也算进粗估）
+        const cs = [];
+        for (const c of analysis.value.claims) if (c.calc && c.calc.amount > 0 && heardClaim(c) && !E.conflicts([...cs.map(x => x.id), c.id]).length) cs.push(c);
         if (!cs.length) return null;
         const heard = pendingKeys.value.map(k => (F.SLOTS[k] ? F.SLOTS[k].label.replace(/（元）/, '') : k) + ' ' + (/^\d+(\.\d+)?$/.test(String(st.facts[k])) ? E.yuan(+st.facts[k]) + ' 元' : st.facts[k])).join('、');
         return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard };
@@ -1307,6 +1312,17 @@
         // 拿到结果以后，生效日、付款期限、执行期限由代码算好给问答引用（问答不自己算天数）
         ...(outcomeView.value.stage !== 'none' ? { outcome: { effective: outcomeView.value.effective, pay_by: outcomeView.value.payBy, enforce_by: outcomeView.value.enforceBy, sue_by: outcomeView.value.sueBy || null, unpaid: E.yuan(outcomeView.value.unpaid) + ' 元' } } : {}),
       }));
+      function faqMatch(q) {
+        const grams = t => { const g = new Set(); const x = String(t).replace(/[\s，。？?！!、]/g, ''); for (let i = 0; i < x.length - 1; i++) g.add(x.slice(i, i + 2)); return g; };
+        const qg = grams(q);
+        let best = null, score = 0;
+        for (const e of kbEntries.value.filter(e => /^FAQ-/.test(e.id))) {
+          const tg = grams(e.title); let n = 0; for (const g of tg) if (qg.has(g)) n++;
+          const sc = tg.size ? n / tg.size : 0;
+          if (sc > score) { score = sc; best = e; }
+        }
+        return score >= 0.5 ? best : null;
+      }
       async function askQA(q) {
         const question = String(q || ui.qaInput).trim();
         if (!question || ui.qaBusy) return;
@@ -1323,6 +1339,9 @@
           Object.assign(it, { a: res.answer, sources: res.sources.map(id => (entries.find(e => e.id === id) || {}).title).filter(Boolean), pending: res.pending });
         } catch (e) {
           it.a = e && e.code === 'not_granted' ? '你没有授权使用 Claude，问答用不了。' : '当前环境用不了问答，可以拨打当地 12333 咨询。';
+          // 变量 P10：模型用不了时，按字面相似度从常见问题里找现成回答原样给出（不经模型，不会编数字）
+          const hit = flagOn('P10') && faqMatch(question);
+          if (hit) Object.assign(it, { a: '（问答模型暂时用不了，下面是常见问题里的现成回答）' + hit.text, sources: [hit.title], pending: hit.review === 'pending' ? [hit.title] : [] });
         }
         ui.qaBusy = false;
       }
