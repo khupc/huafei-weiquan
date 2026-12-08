@@ -37,7 +37,10 @@ fi
 NODE_BIN=$(command -v node)
 
 echo "==> 下载代码"
-if [ -d "$APP_DIR/.git" ]; then git -C "$APP_DIR" pull --ff-only; else git clone --depth 1 -b "$BRANCH" "$REPO" "$APP_DIR"; fi
+# 变量 T15：代码已经手动传到 $APP_DIR（国内服务器连不上 GitHub 时）就不再下载
+if [ -d "$APP_DIR/.git" ]; then git -C "$APP_DIR" pull --ff-only
+elif [ -f "$APP_DIR/index.html" ] && [ -f "$APP_DIR/server/package.json" ]; then echo "    $APP_DIR 里已有代码，跳过下载"
+else git clone --depth 1 -b "$BRANCH" "$REPO" "$APP_DIR"; fi
 id labor >/dev/null 2>&1 || useradd --system --home "$APP_DIR" --shell /usr/sbin/nologin labor
 if [ "$CN_MIRROR" = 1 ]; then (cd "$APP_DIR/server" && npm ci --omit=dev --registry="$NPM_REGISTRY"); else (cd "$APP_DIR/server" && npm ci --omit=dev); fi
 

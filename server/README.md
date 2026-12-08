@@ -69,7 +69,11 @@ TEST_DATABASE_URL=postgres://la:la@localhost/la_test npm test
 curl -fsSL https://raw.githubusercontent.com/khupc/huafei-weiquan/main/server/install.sh -o install.sh && bash install.sh
 ```
 
-脚本会问你要域名和百炼 API-KEY。手动部署的话，按下面的步骤来：
+脚本会问你要域名和百炼 API-KEY。
+
+**国内服务器连不上 GitHub 时**（raw.githubusercontent.com 和 github.com 在阿里云上常常超时）：在自己电脑上下载仓库压缩包，用控制台的「上传文件」或 `scp` 传到服务器，解压到 `/opt/labor`（`index.html` 在这个目录下），再运行 `bash /opt/labor/server/install.sh`，脚本发现代码已在就不再下载；或者先把仓库导入 Gitee，再用 `LA_REPO=https://gitee.com/你的账号/huafei-weiquan.git bash install.sh` 指定地址。
+
+手动部署的话，按下面的步骤来：
 
 1. **买服务器**：选中国内地地域，系统选 Ubuntu 24.04，最低配置就够用。
 2. **办备案**：在阿里云控制台用个人名义办 ICP 备案。网站名称取中性的，不要带「法律」「仲裁」。备案通过前域名不能解析到这台服务器。
