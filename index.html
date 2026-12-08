@@ -994,11 +994,12 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
             <label class="f">{{ route.type === 'online_then_window' ? '到窗口核对日期' : '寄出日期' }}<input type="date" v-model="st.submission.sentOrChecked"></label>
           </template>
           <label class="f">提交日期<input type="date" v-model="st.submission.submitted"></label>
-          <label class="f">受理日期（受理通知书上）<input id="t-accepted" type="date" v-model="st.submission.accepted"></label>
-          <label class="f">举证期限（受理通知书上）<input type="date" v-model="st.submission.evidenceDeadline"></label>
-          <label class="f">开庭日期（开庭通知上）<input id="t-hearing" type="date" v-model="st.submission.hearing"></label>
-          <label class="f">收到裁决书的日期<input type="date" v-model="st.submission.awardReceived"></label>
-          <label class="check"><input type="checkbox" v-model="st.submission.finalAward"> 裁决书写明是终局裁决</label>
+          <label v-if="!flag('P22') || st.submission.submitted || st.submission.preApplied || st.submission.sentOrChecked || st.submission.accepted" class="f">受理日期（受理通知书上）<input id="t-accepted" type="date" v-model="st.submission.accepted"></label>
+          <label v-if="!flag('P22') || st.submission.submitted || st.submission.preApplied || st.submission.sentOrChecked || st.submission.evidenceDeadline" class="f">举证期限（受理通知书上）<input type="date" v-model="st.submission.evidenceDeadline"></label>
+          <label v-if="!flag('P22') || st.submission.accepted || st.submission.hearing" class="f">开庭日期（开庭通知上）<input id="t-hearing" type="date" v-model="st.submission.hearing"></label>
+          <label v-if="!flag('P22') || st.submission.hearing || st.submission.awardReceived" class="f">收到裁决书的日期<input type="date" v-model="st.submission.awardReceived"></label>
+          <label v-if="!flag('P22') || st.submission.awardReceived || st.submission.finalAward" class="check"><input type="checkbox" v-model="st.submission.finalAward"> 裁决书写明是终局裁决</label>
+          <p v-if="flag('P22') && !st.submission.submitted && !st.submission.preApplied && !st.submission.sentOrChecked" class="sub">受理、开庭、裁决的日期，填了提交日期后会依次出现在这里。</p>
         </div>
       </section>
       <section class="card stack">
