@@ -105,7 +105,7 @@
 
   function parseDate(s) {
     const m = s.match(/(\d{4})\s*[年\-./]\s*(\d{1,2})(?:\s*[月\-./]\s*(\d{1,2}))?/);
-    if (!m) return null;
+    if (!m || +m[2] < 1 || +m[2] > 12 || (m[3] && (+m[3] < 1 || +m[3] > 31))) return null;   // 模型或用户给出 13 月、32 日这类日期时不收
     const p = n => String(n).padStart(2, '0');
     return `${m[1]}-${p(m[2])}-${p(m[3] || 1)}`;
   }
