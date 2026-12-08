@@ -395,6 +395,9 @@
           + (claims.length ? `你提到要主张：${claims.map(id => R.CLAIMS[id].title + (st.userClaims[id] != null ? `（你算的 ${E.yuan(st.userClaims[id])} 元）` : '')).join('、')}。我会按你的事实逐项核对能不能主张，金额按法定公式重算后和你的对照。` : '');
         const heard = first && F.restate(st.facts, changed);
         if (first) st.chat.push({ role: 'ai', text: heard ? `我听到的是：${heard}。说得不对的直接告诉我，我来改。${extra}` : extra || '好的，我们一个个来。' });
+        // 变量 P15：说的是还算不了的事（加班费、年假、社保），第一句就讲清楚，不让用户答完一串问题才在页面底部看到「暂不支持」
+        const uns = analysis.value.unsupported;
+        if (first && flagOn('P15') && uns.length) st.chat.push({ role: 'ai', text: `你提到的「${uns.map(u => u.title).join('、')}」我现在还算不了金额。可以先把能证明的材料存好（考勤、打卡、加班审批、工资条、社保缴费记录），时效紧的先申请仲裁保住时效。下面我再问几句，看看有没有被辞退、欠薪、没签合同这类我能算的。` });
         else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
         else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这句话我没有读出答案。请点上面的选项，或换种说法再发一次。' }); }
         askNext(); scrollChat();
@@ -1512,7 +1515,8 @@
 
       function flash(t) { ui.toast = t; setTimeout(() => { ui.toast = ''; }, 2500); }
 
-      const examples = ['被辞退', '公司让签协议', '拖欠工资', '没签合同', '加班没给钱', '没交社保'];
+      // 变量 P15：首屏不再放「加班没给钱」「没交社保」两个还算不了的入口
+      const examples = flagOn('P15') ? ['被辞退', '公司让签协议', '拖欠工资', '没签合同'] : ['被辞退', '公司让签协议', '拖欠工资', '没签合同', '加班没给钱', '没交社保'];
       const EXAMPLE_TEXT = { 被辞退: '我被公司辞退了，', 公司让签协议: '公司让我签离职协议，给的补偿是', 拖欠工资: '公司拖欠我工资，', 没签合同: '公司一直没和我签劳动合同，', 加班没给钱: '经常加班但公司没给加班费，', 没交社保: '公司没给我交社保，' };
       function useExample(k) { ui.reply += EXAMPLE_TEXT[k]; }
       function fillSample() { ui.reply = '在苏州做了3年4个月仓库主管，月薪9000，上个月被口头通知明天别来了，没给理由，没签过劳动合同，工资每月微信转账'; }
