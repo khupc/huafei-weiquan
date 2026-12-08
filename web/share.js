@@ -41,7 +41,7 @@
     for (const l of lines(g, '金额由程序按法律规定的公式计算，是可主张的数，不等于最终拿到的。图里没有任何个人信息。', W - PAD * 2)) { g.fillText(l, PAD, y); y += 34; }
     y += 20; g.fillStyle = '#1f5c4f'; g.font = font(26, 600); g.fillText('劳动仲裁助手（测试版）', PAD, y);
     if (data.url) { g.fillStyle = '#777'; g.font = font(20); g.fillText(data.url, PAD, y + 36); }
-    g.fillStyle = '#bbb'; g.font = font(18); g.fillText('规则版本 ' + (data.version || ''), W - PAD - 220, H - 50);
+    g.fillStyle = '#bbb'; g.font = font(18); g.textAlign = 'right'; g.fillText('规则版本 ' + (data.version || ''), W - PAD, H - 50); g.textAlign = 'left';
     return c;
   }
 
