@@ -969,7 +969,8 @@
       const partyDone = computed(() => ({ applicant: !partyMissing.value.some(m => /^申请人(姓名|性别|身份证号|住址)$/.test(m)), respondent: !partyMissing.value.some(m => /^被申请人/.test(m)) }));
       const suggestMiss = computed(() => W.suggestedMissing(st.app));
       // 补正引导问题：来自报告里「对方可能怎么说」，只帮用户想起来，不要求逐条回答
-      const guideQs = computed(() => chosen.value.flatMap(c => c.defenses).slice(0, 4).map(d => `对方可能说「${d.says}」，当时是什么情况？`));
+      // 变量 P21：手机上 4 个长按钮占满一屏，先只给 2 个
+      const guideQs = computed(() => chosen.value.flatMap(c => c.defenses).slice(0, flagOn('P21') ? 2 : 4).map(d => `对方可能说「${d.says}」，当时是什么情况？`));
       // 申请书缺项时，告诉用户哪份材料能自动补上
       const fillHint = m => /^申请人(姓名|性别|身份证号|住址)$/.test(m) ? '在证据页传身份证可自动填写' : /^被申请人/.test(m) ? '在证据页传营业执照或劳动合同可自动填写' : '';
       // 识别卡上点「对」：这份材料读出的参数转为已确认
