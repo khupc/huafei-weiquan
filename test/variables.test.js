@@ -44,3 +44,11 @@ test('D3 四川其他市州用成都的提交路线', () => {
   C.applySichuan(R);
   assert.strictEqual(R.routeOf(R.standardsFor('绵阳', '2026-06-01').application_format).type, 'online_then_window');
 });
+
+test('D1 已找到官方原文的省份不标待核，其余新标准仍标待核', () => {
+  const { R, M } = fresh();
+  M.apply(R);
+  assert.doesNotMatch(R.standardsFor('银川', '2026-12-05').origin.min_wage, /待核/);
+  assert.doesNotMatch(R.standardsFor('拉萨', '2026-12-05').origin.min_wage, /待核/);
+  assert.match(R.standardsFor('合肥', '2026-12-05').origin.min_wage, /待核/);
+});
