@@ -31,6 +31,12 @@
     // 变量 P5：用户最常见的顾虑（经验贴和报道里反复出现：怕背调、怕拖太久、赢了拿不到钱），后两条已有，这里补背调
     if (!(root.LA && root.LA.flags) || root.LA.flags.on('P5')) out.push({ id: 'FAQ-background', title: '仲裁会影响以后找工作吗',
       text: '仲裁裁决书没有统一的公开平台，《裁判文书上网规定》只管法院文书；但部分仲裁院会发送达公告，进入法院诉讼或执行后会有公开信息，有背调机构会把仲裁记录标出来（中新网 2026-07-31 报道）。用人单位以依法维权的记录拒绝录用，有律师认为可能构成就业歧视（就业促进法第 3 条）。想少留痕的：能调解结案的先调解；背调授权书看清范围再签。', review: 'pending' });
+    // 变量 P17：经验帖和社区里反复问到的三个问题（第 15 轮），都按程序规定写，标待律师确认
+    if (!(root.LA && root.LA.flags) || root.LA.flags.on('P17')) {
+      out.push({ id: 'FAQ-notify', title: '申请仲裁公司什么时候知道', text: '仲裁委受理后 5 日内把申请书副本送达公司，公司收到后 10 日内答辩（调解仲裁法第 30 条）。也就是说，交上去到公司收到通知，一般在一两周内。', review: 'pending' });
+      out.push({ id: 'FAQ-newjob', title: '仲裁期间能去新公司上班吗', text: '已经离职的，可以正常入职新公司，不影响仲裁。开庭要本人或代理人到场，提前跟新公司请好假；去不了要在开庭 3 日前申请延期（办案规则第 38、39 条）。', review: 'pending' });
+      out.push({ id: 'FAQ-negotiate', title: '要不要先和公司谈', text: '可以先谈，但别拖过时效：离职后 1 年内要申请仲裁（调解仲裁法第 27 条）。谈的时候留好记录，签协议前先把公司开的价和法律能要的数对一下；仲裁中也可以随时调解。', review: 'pending' });
+    }
     if (region) {
       const f = region.application_format || {};
       const t = [f.jurisdiction, f.online_note, f.pre_mediation, f.submit_note, f.mail, f.hearing_note, f.court_note].filter(Boolean).join(' ');
