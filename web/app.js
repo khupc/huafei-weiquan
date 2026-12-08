@@ -16,6 +16,7 @@
   else if (window.claude && window.claude.use) samplePromise = window.claude.use('sample').catch(() => null);
   let dictationPromise = Promise.resolve(null);
   if (window.claude && window.claude.use) dictationPromise = window.claude.use('dictation').catch(() => null);
+  else if (serverModel && AU && AU.createDictation && window.MediaRecorder && navigator.mediaDevices && (!window.LA.flags || window.LA.flags.on('T14'))) dictationPromise = Promise.resolve(AU.createDictation(window.LA_API_BASE));   // 变量 T14
   // 图片识别能力：只有 artifact 声明了 sample.images 且当前环境支持时才有
   const imgCaps = reactive({ ok: false, accept: 'image/*', max: 4 });
   samplePromise.then(async s => {
@@ -1397,6 +1398,7 @@
           d.onPartial(({ text }) => { ui.dictPartial = text; });
           d.onFinal(({ text }) => { if (ui.dictTarget === 'reply') ui.reply += text; else ui.recText += text; ui.dictPartial = ''; });
           d.onState(({ state }) => { ui.dictating = state === 'listening'; if (!ui.dictating) ui.dictPartial = ''; });
+          if (d.onError) d.onError(() => flash('语音没转成文字，可以再说一次或直接打字'));
         }
         d.start().catch(e => { ui.dictating = false; flash(e && e.code === 'not_granted' ? '没有授权语音输入，可以打字或用手机键盘的话筒' : '语音输入没有启动，请再点一次'); });
       }

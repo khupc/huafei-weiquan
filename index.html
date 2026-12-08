@@ -401,7 +401,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <div class="inner">
           <div class="cbox">
             <textarea id="reply" rows="2" v-model="ui.reply" :placeholder="ui.dictating && ui.dictTarget === 'reply' ? '正在听…' : (st.chat.some(m => m.role === 'user') ? '直接说或打字回答，也可以点上面的选项' : '说说发生了什么，或者直接发合同、聊天截图')" @keydown.enter.exact.prevent="answer()"></textarea>
-            <p v-if="ui.dictating && ui.dictTarget === 'reply' && ui.dictPartial" class="sub" style="margin:0 4px">{{ ui.dictPartial }}</p>
+            <p v-if="ui.dictTarget === 'reply' && ui.dictPartial" class="sub" style="margin:0 4px">{{ ui.dictPartial }}</p>
             <div class="cbar">
               <span class="sub chint"><template v-if="flag('T10') && st.chat.some(m => m.role === 'user')">回复由 AI 生成 · </template>{{ ui.busy ? '正在读…' : '零碎的信息直接发，我来整理合并' }}</span>
               <button id="chat-attach" class="icon-btn lg" :class="{on: ui.attachOpen}" :aria-label="ui.attachOpen ? '收起' : '发送材料'" :title="ui.attachOpen ? '收起' : '拍照、相册、文件'" :disabled="ui.busy" @click="ui.attachOpen = !ui.attachOpen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path v-if="!ui.attachOpen" d="M12 8v8M8 12h8"/><path v-else d="M9 9l6 6M15 9l-6 6"/></svg></button>
