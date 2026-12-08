@@ -438,7 +438,25 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
     return out && !out.startsWith('你') ? '你' + out : out;
   }
 
-  const api = { restate, RISK_GROUP, SLOT_SCHEMA, extractPrompt, derive, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
+  // 变量 P27：用户常说区县名，不说地级市。只收不会和别处重名的区县、县级市；会撞名的（鼓楼、普陀、白云、西湖等）不收，照旧追问
+  // 「朝阳区」北京和长春都有，按北京（远多于长春），复述时会说出城市，用户可以改；说了「长春」的以长春为准
+  const CITY_ALIAS = [
+    ['北京', /朝阳区|海淀|丰台区|石景山|顺义区|昌平|大兴区|房山区|门头沟|怀柔|平谷区|密云区|延庆区|亦庄|中关村|望京/],
+    ['上海', /浦东|黄浦区|徐汇|长宁区|静安区|虹口区|杨浦区|闵行|宝山区|嘉定区|金山区|松江区|青浦区|奉贤|崇明|陆家嘴|张江/],
+    ['深圳', /南山区|福田区|罗湖|宝安区|宝安|龙岗|龙华区|坪山区|光明区|盐田区|前海/],
+    ['广州', /天河区|越秀区|海珠区|荔湾|番禺|花都|南沙区|增城|从化/], ['杭州', /余杭|萧山|滨江区|拱墅|临平区|钱塘区/],
+    ['成都', /锦江区|青羊区|金牛区|武侯区|成华区|双流|郫都|龙泉驿|温江区|天府新区/], ['天津', /滨海新区/],
+    ['苏州', /昆山|张家港|常熟|太仓|吴江/], ['无锡', /江阴|宜兴/], ['金华', /义乌|东阳市|永康市/], ['宁波', /慈溪|余姚|北仑/],
+    ['绍兴', /诸暨|柯桥|上虞/], ['泉州', /晋江|石狮/], ['佛山', /顺德|南海区/], ['东莞', /长安镇|虎门|松山湖/],
+  ];
+  // 只认区县；调用方先看用户有没有直接说地级市（说了就以地级市为准，「朝阳区」误认成辽宁朝阳的除外）
+  function cityAlias(text) {
+    if (root.LA && root.LA.flags && !root.LA.flags.on('P27')) return null;
+    for (const [city, re] of CITY_ALIAS) if (re.test(text)) return city;
+    return null;
+  }
+
+  const api = { cityAlias, restate, RISK_GROUP, SLOT_SCHEMA, extractPrompt, derive, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { facts: api });
 })(this);

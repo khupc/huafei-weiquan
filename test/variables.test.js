@@ -104,3 +104,12 @@ test('P25 关键词兜底补识别书面解除、30 天通知、拒签，且不�
   const C = require('../eval/cases.json').cases;
   for (const c of C) { const x = k(c.narrative); for (const f of ['separation', 'termination_reason', 'termination_form', 'signed_contract', 'refused_to_sign', 'notice_30days']) if (x[f] !== undefined && c.facts[f] !== undefined) assert.strictEqual(x[f], c.facts[f], c.id + ' ' + f); }
 });
+
+test('P27 区县名认城市，会撞名的不收', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.cityAlias('我在朝阳区一家公司'), '北京');
+  assert.strictEqual(F.cityAlias('在昆山做了两年'), '苏州');
+  assert.strictEqual(F.cityAlias('顺德一家家具厂'), '佛山');
+  assert.strictEqual(F.cityAlias('南京鼓楼区'), null);
+  assert.strictEqual(F.cityAlias('在福田汽车上班'), null);
+});
