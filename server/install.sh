@@ -62,7 +62,7 @@ MODEL_API_KEY=$MODEL_KEY
 MODEL_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 MODEL_QUICK=qwen-flash
 MODEL_DEFAULT=qwen-plus
-MODEL_VISION=qwen-vl-plus
+MODEL_VISION=qwen3-vl-plus
 EOF
   chown root:labor "$ENV_FILE"; chmod 640 "$ENV_FILE"
   echo "!!! 请把 $ENV_FILE 里的 DATA_KEY 另外抄一份保存好，丢了身份信息就解不开了 !!!"

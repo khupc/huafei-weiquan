@@ -10,7 +10,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 test('配置：默认走百炼，模型名和地址都能用环境变量换掉', () => {
   const d = M.modelConfig({});
   assert.strictEqual(d.baseUrl, 'https://dashscope.aliyuncs.com/compatible-mode/v1');
-  assert.deepStrictEqual(d.models, { quick: 'qwen-flash', default: 'qwen-plus', vision: 'qwen-vl-plus' });
+  assert.deepStrictEqual(d.models, { quick: 'qwen-flash', default: 'qwen-plus', vision: 'qwen3-vl-plus' });
   const z = M.modelConfig({ MODEL_BASE_URL: 'https://open.bigmodel.cn/api/paas/v4/', MODEL_QUICK: 'glm-4-flash', MODEL_DEFAULT: 'glm-4-flash' });
   assert.strictEqual(z.baseUrl, 'https://open.bigmodel.cn/api/paas/v4');
   assert.strictEqual(z.models.quick, 'glm-4-flash');
@@ -26,7 +26,7 @@ test('组装请求：按档位选模型；要 JSON 时加系统提示；带图�
   assert.strictEqual(b.model, 'qwen-plus');
   assert.strictEqual(b.req.messages.length, 1);
   const c = M.buildRequest(cfg, { prompt: '读合同', json: true, images: [PNG] });
-  assert.strictEqual(c.model, 'qwen-vl-plus');
+  assert.strictEqual(c.model, 'qwen3-vl-plus');
   assert.strictEqual(c.req.messages[1].content[0].image_url.url, PNG);
   assert.strictEqual(c.req.response_format, undefined);
 });

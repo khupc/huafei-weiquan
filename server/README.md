@@ -24,7 +24,7 @@
 | `MODEL_API_KEY` | 密钥（百炼控制台「API-KEY」里创建） | 不设就不能用模型，H5 退回关键词提取 |
 | `MODEL_QUICK` | 快速档：提取事实、问答、风险提醒 | `qwen-flash` |
 | `MODEL_DEFAULT` | 默认档：事实与理由、开庭准备、协商 | `qwen-plus` |
-| `MODEL_VISION` | 看图：证据照片、回执 | `qwen-vl-plus` |
+| `MODEL_VISION` | 看图：证据照片、回执 | `qwen3-vl-plus` |
 | `MODEL_RATE_PER_HOUR` | 每个 IP 每小时最多调用多少次，防止额度被刷光 | `120` |
 
 模型名以百炼控制台里实际能用的为准。免费额度用完后，可以换成智谱：`MODEL_BASE_URL=https://open.bigmodel.cn/api/paas/v4`，三档都填 `glm-4-flash`，看图档填智谱的视觉模型名。也可以换成硅基流动：`https://api.siliconflow.cn/v1`。换完之后先跑一遍测试题集。
