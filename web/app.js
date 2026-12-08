@@ -948,6 +948,18 @@
         catch (e) { flash('这里不能自动复制，请长按文字选择复制'); }
       }
       // 证据文件按清单顺序命名后打包（01-劳动合同-1.jpg …），线上上传或打印都用这个顺序
+      // 变量 T13：部署到自己服务器后没有 artifact 的下载能力，改用浏览器自带的下载；
+      // 微信内置浏览器不让网页下载文件，提示换浏览器打开（Word、日历再给一份可复制的文字）
+      const inWeChat = /MicroMessenger/i.test(navigator.userAgent);
+      async function downloader() {
+        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        if (dl || !flagOn('T13')) return dl;
+        return { save: async ({ filename, data }) => {
+          if (inWeChat) { flash('微信里不能直接下载文件：点右上角「···」选「在浏览器打开」，再点一次'); const e = new Error('wechat'); e.code = 'wechat'; throw e; }
+          const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename;
+          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        } };
+      }
       async function saveEvidenceZip() {
         await needZip();
         const zip = new JSZip(); let n = 0;
@@ -958,14 +970,14 @@
           }
         }
         if (!n) { flash('还没有上传证据文件。刷新页面后，之前上传的文件不会保留，需要重新上传'); return; }
-        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        const dl = await downloader();
         if (!dl) { flash('当前环境不能下载文件'); return; }
         try { await dl.save({ filename: '证据文件（按清单顺序）.zip', data: await zip.generateAsync({ type: 'blob' }) }); flash('已交给浏览器保存'); }
-        catch (e) { if (!(e && e.code === 'declined')) flash('打包下载没有成功'); }
+        catch (e) { if (!(e && (e.code === 'declined' || e.code === 'wechat'))) flash('打包下载没有成功'); }
       }
       async function saveIcs(list, filename) {
         const text = P.ics(Array.isArray(list) ? list : events.value, '劳动仲裁');
-        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        const dl = await downloader();
         if (dl) { try { await dl.save({ filename: typeof filename === 'string' ? filename : '劳动仲裁时间线.ics', data: new Blob([text], { type: 'text/calendar' }) }); flash('已交给浏览器保存，用手机日历打开即可提醒'); return; } catch (e) { if (e && e.code === 'declined') return; } }
         ui.exportText = text;
       }
@@ -1315,7 +1327,7 @@
         return parts.flatMap((p, i) => i ? [{ pageBreak: true }, ...p] : p);
       }
       async function save(filename, blocks) {
-        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        const dl = await downloader();
         if (dl) await needZip().catch(() => {});
         if (dl && window.JSZip) {
           try { await dl.save({ filename, data: await docx(blocks) }); flash('已交给浏览器保存'); return; }
@@ -1543,7 +1555,7 @@
       function setBigText(v) { ui.bigText = v; document.documentElement.classList.toggle('big', v); try { localStorage.setItem('la_big', v ? '1' : '0'); } catch (e) { /* ignore */ } }
       return { setBigText, flagList: window.LA.flags ? window.LA.flags.LIST : {}, setFlag: (id, v) => { window.LA.flags.set(id, v); location.reload(); }, modelFiling: window.LA_MODEL_FILING ? '生成式人工智能服务上线编号：' + window.LA_MODEL_FILING : '正式上线前：所用境内模型名称和登记编号会公示在这里', chatEstimate, shareCard, answerSplit, answerLines, flag: flagOn, stdHint, cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
         answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, route, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
-        resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS,
+        resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS, inWeChat,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },
   }).mount('#app');

@@ -1116,6 +1116,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 
     <section v-if="ui.exportText" class="card stack">
       <h3>当前环境不能直接下载，请复制下面的内容</h3>
+      <p v-if="flag('T13') && inWeChat" class="sub">在微信里打开的：点右上角「···」选「在浏览器打开」，就能直接下载文件。</p>
       <pre class="export">{{ ui.exportText }}</pre>
       <button class="btn plain" @click="ui.exportText = ''">关闭</button>
     </section>
