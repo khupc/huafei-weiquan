@@ -10,6 +10,7 @@
    变量 T5：不加载 Google 字体（境内常被拦，样式表会卡住首屏）；标题改用系统宋体。关掉 T5 = 照旧加载。 */
 (function (f, h) {
   function add(tag, attrs) { var el = document.createElement(tag); for (var k in attrs) el.setAttribute(k, attrs[k]); h.appendChild(el); }
+  try { if (f.on('P14') && localStorage.getItem('la_big') === '1') document.documentElement.classList.add('big'); } catch (e) { /* 无痕模式 */ }
   if (f.on('T4')) add('meta', { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' });
   if (!f.on('T5')) {
     add('link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' });
@@ -172,6 +173,8 @@ ol.path small { color: var(--muted); display: block; }
 .case-rename { font: inherit; font-weight: 600; padding: 4px 6px; }
 /* 变量 P7：手机细节。顶部按钮不折行；「问一问」从浮动按钮挪到顶栏；没解锁的步骤可以点，点了说明还差什么 */
 .bar .icon-btn.nw { white-space: nowrap; width: auto; padding: 0 6px; color: var(--accent); }
+/* 变量 P14：大字模式，整页放大约 18% */
+html.big #app { zoom: 1.18; }
 /* 变量 P13：首屏信任点 */
 .trust { gap: 6px 12px; font-size: 12px; color: var(--accent); }
 .trust span::before { content: "✓ "; }
@@ -223,6 +226,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
   <template v-if="ui.drawer">
     <div class="drawer-mask" @click="ui.drawer = false"></div>
     <aside class="drawer">
+      <!-- 变量 P14：大字模式（适老化），存在本机 -->
+      <label v-if="flag('P14')" class="check" id="big-text"><input type="checkbox" :checked="ui.bigText" @change="e => setBigText(e.target.checked)"> 大字模式</label>
       <h3>历史案件</h3>
       <p class="sub">只保存在这台设备的浏览器里。</p>
       <button class="btn" @click="newCase">新建案件</button>
@@ -243,7 +248,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <!-- 变量开关面板：测试期给决策用，逐项关掉看效果（存在本机，刷新生效） -->
       <details id="flag-panel" class="stack">
         <summary class="sub">变量开关（本轮迭代，可逐项关掉对比）</summary>
-        <label v-for="(name, id) in flagList" :key="id" class="check sub"><input type="checkbox" :checked="flag(id)" :disabled="id === 'T1'" @change="e => setFlag(id, e.target.checked)"> {{ id }} {{ name }}</label>
+        <label v-for="(name, id) in flagList" :key="id" class="check sub"><input type="checkbox" :checked="flag(id)" :disabled="id === 'T1' || id === 'P11'" @change="e => setFlag(id, e.target.checked)"> {{ id }} {{ name }}</label>
       </details>
       <div class="drawer-foot">
         <button id="share-app" class="btn plain" @click="shareApp">转发给朋友</button>
@@ -397,7 +402,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
             <textarea id="reply" rows="2" v-model="ui.reply" :placeholder="ui.dictating && ui.dictTarget === 'reply' ? '正在听…' : (st.chat.some(m => m.role === 'user') ? '直接说或打字回答，也可以点上面的选项' : '说说发生了什么，或者直接发合同、聊天截图')" @keydown.enter.exact.prevent="answer()"></textarea>
             <p v-if="ui.dictating && ui.dictTarget === 'reply' && ui.dictPartial" class="sub" style="margin:0 4px">{{ ui.dictPartial }}</p>
             <div class="cbar">
-              <span class="sub chint">{{ ui.busy ? '正在读…' : '零碎的信息直接发，我来整理合并' }}</span>
+              <span class="sub chint">{{ ui.busy ? '正在读…' : '零碎的信息直接发，我来整理合并' }}<template v-if="flag('T10') && st.chat.some(m => m.role === 'user')"> · 回复由 AI 生成</template></span>
               <button id="chat-attach" class="icon-btn lg" :class="{on: ui.attachOpen}" :aria-label="ui.attachOpen ? '收起' : '发送材料'" :title="ui.attachOpen ? '收起' : '拍照、相册、文件'" :disabled="ui.busy" @click="ui.attachOpen = !ui.attachOpen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path v-if="!ui.attachOpen" d="M12 8v8M8 12h8"/><path v-else d="M9 9l6 6M15 9l-6 6"/></svg></button>
               <button v-if="ui.canDictate && !ui.reply.trim()" id="chat-mic" class="icon-btn lg" :class="{on: ui.dictating && ui.dictTarget === 'reply'}" :aria-label="ui.dictating ? '停止语音输入' : '语音输入'" title="语音输入" @click="toggleDictation('reply')"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
               <button v-else id="chat-send" class="icon-btn lg send" aria-label="发送" title="发送" :disabled="ui.busy || !ui.reply.trim()" @click="answer()"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
