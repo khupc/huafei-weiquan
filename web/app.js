@@ -926,12 +926,18 @@
           { title: '提交', note: '选仲裁委，选是否同意调解', rows: [['仲裁委', arbitration.value], ['是否同意调解', '按你的意愿选；同意调解不影响仲裁']] },
         ];
       });
+      // 变量 T9：打包和导出 Word 用的 JSZip 等到第一次导出时再加载，首屏少下载约 28KB（压缩后）
+      function needZip() {
+        if (window.JSZip) return Promise.resolve();
+        return new Promise((ok, no) => { const el = document.createElement('script'); el.src = 'web/vendor/jszip.min.js'; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+      }
       async function copyText(t) {
         try { await navigator.clipboard.writeText(String(t || '')); flash('已复制'); }
         catch (e) { flash('这里不能自动复制，请长按文字选择复制'); }
       }
       // 证据文件按清单顺序命名后打包（01-劳动合同-1.jpg …），线上上传或打印都用这个顺序
       async function saveEvidenceZip() {
+        await needZip();
         const zip = new JSZip(); let n = 0;
         for (const [i, it] of evItems.value.entries()) {
           for (const [j, f] of (files[it.group.group + '|' + it.tag] || []).entries()) {
@@ -1115,6 +1121,7 @@
         return `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="img${n}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="img${n}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
       }
       async function docx(blocks) {
+        await needZip();
         const zip = new JSZip();
         const rels = [];
         let n = 0;
@@ -1295,6 +1302,7 @@
       }
       async function save(filename, blocks) {
         const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        if (dl) await needZip().catch(() => {});
         if (dl && window.JSZip) {
           try { await dl.save({ filename, data: await docx(blocks) }); flash('已交给浏览器保存'); return; }
           catch (e) { if (e && (e.code === 'declined' || e.code === 'rate_limited')) return; }

@@ -1,5 +1,9 @@
 <title>劳动仲裁助手</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<!-- 变量 P11：搜索和分享时显示的标题、简介（百度、QQ、微博等读这几行；微信要接 JS-SDK 才能自定义卡片） -->
+<meta name="description" content="被辞退、欠薪、没签合同？用大白话说说经过，免费算出能要多少钱，自动写好劳动仲裁申请书，告诉你去哪交。">
+<meta property="og:title" content="劳动仲裁助手：算赔偿、写申请书">
+<meta property="og:description" content="说说发生了什么，就能算出能要多少钱、帮你写好仲裁申请书。">
 <script src="web/flags.js"></script>
 <script>
 /* 变量 T4：手机按真实宽度显示（缺这一行时，手机浏览器、微信按 980px 排版再缩小，字很小）。
@@ -1125,7 +1129,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script> -->
 <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script> -->
 <script src="web/vendor/vue.global.prod.js"></script>
-<script src="web/vendor/jszip.min.js"></script>
+<script>/* 变量 T9：JSZip 按需加载；关掉 T9 = 照旧在这里加载 */ if (!LA.flags.on('T9')) document.write('<script src="web/vendor/jszip.min.js"><\/script>');</script>
 <script src="rules/regions.js"></script>
 <script src="rules/minwage-2026.js"></script>
 <script src="rules/cities-2026.js"></script>

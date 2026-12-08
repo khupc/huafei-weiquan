@@ -105,9 +105,14 @@ server {
   # 变量 T6：压缩和缓存（页面脚本约 900KB，压缩后约 260KB，手机流量下首屏快 3 倍左右）；不对外露出测试题集、测试和说明文档
   gzip on; gzip_comp_level 6; gzip_min_length 1024;
   gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+  # 变量 T8：安全响应头（防被别的网站嵌套冒用、防浏览器猜文件类型、外链不带完整网址；麦克风和摄像头只给本站用于录音和拍证据）
+  add_header X-Content-Type-Options nosniff always;
+  add_header X-Frame-Options SAMEORIGIN always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+  add_header Permissions-Policy "microphone=(self), camera=(self), geolocation=()" always;
   location ~ ^/(eval|test)/ { deny all; }
   location ~ \.md\$ { deny all; }
-  location ~ ^/(web|rules|engine)/.*\.js\$ { add_header Cache-Control "public, max-age=3600"; }
+  location ~ ^/(web|rules|engine)/.*\.js\$ { add_header Cache-Control "public, max-age=3600"; add_header X-Content-Type-Options nosniff always; }
   location /api/ {
     proxy_pass http://127.0.0.1:8080;
     proxy_set_header X-Real-IP \$remote_addr;
