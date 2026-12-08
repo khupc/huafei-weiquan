@@ -986,7 +986,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     <template v-if="st.page === 'P9'">
       <section class="card stack">
         <h2>案件时间线</h2>
-        <p class="sub">每收到一份通知，把上面的日期填进来，后面的期限会重新算。工作日只跳过周末，法定节假日调休没算，以通知书为准。</p>
+        <p class="sub">每收到一份通知，把上面的日期填进来，后面的期限会重新算。{{ flag('D6') ? '工作日已按国务院 2026、2027 年放假安排扣掉节假日、算上调休上班日（其他年份只跳过周末），以通知书为准。' : '工作日只跳过周末，法定节假日调休没算，以通知书为准。' }}</p>
         <div class="params">
           <template v-if="['online_then_mail', 'online_then_window', 'online_mail'].includes(route.type)">
             <label class="f">网上提交日期<input type="date" v-model="st.submission.preApplied"></label>

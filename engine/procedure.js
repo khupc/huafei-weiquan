@@ -6,10 +6,25 @@
   const d = s => new Date(s + 'T00:00:00Z');
   const iso = t => new Date(t).toISOString().slice(0, 10);
   const addDays = (s, n) => iso(d(s).getTime() + n * DAY);
-  // 法定节假日调休未计入，只跳过周六周日（页面上注明）
+  // 只跳过周六周日（页面上注明）；变量 D6 打开时，2026、2027 年再扣掉法定节假日、算上调休上班日
+  // 依据：国办发明电 2026 年安排（新华社 2025-11-04）、国办发明电〔2026〕10号（2027 年，中国政府网 2026-11-05）
+  const range = (a, b) => { const out = []; for (let t = d(a).getTime(); t <= d(b).getTime(); t += DAY) out.push(iso(t)); return out; };
+  const HOLIDAYS = new Set([
+    ...range('2026-01-01', '2026-01-03'), ...range('2026-02-15', '2026-02-23'), ...range('2026-04-04', '2026-04-06'), ...range('2026-05-01', '2026-05-05'),
+    ...range('2026-06-19', '2026-06-21'), ...range('2026-09-25', '2026-09-27'), ...range('2026-10-01', '2026-10-07'),
+    ...range('2027-01-01', '2027-01-03'), ...range('2027-02-05', '2027-02-13'), ...range('2027-04-03', '2027-04-05'), ...range('2027-05-01', '2027-05-05'),
+    '2027-06-09', '2027-09-15', ...range('2027-10-01', '2027-10-07'),
+  ]);
+  const MAKEUP = new Set(['2026-01-04', '2026-02-14', '2026-02-28', '2026-05-09', '2026-09-20', '2026-10-10', '2027-01-31', '2027-02-14', '2027-05-08', '2027-09-26', '2027-10-09']);
+  const useHolidays = () => !(root.LA && root.LA.flags) || root.LA.flags.on('D6');
+  function isWorkday(t) {
+    const s = iso(t), w = new Date(t).getUTCDay();
+    if (useHolidays()) { if (HOLIDAYS.has(s)) return false; if (MAKEUP.has(s)) return true; }
+    return w !== 0 && w !== 6;
+  }
   function addWorkdays(s, n) {
     let t = d(s).getTime(), left = n;
-    while (left > 0) { t += DAY; const w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) left--; }
+    while (left > 0) { t += DAY; if (isWorkday(t)) left--; }
     return iso(t);
   }
 
@@ -128,7 +143,7 @@
   function shiftWorkdays(s, n) {
     if (n >= 0) return addWorkdays(s, n);
     let t = d(s).getTime(), left = -n;
-    while (left > 0) { t -= DAY; const w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) left--; }
+    while (left > 0) { t -= DAY; if (isWorkday(t)) left--; }
     return iso(t);
   }
 

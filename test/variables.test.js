@@ -78,3 +78,11 @@ test('P18 按月数开的价只记月数，用户自己想要的不算', () => {
   assert.strictEqual(F.keywordExtract('我想要三个月补偿', '2026-12-08').company_offer_months, undefined);
   assert.strictEqual(F.keywordExtract('公司给我5万补偿', '2026-12-08').company_offer, 50000);
 });
+
+test('D6 工作日按国务院放假安排扣节假日、算调休上班日', () => {
+  const P = require('../engine/procedure.js');
+  assert.strictEqual(P.addWorkdays('2026-09-28', 5), '2026-10-10');   // 国庆 10-01–07 放假，10-10 周六上班
+  assert.strictEqual(P.addWorkdays('2027-02-03', 5), '2027-02-17');   // 春节 02-05–13，02-14 周日上班
+  assert.strictEqual(P.shiftWorkdays('2026-10-12', -3), '2026-10-08');
+  assert.strictEqual(P.addWorkdays('2025-12-01', 5), '2025-12-08');   // 2025 年没有数据，只跳周末
+});
