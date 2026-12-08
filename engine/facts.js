@@ -280,18 +280,25 @@
       if (/(已经|已)签了?|签过了|签了字/.test(t) && /协议|离职申请|协商解除/.test(t) && !/还没签|没签/.test(t)) out.signed_exit_doc = 'yes';
     }
 
+    // 变量 P25：关键词版补识别「公司书面通知解除」「以…为由解除合同」「没有提前 30 天」「通知过我签合同我没签」（模型用不了时的兜底）
+    const p25 = !(root.LA && root.LA.flags) || root.LA.flags.on('P25');
+    if (p25 && !out.separation && /(公司|单位|老板|领导)[^。]{0,40}(解除|解聘|开除)|解除通知|发了?解除|通知解除/.test(t) && !/(?<!通知|告诉|让|叫|跟|说)我[^，。]{0,16}解除/.test(t)) out.separation = 'company_terminated';
+    if (p25 && !out.separation && /我[^。]{0,16}为由[^。]{0,4}解除/.test(t)) out.separation = 'resigned';   // 「我以公司欠薪为由解除」是劳动者解除
     if (out.separation === 'company_terminated') {
+      if (p25 && /没有?提前\s*(30|三十)\s*天|没提前\s*(30|三十)\s*天/.test(t)) out.notice_30days = 'no';
+      else if (p25 && /提前\s*(30|三十)\s*天[^，。]{0,6}(书面)?通知/.test(t)) out.notice_30days = 'yes';
       if (/口头|当面|电话/.test(t)) out.termination_form = 'oral';
       else if (/微信|短信|消息/.test(t) && /通知|说/.test(t)) out.termination_form = 'chat';
       else if (/书面|通知书|解除通知/.test(t)) out.termination_form = 'written';
       if (/没.{0,4}理由|无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t)) out.termination_reason = 'none';
       else if (/违纪|违反.*制度/.test(t)) out.termination_reason = 'misconduct';
-      else if (/不胜任|业绩不达标/.test(t)) out.termination_reason = 'incompetence';
+      else if (/不胜任|业绩不达标/.test(t) || (p25 && /不能胜任/.test(t))) out.termination_reason = 'incompetence';
       else if (/裁员|经营困难/.test(t)) out.termination_reason = 'layoff';
     }
 
     if (/没签.{0,3}合同|没有.{0,2}合同|未签.{0,3}合同|没订.{0,3}合同|合同[^，。]{0,3}没签/.test(t)) out.signed_contract = 'no';
     else if (/补签/.test(t)) out.signed_contract = 'later';
+    else if (p25 && /(通知|让|要|叫)[^，。]{0,4}我?签[^，。]{0,2}合同/.test(t) && /我[^。]{0,10}(一直)?(没签|不签|没有签)/.test(t)) { out.signed_contract = 'no'; out.refused_to_sign = 'yes'; }
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
 
     if (/欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/.test(t)) {

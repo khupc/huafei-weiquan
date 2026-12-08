@@ -790,7 +790,9 @@
         for (const c of analysis.value.claims) if (c.calc && c.calc.amount > 0 && heardClaim(c) && !E.conflicts([...cs.map(x => x.id), c.id]).length) cs.push(c);
         if (!cs.length) return null;
         const heard = pendingKeys.value.map(k => (F.SLOTS[k] ? F.SLOTS[k].label.replace(/（元）/, '') : k) + ' ' + (/^\d+(\.\d+)?$/.test(String(st.facts[k])) ? E.yuan(+st.facts[k]) + ' 元' : st.facts[k])).join('、');
-        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard };
+        // 变量 P26：月薪高、当地社平工资又没数时，提醒可能封顶（3 倍社平、最多 12 年），粗估可能偏高
+        const capWarn = flagOn('P26') && +st.facts.monthly_wage >= 20000 && cs.some(c => (c.calc.notes || []).some(n => /未核对高收入封顶/.test(n)));
+        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard, capWarn };
       });
       // 变量 P4：分析页顶部的一句话结论（都由代码从已有结果拼出来，不调用模型）
       const answerSplit = computed(() => ['基本稳', '需补证', '有争议'].filter(k => totals.value[k]).map(k => `${k} ${E.yuan(totals.value[k])} 元`).join(' · '));

@@ -92,3 +92,15 @@ test('关键词识别不把年份当月薪、不收不存在的日期（第 29 �
   assert.strictEqual(F.keywordExtract('月薪一万二，2099年入职', '2026-12-08').monthly_wage, 12000);
   assert.strictEqual(F.keywordExtract('在深圳，2020年13月入职', '2026-12-08').start_date, undefined);
 });
+
+test('P25 关键词兜底补识别书面解除、30 天通知、拒签，且不把劳动者解除当成公司解除', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-08');
+  assert.strictEqual(k('公司书面通知说我业绩不达标，当天就解除合同，没有提前30天通知').separation, 'company_terminated');
+  assert.strictEqual(k('公司书面通知说我业绩不达标，当天就解除合同，没有提前30天通知').notice_30days, 'no');
+  assert.strictEqual(k('我以公司拖欠工资为由提出解除劳动合同').separation, 'resigned');
+  assert.strictEqual(k('我自己提出解除合同').separation, undefined);
+  assert.strictEqual(k('公司书面通知过我签合同，我嫌条件不好一直没签').refused_to_sign, 'yes');
+  const C = require('../eval/cases.json').cases;
+  for (const c of C) { const x = k(c.narrative); for (const f of ['separation', 'termination_reason', 'termination_form', 'signed_contract', 'refused_to_sign', 'notice_30days']) if (x[f] !== undefined && c.facts[f] !== undefined) assert.strictEqual(x[f], c.facts[f], c.id + ' ' + f); }
+});
