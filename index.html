@@ -172,6 +172,9 @@ ol.path small { color: var(--muted); display: block; }
 .case-rename { font: inherit; font-weight: 600; padding: 4px 6px; }
 /* 变量 P7：手机细节。顶部按钮不折行；「问一问」从浮动按钮挪到顶栏；没解锁的步骤可以点，点了说明还差什么 */
 .bar .icon-btn.nw { white-space: nowrap; width: auto; padding: 0 6px; color: var(--accent); }
+/* 变量 P13：首屏信任点 */
+.trust { gap: 6px 12px; font-size: 12px; color: var(--accent); }
+.trust span::before { content: "✓ "; }
 /* 变量 P8：申请书里的选填项默认收起 */
 details.opt-fold > summary { cursor: pointer; color: var(--accent); font-size: 14px; padding: 4px 0; }
 .steps button.locked { color: var(--muted); opacity: .55; }
@@ -380,6 +383,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           </div>
         </template>
         <div v-if="!st.chat.some(m => m.role === 'user')" class="stack">
+          <!-- 变量 P13：首屏信任点（C 端用户第一眼最关心：要不要钱、要不要注册、信息去哪了） -->
+          <div v-if="flag('P13')" id="trust-row" class="row trust"><span>免费</span><span>不用注册</span><span>说完就算出能要多少</span><span>记录默认只存本机</span></div>
           <div class="row"><button v-for="k in examples" :key="k" class="chip" @click="useExample(k)">{{ k }}</button><button class="chip" @click="fillSample">填入示例</button></div>
           <p class="disclaimer">AI 生成内容，仅供参考，不构成法律意见。<br>你发的内容交给 AI 整理，记录只存在这台设备上，可随时删除。<a href="#" id="privacy-link" @click.prevent="ui.privacyOpen = true">隐私说明</a><br><span class="model">模型：{{ model.status }}</span><template v-if="flag('T3')"><br><span class="model">{{ modelFiling }}</span></template></p>
         </div>
@@ -435,6 +440,15 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <p class="sub"><b>建议：</b>{{ r.next }}</p>
       </section>
       <!-- 各项请求卡片已经写了补偿类型；只有「一般没有补偿」时单独说明原因 -->
+      <!-- 变量 P12：口头或聊天里被辞退时，先固定「公司先提出」的证据（经验贴和 AI 劳动法助手里最常见的提醒） -->
+      <section v-if="flag('P12') && st.facts.separation === 'company_terminated' && ['oral', 'chat'].includes(st.facts.termination_form)" id="oral-dismissal" class="card stack">
+        <h3>{{ st.facts.termination_form === 'oral' ? '口头' : '聊天里' }}被辞退，先做这几件事</h3>
+        <ul class="sub">
+          <li>发微信或短信问 HR 或主管：「请问公司是要和我解除劳动合同吗？理由是什么？」回复截图保存。这是证明「公司先提出」最常用的办法</li>
+          <li>还没拿到书面通知、公司也没明确不让进门的，照常上班打卡或在工作群报到，留下记录，别自己不去了，免得被说成旷工、自动离职</li>
+          <li>别签「个人原因离职」「协商解除」这类文件</li>
+        </ul>
+      </section>
       <!-- 变量 P9：还在职、公司欠薪时，提醒先书面被迫解除再走（第 38、46 条），避免口头辞职丢掉经济补偿 -->
       <section v-if="flag('P9') && st.facts.wages_owed === 'yes' && (!st.facts.separation || st.facts.separation === 'still_employed')" id="before-quit" class="card stack">
         <h3>还没走？先别口头辞职</h3>
