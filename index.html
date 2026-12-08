@@ -302,7 +302,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     </section>
     <!-- 材料里新读到的日期、金额：确认后才参与计算（不再跳到测算页） -->
     <section v-if="st.page !== 'P1' && pendingKeys.length" class="card stack ask" id="pending-bar">
-      <h3>材料里读到新的数字，请核对</h3>
+      <h3>{{ flag('P20') && pendingKeys.every(k => /对话|你说的/.test(st.sources[k] || '')) ? '你说的这些数字，请核对' : '材料里读到新的数字，请核对' }}</h3>
       <p class="sub">{{ pendingKeys.map(k => (F.SLOTS[k] || F.PARAM_SLOTS[k]).label + '：' + display(k, st.facts[k])).join('；') }}。确认后才用来算金额。</p>
       <div class="row"><button id="confirm-params" class="btn grow" @click="confirmParams">核对无误，确认</button><button class="btn plain" @click="go('P1')">不对，去改</button></div>
     </section>
