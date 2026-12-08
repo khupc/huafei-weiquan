@@ -112,4 +112,8 @@ test('P27 区县名认城市，会撞名的不收', () => {
   assert.strictEqual(F.cityAlias('顺德一家家具厂'), '佛山');
   assert.strictEqual(F.cityAlias('南京鼓楼区'), null);
   assert.strictEqual(F.cityAlias('在福田汽车上班'), null);
+  assert.strictEqual(F.cityText('在中山大学当行政'), '在当行政');
+  assert.doesNotMatch(F.cityText('广州北京路'), /北京/);
+  assert.doesNotMatch(F.cityText('在阿里上班'), /阿里/);
+  assert.match(F.cityText('西藏阿里地区'), /阿里/);
 });

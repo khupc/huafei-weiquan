@@ -456,7 +456,16 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
     return null;
   }
 
-  const api = { cityAlias, restate, RISK_GROUP, SLOT_SCHEMA, extractPrompt, derive, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
+  // 同属变量 P27：认城市前先去掉会误认的说法：「北京路」「延安路」这类路名，「中山大学」「吉林大学」「阿里巴巴」「大理石」；
+  // 单说「阿里」多半是阿里巴巴，没提西藏的不当阿里地区
+  function cityText(text) {
+    if (root.LA && root.LA.flags && !root.LA.flags.on('P27')) return text;
+    let t = String(text).replace(/[\u4e00-\u9fa5]{2}(?:东|西|南|北|中)?(?:路|大街|大道)/g, '').replace(/中山大学|中山医院|吉林大学|阿里巴巴|阿里云|大理石/g, '');
+    if (!/西藏|阿里地区/.test(t)) t = t.replace(/阿里/g, '');
+    return t;
+  }
+
+  const api = { cityText, cityAlias, restate, RISK_GROUP, SLOT_SCHEMA, extractPrompt, derive, SLOTS, PARAM_SLOTS, ORDER, neededSlots, nextSlot, progress, keywordExtract, addMonths, isFilled };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { facts: api });
 })(this);

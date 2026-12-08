@@ -114,6 +114,7 @@
   const CITY_NAMES = G.PROVINCES.flatMap(p => p.cities).sort((a, b) => b.length - a.length);
   const short = c => c.replace(/(市|地区|盟|林区)$/, '').replace(/(土家族|苗族|藏族|羌族|彝族|朝鲜族|蒙古族|哈尼族|壮族|傣族|白族|景颇族|傈僳族|布依族|侗族|回族|柯尔克孜|哈萨克|蒙古|自治州|自治)+$/, '');
   function findCity(text) {
+    if (F.cityText) text = F.cityText(text);
     // 变量 P27：区县名认城市（F.cityAlias）。直接说了地级市的以地级市为准；只匹配到「朝阳」且有「朝阳区」这类区名时用区名对应的城市
     const alias = F.cityAlias ? F.cityAlias(text) : null;
     if (alias) { const named = CITY_NAMES.find(c => text.includes(c) && !(c === '朝阳' && /朝阳区/.test(text))); return named || alias; }
