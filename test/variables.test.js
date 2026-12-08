@@ -63,3 +63,10 @@ test('D5 上一版最低工资：解除日在调整前按当时标准，广东�
   assert.strictEqual(R.standardsFor('梅州', '2026-05-01').min_wage, 1750);
   assert.strictEqual(R.standardsFor('梅州', '2026-09-01').min_wage, 2040);
 });
+
+test('D1 重庆新标准已对上官方文号和区县名单，不标待核', () => {
+  const { R, M } = fresh();
+  M.apply(R);
+  assert.strictEqual(R.standardsFor('重庆', '2026-12-05').min_wage, 2500);
+  assert.doesNotMatch(R.standardsFor('重庆', '2026-12-05').origin.min_wage, /待核/);
+});
