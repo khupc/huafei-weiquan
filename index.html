@@ -249,6 +249,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <!-- 变量开关面板：测试期给决策用，逐项关掉看效果（存在本机，刷新生效） -->
       <details id="flag-panel" class="stack">
         <summary class="sub">变量开关（本轮迭代，可逐项关掉对比）</summary>
+        <div class="row"><button class="btn plain" @click="setAllFlags(false)">全部关掉（看改动前）</button><button class="btn plain" @click="setAllFlags(true)">全部打开</button></div>
         <label v-for="(name, id) in flagList" :key="id" class="check sub"><input type="checkbox" :checked="flag(id)" :disabled="id === 'T1' || id === 'P11'" @change="e => setFlag(id, e.target.checked)"> {{ id }} {{ name }}</label>
       </details>
       <div class="drawer-foot">
