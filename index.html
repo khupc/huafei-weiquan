@@ -98,10 +98,10 @@ label.f { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .composer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 4; }
 .composer .inner { max-width: 560px; margin: 0 auto; display: grid; gap: 10px; }
-.cbox { border: 1px solid var(--line); border-radius: 20px; background: var(--bg); padding: 10px 10px 6px; display: grid; gap: 4px; }
+.cbox { border: 1px solid var(--line); border-radius: 20px; background: var(--bg); padding: 10px 10px 6px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .cbox textarea { border: 0; background: transparent; resize: none; min-height: 44px; padding: 2px 4px; outline: none; font: inherit; color: var(--ink); }
 .cbar { display: flex; align-items: center; gap: 4px; }
-.chint { flex: 1; margin: 0 4px; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chint { flex: 1; min-width: 0; margin: 0 4px; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .icon-btn.lg { width: 36px; height: 36px; border-radius: 999px; }
 .icon-btn.lg svg { width: 22px; height: 22px; }
 .icon-btn.on { color: var(--accent); background: var(--accent-soft); }
@@ -402,7 +402,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
             <textarea id="reply" rows="2" v-model="ui.reply" :placeholder="ui.dictating && ui.dictTarget === 'reply' ? '正在听…' : (st.chat.some(m => m.role === 'user') ? '直接说或打字回答，也可以点上面的选项' : '说说发生了什么，或者直接发合同、聊天截图')" @keydown.enter.exact.prevent="answer()"></textarea>
             <p v-if="ui.dictating && ui.dictTarget === 'reply' && ui.dictPartial" class="sub" style="margin:0 4px">{{ ui.dictPartial }}</p>
             <div class="cbar">
-              <span class="sub chint">{{ ui.busy ? '正在读…' : '零碎的信息直接发，我来整理合并' }}<template v-if="flag('T10') && st.chat.some(m => m.role === 'user')"> · 回复由 AI 生成</template></span>
+              <span class="sub chint"><template v-if="flag('T10') && st.chat.some(m => m.role === 'user')">回复由 AI 生成 · </template>{{ ui.busy ? '正在读…' : '零碎的信息直接发，我来整理合并' }}</span>
               <button id="chat-attach" class="icon-btn lg" :class="{on: ui.attachOpen}" :aria-label="ui.attachOpen ? '收起' : '发送材料'" :title="ui.attachOpen ? '收起' : '拍照、相册、文件'" :disabled="ui.busy" @click="ui.attachOpen = !ui.attachOpen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path v-if="!ui.attachOpen" d="M12 8v8M8 12h8"/><path v-else d="M9 9l6 6M15 9l-6 6"/></svg></button>
               <button v-if="ui.canDictate && !ui.reply.trim()" id="chat-mic" class="icon-btn lg" :class="{on: ui.dictating && ui.dictTarget === 'reply'}" :aria-label="ui.dictating ? '停止语音输入' : '语音输入'" title="语音输入" @click="toggleDictation('reply')"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
               <button v-else id="chat-send" class="icon-btn lg send" aria-label="发送" title="发送" :disabled="ui.busy || !ui.reply.trim()" @click="answer()"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
