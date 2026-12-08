@@ -244,7 +244,7 @@
     const issues = [];
     const N = '(\\d+|[一二两三四五六七八九十半]+)';
 
-    const wage = t.match(/(?:月薪|工资|月工资|每月|一个月)[^\d]{0,4}(\d+(?:\.\d+)?)(万|千|k|K)?/);
+    const wage = t.match(/(?:月薪|工资|月工资|每月|一个月)[^\d一二两三四五六七八九十万千]{0,4}(\d+(?:\.\d+)?)(万|千|k|K)?/);   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
     if (wage) {
       let v = parseFloat(wage[1]);
       if (wage[2] === '万') v *= 10000; else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;
@@ -311,7 +311,7 @@
     // 「去年3月」「今年2月」换成具体年份再找日期
     const yNow = +(today || new Date().toISOString()).slice(0, 4);
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/g, (m, w, mo) => `${yNow - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
-    const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10) }));
+    const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31))).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10) }));
     const startHit = found.find(x => /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/.test(x.after));
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
     const startD = startHit || (found.length ? found[0] : null);

@@ -86,3 +86,9 @@ test('D6 工作日按国务院放假安排扣节假日、算调休上班日', ()
   assert.strictEqual(P.shiftWorkdays('2026-10-12', -3), '2026-10-08');
   assert.strictEqual(P.addWorkdays('2025-12-01', 5), '2025-12-08');   // 2025 年没有数据，只跳周末
 });
+
+test('关键词识别不把年份当月薪、不收不存在的日期（第 29 轮修）', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('月薪一万二，2099年入职', '2026-12-08').monthly_wage, 12000);
+  assert.strictEqual(F.keywordExtract('在深圳，2020年13月入职', '2026-12-08').start_date, undefined);
+});
