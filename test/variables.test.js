@@ -52,3 +52,14 @@ test('D1 已找到官方原文的省份不标待核，其余新标准仍标待�
   assert.doesNotMatch(R.standardsFor('拉萨', '2026-12-05').origin.min_wage, /待核/);
   assert.match(R.standardsFor('合肥', '2026-12-05').origin.min_wage, /待核/);
 });
+
+test('D5 上一版最低工资：解除日在调整前按当时标准，广东四类对应正确', () => {
+  const { R, M } = fresh();
+  M.apply(R);
+  assert.strictEqual(R.standardsFor('苏州', '2025-12-20').min_wage, 2490);
+  assert.strictEqual(R.standardsFor('苏州', '2026-01-01').min_wage, 2660);
+  assert.strictEqual(R.standardsFor('深圳', '2026-05-01').min_wage, 2520);
+  assert.strictEqual(R.standardsFor('江门', '2026-05-01').min_wage, 1850);
+  assert.strictEqual(R.standardsFor('梅州', '2026-05-01').min_wage, 1750);
+  assert.strictEqual(R.standardsFor('梅州', '2026-09-01').min_wage, 2040);
+});
