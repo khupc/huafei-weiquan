@@ -216,6 +216,11 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <template v-if="ui.cases.length > 1">
         <button class="btn plain" @click="ui.delId = 'all'">清空全部历史案件</button>
       </template>
+      <!-- 变量开关面板：测试期给决策用，逐项关掉看效果（存在本机，刷新生效） -->
+      <details id="flag-panel" class="stack">
+        <summary class="sub">变量开关（本轮迭代，可逐项关掉对比）</summary>
+        <label v-for="(name, id) in flagList" :key="id" class="check sub"><input type="checkbox" :checked="flag(id)" :disabled="id === 'T1'" @change="e => setFlag(id, e.target.checked)"> {{ id }} {{ name }}</label>
+      </details>
       <div class="drawer-foot">
         <button id="share-app" class="btn plain" @click="shareApp">转发给朋友</button>
         <button id="privacy-open" class="btn plain" @click="ui.privacyOpen = true; ui.drawer = false">隐私说明</button>
@@ -295,6 +300,12 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <div class="row"><span class="sub grow">已了解 {{ prog.done }} / {{ prog.total }} 项事实</span><button class="btn plain" @click="toAnalysis">先看分析 →</button></div>
         <div class="progress"><i :style="{width: (prog.done / prog.total * 100) + '%'}"></i></div>
       </section>
+      <!-- 变量 P1：对话中途就给粗估，不用等问完 -->
+      <section v-if="flag('P1') && chatEstimate" class="card stack" id="chat-estimate">
+        <b>按你目前说的，粗估约 {{ E.yuan(chatEstimate.total) }} 元</b>
+        <span class="sub">{{ chatEstimate.parts }}。<template v-if="chatEstimate.heard">用的是我听到的：{{ chatEstimate.heard }}，不对直接说。</template>{{ prog.done < prog.total ? '还有几个问题会影响结果，答完更准。' : '' }}这是可主张的数，不等于最终拿到的。</span>
+        <details><summary class="sub">怎么算的</summary><div v-for="f in chatEstimate.formulas" :key="f" class="formula">{{ f }}</div></details>
+      </section>
       <section class="chat">
         <template v-for="(m, i) in st.chat" :key="i">
           <div class="msg" :class="m.role">{{ m.text }}
@@ -349,7 +360,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         </template>
         <div v-if="!st.chat.some(m => m.role === 'user')" class="stack">
           <div class="row"><button v-for="k in examples" :key="k" class="chip" @click="useExample(k)">{{ k }}</button><button class="chip" @click="fillSample">填入示例</button></div>
-          <p class="disclaimer">AI 生成内容，仅供参考，不构成法律意见。<br>你发的内容交给 AI 整理，记录只存在这台设备上，可随时删除。<a href="#" id="privacy-link" @click.prevent="ui.privacyOpen = true">隐私说明</a><br><span class="model">模型：{{ model.status }}</span></p>
+          <p class="disclaimer">AI 生成内容，仅供参考，不构成法律意见。<br>你发的内容交给 AI 整理，记录只存在这台设备上，可随时删除。<a href="#" id="privacy-link" @click.prevent="ui.privacyOpen = true">隐私说明</a><br><span class="model">模型：{{ model.status }}</span><template v-if="flag('T3')"><br><span class="model">{{ modelFiling }}</span></template></p>
         </div>
         <div v-if="ui.busy" class="thinking">{{ ui.busyText || '正在读你说的话…（用 Claude 时约几秒）' }}</div>
         <div id="chat-end"></div>
@@ -379,11 +390,23 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     <!-- P2 法律分析与诉求选择 -->
     <template v-if="st.page === 'P2'">
       <!-- ① 能不能申请：结论放最前，判断由代码给出 -->
-      <section class="card stack" id="eligibility">
-        <h2>{{ { ok: '可以申请劳动仲裁', risk: '可以申请，但有几点要注意', route: '部分事项不走仲裁' }[eligible.level] }}</h2>
+      <!-- 变量 P4：答案先行。一句话结论 + 金额 + 下一步放最上面，下面的判断依据默认收起 -->
+      <section v-if="flag('P4')" class="card stack" id="answer">
+        <span class="eyebrow">结论 · {{ st.facts.city }}</span>
+        <div v-if="!st.selected.length" class="sub">在下面勾选要主张的项目，这里显示合计。</div>
+        <div v-else-if="pendingKeys.length" class="sub">有参数待确认，确认后显示金额。</div>
+        <div v-else-if="totals.total" class="big">{{ E.yuan(totals.total) }} <small style="font-size:16px">元</small></div>
+        <div v-else-if="totals.floor" class="big">至少 {{ E.yuan(totals.floor) }} <small style="font-size:16px">元</small></div>
+        <p class="sub" v-if="st.selected.length && !pendingKeys.length && totals.total">{{ answerSplit }}</p>
+        <ul class="stack" style="margin:0;padding-left:1.2em"><li v-for="t in answerLines" :key="t">{{ t }}</li></ul>
+        <div class="row"><button class="btn grow" @click="go('P5')">去准备提交材料 →</button><button v-if="flag('P2') && totals.total && !pendingKeys.length" id="share-card" class="btn ghost" @click="shareCard">生成分享图</button></div>
+      </section>
+      <component :is="flag('P4') ? 'details' : 'section'" class="card stack" id="eligibility">
+        <summary v-if="flag('P4')"><b>{{ { ok: '可以申请劳动仲裁', risk: '可以申请，但有几点要注意', route: '部分事项不走仲裁' }[eligible.level] }}</b><span class="sub">（展开看 {{ eligible.items.length }} 项判断）</span></summary>
+        <h2 v-else>{{ { ok: '可以申请劳动仲裁', risk: '可以申请，但有几点要注意', route: '部分事项不走仲裁' }[eligible.level] }}</h2>
         <div v-for="i in eligible.items" :key="i.label" class="calc-line"><b :class="{ ok: 'ok', risk: 'need', route: 'no', info: 'partial' }[i.status]">{{ { ok: '✓', risk: '!', route: '→', info: '·' }[i.status] }} {{ i.label }}</b><span class="formula">{{ i.note }}</span></div>
         <p class="sub">劳动仲裁不收费，也不是必须先调解，可以直接申请（调解仲裁法第 5、53 条）。</p>
-      </section>
+      </component>
       <!-- 时效（含超过一年的提示）在上面「能不能申请」里已经写了，不再重复 -->
       <section v-for="r in analysis.routes" :key="r.id" class="card stack route">
         <h3>{{ r.title }}：需要单独处理 <span class="pending">{{ r.review }}</span></h3>
@@ -488,7 +511,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <section class="card stack">
         <span class="eyebrow">预计可主张总额 · {{ st.facts.city }}</span>
         <div v-if="pendingKeys.length" class="sub">有参数待确认，确认后显示金额。</div>
-        <div v-else-if="totals.total" class="big">{{ E.yuan(totals.total) }} <small style="font-size:16px">元</small></div>
+        <div v-else-if="totals.total && !flag('P4')" class="big">{{ E.yuan(totals.total) }} <small style="font-size:16px">元</small></div>
         <!-- 算不出的不当 0：说清还差什么，能保底的按当地最低工资给「至少」的数，并就地补上 -->
         <div v-if="!pendingKeys.length && totals.lacking.length" class="stack" id="lacking">
           <b>{{ totals.total ? '另有 ' + totals.lacking.length + ' 项还算不出：' : '还算不出准确金额，不是 0：' }}{{ totals.lacking.map(l => l.title + '（缺' + l.lack.join('、') + '）').join('；') }}</b>
@@ -513,6 +536,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <button v-else-if="risksStale && record.user_words.length" class="btn ghost" @click="checkRisks">检查前后说法有没有矛盾</button>
         <p class="sub">期限和证据档位由代码算；「前后说法对不上」由 AI 找，两处原话都来自你说过的话或上传的材料。</p>
       </section>
+      <component :is="flag('P4') ? 'details' : 'div'" class="stack" :class="{ card: flag('P4') }" id="more-analysis">
+      <summary v-if="flag('P4')"><b>更多分析：每项还差什么、对方可能怎么说、维权路径</b></summary>
       <section class="card stack">
         <div class="tabs">
           <button :class="{on: ui.tab === 'detail'}" @click="ui.tab = 'detail'">请求明细</button>
@@ -544,6 +569,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         </div>
         <p class="sub">看到这些想起什么，不用一条条对应，在「准备材料」页直接说就行，我会重新分析。</p>
       </section>
+      </component>
       <!-- 协商和调解：只做提示，不展开（步骤设计第 3 步） -->
       <details class="card stack" id="nego-fold">
         <summary><b>还想先和公司谈，或者先调解？</b></summary>
@@ -831,7 +857,9 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <div class="row"><button class="chip" :class="{on: st.facts.city_level === 'yes'}" @click="editFact('city_level', 'yes')">是</button><button class="chip" :class="{on: st.facts.city_level === 'no'}" @click="editFact('city_level', 'no')">不是</button></div>
         </div>
         <p v-if="appFormat.triage_skip_note && st.facts.district && !triageOn" class="sub">{{ appFormat.triage_skip_note }}</p>
-        <p v-if="appFormat.jurisdiction" class="sub">{{ appFormat.jurisdiction }}</p>
+        <!-- 变量 P3：分工规则长，默认收起，先给结论（交到哪） -->
+        <details v-if="appFormat.jurisdiction && flag('P3')" id="jur-fold"><summary class="sub">为什么是这里：{{ st.facts.city }}市、区仲裁委怎么分工</summary><p class="sub">{{ appFormat.jurisdiction }}</p></details>
+        <p v-else-if="appFormat.jurisdiction" class="sub">{{ appFormat.jurisdiction }}</p>
         <p><b>{{ appFormat.institution && appFormat.institution.name || arbitration }}</b></p>
         <template v-if="institution">
           <p class="sub">窗口：{{ institution.address }}<template v-if="institution.phone"><br>电话：{{ institution.phone }}</template><template v-if="institution.hours"><br>办公时间（法定工作日）：{{ institution.hours }}</template><template v-if="!institution.phone"><br>电话和办公时间还没核实，请拨打 {{ appFormat.hotline || '12333' }} 查询。</template><template v-else-if="!institution.hours"><br>官方页面没列接待时间，去之前先打电话问。</template></p>
@@ -1041,6 +1069,14 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     </section>
   </main>
   <datalist id="city-options"><option v-for="c in allCities" :value="c.city"></option></datalist>
+  <template v-if="ui.shareImg">
+    <div class="drawer-mask" @click="ui.shareImg = ''"></div>
+    <div class="card stack" id="share-pop" style="position:fixed;left:12px;right:12px;top:6vh;max-height:88vh;overflow:auto;z-index:22">
+      <b>分享图已生成</b><span class="sub">手机上长按图片保存，或用上面的下载。图里没有姓名、公司和电话。</span>
+      <img :src="ui.shareImg" alt="测算结果分享图" style="width:100%;border-radius:8px">
+      <button class="btn ghost" @click="ui.shareImg = ''">关闭</button>
+    </div>
+  </template>
   <button v-if="!ui.qaOpen && !ui.drawer" class="btn fab" :class="{ 'fab-up': st.page === 'P1' }" id="qa-open" @click="ui.qaOpen = true">问一问</button>
   <div v-if="ui.qaOpen" class="drawer-mask" @click="ui.qaOpen = false"></div>
   <section v-if="ui.qaOpen" class="sheet" id="qa">
@@ -1058,8 +1094,11 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
   <div v-if="ui.toast" class="toast">{{ ui.toast }}</div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<!-- 变量 T1：Vue、JSZip 用仓库内文件（web/vendor/），不依赖境外 CDN。撤回：换回下面注释里的两行 cdnjs 地址 -->
+<!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script> -->
+<!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script> -->
+<script src="web/vendor/vue.global.prod.js"></script>
+<script src="web/vendor/jszip.min.js"></script>
 <script src="web/flags.js"></script>
 <script src="rules/regions.js"></script>
 <script src="rules/minwage-2026.js"></script>
@@ -1071,8 +1110,10 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 <script src="engine/flow.js"></script>
 <script src="engine/procedure.js"></script>
 <script src="engine/assist.js"></script>
-<script>window.LA_API_BASE = ''; /* 部署到自己的服务器时填后端地址，同域名下填 '/api'；留空则不出现「保存到云端」 */</script>
+<script>window.LA_MODEL_FILING = ''; /* 变量 T3：生成式 AI 服务上线编号（向属地网信办登记后填，如「粤网信算备……」），页面按规定公示所用模型和编号 */
+window.LA_API_BASE = ''; /* 部署到自己的服务器时填后端地址，同域名下填 '/api'；留空则不出现「保存到云端」 */</script>
 <script src="web/model.js"></script>
 <script src="web/audio.js"></script>
 <script src="web/sync.js"></script>
+<script src="web/share.js"></script>
 <script src="web/app.js"></script>

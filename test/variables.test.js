@@ -1,0 +1,46 @@
+// 2026-12 自主迭代的数据变量（D1–D3）：开了之后地区表有值，不开时 regions.js 原样
+const test = require('node:test');
+const assert = require('node:assert');
+
+function fresh() {
+  for (const k of Object.keys(require.cache)) if (/rules[\\/](regions|minwage-2026|cities-2026)\.js$/.test(k)) delete require.cache[k];
+  return { R: require('../rules/regions.js'), M: require('../rules/minwage-2026.js'), C: require('../rules/cities-2026.js') };
+}
+
+test('D1 最低工资：按解除日取当时有效的标准', () => {
+  const { R, M } = fresh();
+  M.apply(R);
+  assert.strictEqual(R.standardsFor('成都', '2026-11-30').min_wage, 2330);
+  assert.strictEqual(R.standardsFor('成都', '2026-12-01').min_wage, 2500);
+  assert.strictEqual(R.standardsFor('深圳', '2026-10-01').min_wage, 2700);
+  assert.strictEqual(R.standardsFor('东莞', '2026-10-01').min_wage, 2300);
+  assert.strictEqual(R.standardsFor('苏州', '2026-06-01').min_wage, 2660);
+});
+
+test('D1 没核到市区档的城市用本省最低一档，并写明可能更高', () => {
+  const { R, M } = fresh();
+  M.apply(R);
+  const s = R.standardsFor('徐州', '2026-06-01');
+  assert.strictEqual(s.min_wage, 2180);
+  assert.match(s.min_wage_tier, /可能更高/);
+});
+
+test('D1 不开时省会以外仍为空', () => {
+  const { R } = fresh();
+  assert.strictEqual(R.standardsFor('徐州', '2026-06-01').min_wage, null);
+});
+
+test('D2 地级市管辖写进 application_format，不覆盖已核城市', () => {
+  const { R, C } = fresh();
+  const before = R.standardsFor('杭州', '2026-06-01').application_format.jurisdiction;
+  C.apply(R);
+  assert.match(R.standardsFor('温州', '2026-06-01').application_format.jurisdiction, /浙劳人仲〔2015〕7号/);
+  assert.strictEqual(R.standardsFor('杭州', '2026-06-01').application_format.jurisdiction, before);
+});
+
+test('D3 四川其他市州用成都的提交路线', () => {
+  const { R, C } = fresh();
+  assert.ok(R.routeOf(R.standardsFor('绵阳', '2026-06-01').application_format).unverified);
+  C.applySichuan(R);
+  assert.strictEqual(R.routeOf(R.standardsFor('绵阳', '2026-06-01').application_format).type, 'online_then_window');
+});

@@ -189,7 +189,9 @@
   createApp({
     setup() {
       const st = reactive(blankCase());
-      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, addClaims: {}, outlineBusy: false, docBusy: '', privacyOpen: false, cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
+      // 变量开关（web/flags.js）：关掉的变量页面回到改动前的样子
+      const flagOn = id => !window.LA.flags || window.LA.flags.on(id);
+      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, addClaims: {}, outlineBusy: false, docBusy: '', privacyOpen: false, shareImg: '', cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
       let dictObj = null;
       dictationPromise.then(d => { dictObj = d; ui.canDictate = !!d; });
 
@@ -762,6 +764,26 @@
         return out;
       });
       // ---------- 行动链：能不能申请、提交包、提交指引、时间线（全部由 engine/procedure.js 的代码给出） ----------
+      // 变量 P1：对话中途就给粗估。按已说的事实由代码算（不经模型），有待确认的参数时不出数
+      const chatEstimate = computed(() => {
+        // 有待核对的参数时也先算（cheryl 12-04：先算好再请她核对，并说明怎么算的），但写明用的是「我听到的」哪几个数
+        if (!st.chat.some(m => m.role === 'user')) return null;
+        const cs = analysis.value.claims.filter(c => c.calc && c.calc.amount != null && c.calc.amount > 0);
+        if (!cs.length) return null;
+        const heard = pendingKeys.value.map(k => (F.SLOTS[k] ? F.SLOTS[k].label.replace(/（元）/, '') : k) + ' ' + (/^\d+(\.\d+)?$/.test(String(st.facts[k])) ? E.yuan(+st.facts[k]) + ' 元' : st.facts[k])).join('、');
+        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard };
+      });
+      // 变量 P4：分析页顶部的一句话结论（都由代码从已有结果拼出来，不调用模型）
+      const answerSplit = computed(() => ['基本稳', '需补证', '有争议'].filter(k => totals.value[k]).map(k => `${k} ${E.yuan(totals.value[k])} 元`).join(' · '));
+      const answerLines = computed(() => {
+        const out = [], e = eligible.value;
+        const lim = e.items.find(i => i.label === '时效');
+        out.push({ ok: '可以申请劳动仲裁，不收费', risk: '可以申请，但有几点要注意（展开下方「能不能申请」）', route: '部分事项不走仲裁，见下方说明' }[e.level] + (lim && lim.note && /截止/.test(lim.note) ? '；' + (lim.note.match(/截止 ?[\d-]+/) || [''])[0] : ''));
+        const weak = chosen.value.find(c => c.tier !== '基本稳' && c.toSolid && c.toSolid.length);
+        if (weak) out.push('最该先补：' + weak.toSolid[0].replace(/^补上/, ''));
+        if (totals.value.lacking && totals.value.lacking.length) out.push('还算不出：' + totals.value.lacking.map(l => l.title).join('、') + '（在下面补个大概数就能算）');
+        return out;
+      });
       const eligible = computed(() => P.eligibility({ facts: st.facts, routes: analysis.value.routes, limitation: analysis.value.limitation, today: today(), arbitration: arbitration.value }));
       const respondents = computed(() => (st.facts.other_issues || []).includes('dispatch') ? 2 : 1);   // 劳务派遣：派遣单位和用工单位
       const copyCount = computed(() => P.copies(appFormat.value.copy_rule, respondents.value));
@@ -944,6 +966,15 @@
       });
       const SHARE_URL = 'https://claude.ai/artifact/JrxuKu61QJL81aLoFQqM44';
       const SHARE_TEXT = '帮一个朋友，少走一次弯路：劳动仲裁助手，说说发生了什么，就能算出能要多少钱、帮你写好仲裁申请书。';
+      // 变量 P2：分享图（web/share.js 画图，只用代码算出的金额，不含个人信息）
+      async function shareCard() {
+        if (!window.LA.share) return;
+        const items = chosen.value.filter(c => c.calc && c.calc.amount != null).map(c => [c.title.replace(/劳动合同|书面劳动合同/g, '').slice(0, 14), c.calc.amount]);
+        const canvas = window.LA.share.draw({ city: st.facts.city, total: totals.value.total, split: ['基本稳', '需补证', '有争议'].filter(k => totals.value[k]).map(k => [k, totals.value[k]]), items, version: R.VERSION, url: SHARE_URL });
+        ui.shareImg = canvas.toDataURL('image/png');
+        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        if (dl) { try { await dl.save({ filename: '劳动仲裁测算.png', data: await window.LA.share.toBlob(canvas) }); flash('已交给浏览器保存'); } catch (e) { /* 下方弹层可长按保存 */ } }
+      }
       async function shareApp() {
         if (navigator.share) { try { await navigator.share({ title: '劳动仲裁助手', text: SHARE_TEXT, url: SHARE_URL }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
         copyText(SHARE_TEXT + ' ' + SHARE_URL);
@@ -1090,11 +1121,22 @@
           }
           parts.push(b.pageBreak ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : b.table ? table(b.table, b.plain, b.widths, b.labels, b.center) : para(b));
         }
+        // 变量 T2：AI 生成内容标识（人工智能生成合成内容标识办法第 4、5 条，2025-09-01 施行）：导出文件末尾加一行显式提示，元数据里加隐式标识
+        const aigc = flagOn('T2');
+        if (aigc) parts.push(para({ text: '（本文件部分文字由 AI 辅助整理，金额由程序按法定公式计算，内容已由本人核对。）' }));
         const body = parts.join('');
         zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
         zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
         zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
         zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1418" w:bottom="1440" w:left="1588" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+        if (aigc) {
+          const meta = JSON.stringify({ Label: '1', ContentProducer: '劳动仲裁助手（生成式人工智能服务登记号待填）', ProduceID: st.id + '-' + Date.now(), ReservedCode1: '', ContentPropagator: '', PropagateID: '', ReservedCode2: '' }).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+          zip.file('docProps/custom.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="AIGC"><vt:lpwstr>${meta}</vt:lpwstr></property></Properties>`);
+          const ct = await zip.file('[Content_Types].xml').async('string');
+          zip.file('[Content_Types].xml', ct.replace('</Types>', '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/></Types>'));
+          const rr = await zip.file('_rels/.rels').async('string');
+          zip.file('_rels/.rels', rr.replace('</Relationships>', '<Relationship Id="rIdAigc" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/></Relationships>'));
+        }
         return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
       }
       function evidenceDoc() {
@@ -1284,7 +1326,7 @@
         ui.qaBusy = false;
       }
       // 推荐问题跟着所在环节走：交完申请以后问的是开庭、裁决和执行
-      const QA_CHIPS = computed(() => ['P9', 'P10'].includes(st.page) ? ['开庭不去会怎样', '裁决书什么时候生效', '不服裁决怎么办', '强制执行有期限吗'] : ['仲裁要花钱吗', '要不要请律师', '仲裁要多久', '证据都在公司手里怎么办', '赢了公司不给钱怎么办']);
+      const QA_CHIPS = computed(() => ['P9', 'P10'].includes(st.page) ? ['开庭不去会怎样', '裁决书什么时候生效', '不服裁决怎么办', '强制执行有期限吗'] : ['仲裁要花钱吗', '要不要请律师', '仲裁要多久', ...(flagOn('P5') ? ['会影响以后找工作吗'] : []), '证据都在公司手里怎么办', '赢了公司不给钱怎么办']);
 
       const evTimeline = computed(() => A.evidenceTimeline(st.recognized));
 
@@ -1449,13 +1491,12 @@
 
       const tierClass = t => ({ 基本稳: 'solid', 需补证: 'need', 有争议: 'dispute' }[t]);
       const statusClass = s => ({ 已满足: 'ok', 初步满足: 'partial', 还需证据: 'need', 不满足: 'no' }[s]);
-      const flagOn = id => !window.LA.flags || window.LA.flags.on(id);
       // 输入框提示写地区表里的数和来源，避免有数据时还显示「待补」（变量 D1）
       const stdHint = k => { const w = stdOf(st.facts.city); if (!w || !w[k]) return flagOn('D4') && k === 'avg_wage' && w ? `待补：搜「${w.city} ${w.year} 年城镇非私营单位平均工资」（市统计局每年 6–7 月公布），填年数 ÷ 12` : '该地标准待补，可自行填写'; return `地区表：${w[k]} 元${k === 'min_wage' && w.min_wage_tier ? '，' + w.min_wage_tier : ''}；不对就改`; };
       const stdOrigin = k => { const w = stdOf(st.facts.city, st.avgWage, st.minWage); return w ? w.origin[k] : '待补'; };
       const pct = k => totals.value.total ? (totals.value[k] / totals.value.total * 100) + '%' : '0%';
 
-      return { flag: flagOn, stdHint, cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
+      return { flagList: window.LA.flags ? window.LA.flags.LIST : {}, setFlag: (id, v) => { window.LA.flags.set(id, v); location.reload(); }, modelFiling: window.LA_MODEL_FILING ? '生成式人工智能服务上线编号：' + window.LA_MODEL_FILING : '正式上线前：所用境内模型名称和登记编号会公示在这里', chatEstimate, shareCard, answerSplit, answerLines, flag: flagOn, stdHint, cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
         answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, route, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
         resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };

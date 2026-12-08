@@ -28,6 +28,9 @@
     const out = [];
     for (const [id, l] of Object.entries(R.LAWS)) if (l.review === R.OK) out.push({ id, title: l.name, text: l.gist, review: 'ok' });
     for (const f of FAQ) out.push({ id: f.id, title: f.q, text: f.a, review: f.review });
+    // 变量 P5：用户最常见的顾虑（经验贴和报道里反复出现：怕背调、怕拖太久、赢了拿不到钱），后两条已有，这里补背调
+    if (!(root.LA && root.LA.flags) || root.LA.flags.on('P5')) out.push({ id: 'FAQ-background', title: '仲裁会影响以后找工作吗',
+      text: '仲裁裁决书没有统一的公开平台，《裁判文书上网规定》只管法院文书；但部分仲裁院会发送达公告，进入法院诉讼或执行后会有公开信息，有背调机构会把仲裁记录标出来（中新网 2026-07-31 报道）。用人单位以依法维权的记录拒绝录用，有律师认为可能构成就业歧视（就业促进法第 3 条）。想少留痕的：能调解结案的先调解；背调授权书看清范围再签。', review: 'pending' });
     if (region) {
       const f = region.application_format || {};
       const t = [f.jurisdiction, f.online_note, f.pre_mediation, f.submit_note, f.mail, f.hearing_note, f.court_note].filter(Boolean).join(' ');
