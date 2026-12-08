@@ -33,6 +33,7 @@
     T5: '国内首屏：不加载 Google 字体（境内常被拦，会卡住首屏），标题用系统宋体',
     T9: '首屏更轻：打包和导出 Word 用的 JSZip 第一次导出时才加载（首屏少约 28KB）',
     T10: 'AI 标识常驻：开始对话后输入框下方一直显示「回复由 AI 生成」（原来只在首屏有，对话开始就消失了）',
+    T12: '分享用本站地址：部署到自己服务器后，分享图和分享链接用本站网址（原来写死测试预览链接）',
   };
   let off = [];
   try { off = JSON.parse(root.localStorage && root.localStorage.getItem('la_flags_off') || '[]'); } catch (e) { off = []; }

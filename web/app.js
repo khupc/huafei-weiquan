@@ -979,7 +979,8 @@
         if (!(o > 0) || pendingKeys.value.length || !totals.value.total) return null;
         return { offer: o, legal: totals.value.total, conservative: totals.value.conservative !== totals.value.total ? totals.value.conservative : null, gap: totals.value.total - o };
       });
-      const SHARE_URL = 'https://claude.ai/artifact/JrxuKu61QJL81aLoFQqM44';
+      // 变量 T12：部署在自己服务器上时，分享出去的是本站地址，不是测试预览链接
+      const SHARE_URL = flagOn('T12') && window.LA_API_BASE ? location.origin + '/' : 'https://claude.ai/artifact/JrxuKu61QJL81aLoFQqM44';
       const SHARE_TEXT = '帮一个朋友，少走一次弯路：劳动仲裁助手，说说发生了什么，就能算出能要多少钱、帮你写好仲裁申请书。';
       // 变量 P2：分享图（web/share.js 画图，只用代码算出的金额，不含个人信息）
       async function shareCard() {
