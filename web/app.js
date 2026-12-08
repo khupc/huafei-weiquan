@@ -192,7 +192,7 @@
       // 变量开关（web/flags.js）：关掉的变量页面回到改动前的样子
       const flagOn = id => !window.LA.flags || window.LA.flags.on(id);
       // 用户自己说过的请求：劳动关系以外的要件都已满足（P1 粗估和 P6 默认勾选共用）
-      const heardClaim = c => (c.elements || []).every(e => e.key === 'labor_relation' || e.status === '已满足');
+      const heardClaim = c => (c.elements || []).every(e => e.key === 'labor_relation' || e.key === 'no_lawful_reason' || e.status === '已满足');   // 解除理由由公司举证，不算用户要说的
       const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, addClaims: {}, outlineBusy: false, docBusy: '', privacyOpen: false, shareImg: '', cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE, bigText: document.documentElement.classList.contains('big') });
       let dictObj = null;
       dictationPromise.then(d => { dictObj = d; ui.canDictate = !!d; });
@@ -395,11 +395,11 @@
           + (claims.length ? `你提到要主张：${claims.map(id => R.CLAIMS[id].title + (st.userClaims[id] != null ? `（你算的 ${E.yuan(st.userClaims[id])} 元）` : '')).join('、')}。我会按你的事实逐项核对能不能主张，金额按法定公式重算后和你的对照。` : '');
         const heard = first && F.restate(st.facts, changed);
         if (first) st.chat.push({ role: 'ai', text: heard ? `我听到的是：${heard}。说得不对的直接告诉我，我来改。${extra}` : extra || '好的，我们一个个来。' });
+        else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
+        else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这句话我没有读出答案。请点上面的选项，或换种说法再发一次。' }); }
         // 变量 P15：说的是还算不了的事（加班费、年假、社保），第一句就讲清楚，不让用户答完一串问题才在页面底部看到「暂不支持」
         const uns = analysis.value.unsupported;
         if (first && flagOn('P15') && uns.length) st.chat.push({ role: 'ai', text: `你提到的「${uns.map(u => u.title).join('、')}」我现在还算不了金额。可以先把能证明的材料存好（考勤、打卡、加班审批、工资条、社保缴费记录），时效紧的先申请仲裁保住时效。下面我再问几句，看看有没有被辞退、欠薪、没签合同这类我能算的。` });
-        else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
-        else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这句话我没有读出答案。请点上面的选项，或换种说法再发一次。' }); }
         askNext(); scrollChat();
       }
 

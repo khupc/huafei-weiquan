@@ -267,6 +267,16 @@
     else if (/协商离职|协商一致/.test(t)) out.separation = 'mutual';
     else if (/还在职|仍在职|现在还在/.test(t)) out.separation = 'still_employed';
 
+    // 变量 P16：关键词版补识别协商解除、已签离职协议（正式环境由模型抽取，这里是模型用不了时的兜底）
+    // 合同到期不续没加：rules.js 把这种情形排除了经济补偿，和劳动合同法第 46 条第 5 项不一致，留给律师定
+    if (!(root.LA && root.LA.flags) || root.LA.flags.on('P16')) {
+      if ((!out.separation || out.separation === 'company_terminated') && /协商解除/.test(t)) {
+        out.separation = 'mutual';
+        if (/(公司|老板|HR|hr|人事|领导)[^，。]{0,8}(让我|要我|找我|提出)/.test(t)) out.mutual_initiator = 'company';
+      }
+      if (/(已经|已)签了?|签过了|签了字/.test(t) && /协议|离职申请|协商解除/.test(t) && !/还没签|没签/.test(t)) out.signed_exit_doc = 'yes';
+    }
+
     if (out.separation === 'company_terminated') {
       if (/口头|当面|电话/.test(t)) out.termination_form = 'oral';
       else if (/微信|短信|消息/.test(t) && /通知|说/.test(t)) out.termination_form = 'chat';
