@@ -453,9 +453,9 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <label class="f"><span>{{ F.PARAM_SLOTS.filing_date.label }}</span>
             <input id="p-filing" type="date" :value="st.facts.filing_date || today()" @change="e => editFact('filing_date', e.target.value)"></label>
           <label class="f"><span>{{ st.facts.city }} {{ std && std.year }} 年度职工月平均工资 <span class="sub">（{{ stdOrigin('avg_wage') }}）</span></span>
-            <input id="p-avg" type="number" v-model="st.avgWage" placeholder="该地标准待补，可自行填写"></label>
+            <input id="p-avg" type="number" v-model="st.avgWage" :placeholder="flag('D1') ? stdHint('avg_wage') : '该地标准待补，可自行填写'"></label>
           <label class="f"><span>{{ st.facts.city }} 月最低工资 <span class="sub">（{{ stdOrigin('min_wage') }}）</span></span>
-            <input id="p-min" type="number" v-model="st.minWage" placeholder="该地标准待补，可自行填写"></label>
+            <input id="p-min" type="number" v-model="st.minWage" :placeholder="flag('D1') ? stdHint('min_wage') : '该地标准待补，可自行填写'"></label>
           <label class="f row" style="grid-column:1/-1"><input id="p-agreed" type="checkbox" :checked="!!st.facts.agreed_registered_std" @change="e => { st.facts.agreed_registered_std = e.target.checked }"> 合同约定按公司注册地标准执行</label>
           <template v-if="st.facts.agreed_registered_std">
             <label class="f"><span>{{ F.PARAM_SLOTS.company_city.label }}</span>
@@ -849,7 +849,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <!-- 提交路线：按城市定（rules/regions.js ROUTES），只列这条路线要做的事 -->
       <section class="card stack" id="route">
         <h2>怎么交：{{ route.label }}</h2>
-        <p v-if="route.unverified" class="warn">这个城市的提交方式还没核实，下面按到窗口提交写。去之前先打 {{ appFormat.hotline || '12333' }} 问一句：能不能网上交、要交几份。</p>
+        <p v-if="route.unverified && flag('D4') && appFormat.online_note" class="warn">查到这个城市可以网上申请（见下方「线上」），但网上交完还要不要去窗口没核实，下面先按到窗口写。去之前打 {{ appFormat.hotline || '12333' }} 问一句。</p>
+        <p v-else-if="route.unverified" class="warn">这个城市的提交方式还没核实，下面按到窗口提交写。去之前先打 {{ appFormat.hotline || '12333' }} 问一句：能不能网上交、要交几份。</p>
         <ol class="stack" style="padding-left:1.4em;margin:0"><li v-for="s in route.steps" :key="s">{{ s }}</li></ol>
         <p v-if="route.type !== 'window' && route.type !== 'any_window'" class="sub">入口：<template v-if="appFormat.online">{{ appFormat.online.name }}<template v-if="appFormat.online.url">，<a :href="appFormat.online.url" target="_blank" rel="noopener">{{ appFormat.online.url }}</a></template>。</template><template v-else>{{ appFormat.online_note || '先打 12333 问当地网上入口。' }}</template></p>
         <p v-if="route.note" class="sub">{{ route.note }}</p>
@@ -1059,7 +1060,10 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="web/flags.js"></script>
 <script src="rules/regions.js"></script>
+<script src="rules/minwage-2026.js"></script>
+<script src="rules/cities-2026.js"></script>
 <script src="rules/rules.js"></script>
 <script src="engine/facts.js"></script>
 <script src="engine/engine.js"></script>
