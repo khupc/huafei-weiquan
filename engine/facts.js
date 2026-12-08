@@ -384,7 +384,7 @@ company_name: 字符串
 labor_proof: social|payroll|badge|chat|none（没签合同时，能证明劳动关系的最有力材料：社保记录 / 单位账户发的工资流水 / 工牌工作证或考勤 / 只有工作群聊天 / 都没有）
 applicant_name / applicant_gender(男|女) / applicant_phone / applicant_id_no / applicant_address: 劳动者本人的姓名、性别、电话、身份证号、住址（用户说了才输出）
 company_address / legal_rep: 公司地址、法定代表人姓名（用户说了才输出）
-company_offer: 公司提出给劳动者的补偿或赔偿总金额（数字，元）；只在用户说了公司开的价时输出，用户自己想要的金额不算
+company_offer: 公司提出给劳动者的补偿或赔偿总金额（数字，元）；只在用户说了公司开的价时输出，用户自己想要的金额不算${!(root.LA && root.LA.flags) || root.LA.flags.on('P18') ? '\ncompany_offer_months: 公司按月数开价时（如「给两个月工资」「补一个半月」）只输出月数（数字），不要自己乘出金额；输出了 company_offer 就不输出它' : ''}
 user_claims: 数组，用户自己已经得出的主张（比如问过别的 AI 或律师），每项 {"claim": illegal_termination（违法解除赔偿金/2N）|economic_compensation（经济补偿/N）|notice_pay（代通知金/N+1 里的 1）|double_wage（未签合同二倍工资）|unpaid_wages（拖欠工资）|reinstatement（恢复劳动关系）, "amount": 用户自己说的金额数字或 null}；用户没提自己的主张就不输出
 other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|subcontract（挂靠、包工头、违法转包分包）`;
 

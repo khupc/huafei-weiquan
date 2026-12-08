@@ -63,7 +63,7 @@
         const r = await sample.json(prompt, { modelTier: 'quick' });
         const local = keywordParties(text);   // 身份证号、电话在本机认，不交给模型（见下方 prompt 用的是遮掉后的原话）
         model.status = serverModel ? '服务器模型（境内）' : 'Claude';
-        if (r && typeof r === 'object') return { facts: { ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail) }, parties: { ...pickParties(r.facts || {}), ...['applicant_phone', 'applicant_id_no'].reduce((o, k) => local[k] ? { ...o, [k]: local[k] } : o, {}) }, claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
+        if (r && typeof r === 'object') return { facts: offerFromMonths({ ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail), company_offer_months: (r.facts || {}).company_offer_months }, facts), parties: { ...pickParties(r.facts || {}), ...['applicant_phone', 'applicant_id_no'].reduce((o, k) => local[k] ? { ...o, [k]: local[k] } : o, {}) }, claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
       } catch (e) {
         if (e && e.code === 'not_granted') { model.ok = false; model.status = '关键词版（你没有授权使用 Claude）'; }
       }
@@ -72,13 +72,18 @@
     const city = findCity(text);
     if (city) kw.city = city;
     if (currentSlot && !kw[currentSlot.key]) Object.assign(kw, directAnswer(currentSlot, text));
-    // 变量 P18：按月数开的价 × 月工资（代码算，不让模型算）；不知道月工资就先不记
-    const wage = kw.monthly_wage || (facts && facts.monthly_wage);
-    if (kw.company_offer_months && !kw.company_offer && wage && (!window.LA.flags || window.LA.flags.on('P18'))) { kw.company_offer = Math.round(kw.company_offer_months * wage); kw.company_offer_note = `按你说的 ${kw.company_offer_months} 个月 × 月工资 ${wage} 元算`; }
-    delete kw.company_offer_months;
+    offerFromMonths(kw, facts);
     const has = o => { const i = text.indexOf(o); return i >= 0 && !/[没未无不]/.test(text.slice(Math.max(0, i - 4), i)); };
     const evidence = (evidenceOptions || []).filter(o => has(o) || (o === '通话录音' && /录音/.test(text)) || (o === '辞退聊天记录' && /聊天|截图/.test(text) && /辞|别来/.test(text)));
     return { facts: kw, parties: keywordParties(text), claims: keywordClaims(text), evidence, by: 'keyword' };
+  }
+
+  // 变量 P18：按月数开的价（「公司说补偿两个月工资」）× 月工资，由代码算，不让模型算；不知道月工资就先不记
+  function offerFromMonths(f, facts) {
+    const wage = f.monthly_wage || (facts && facts.monthly_wage), n = +f.company_offer_months;
+    if (n > 0 && n <= 36 && !f.company_offer && wage && (!window.LA.flags || window.LA.flags.on('P18'))) { f.company_offer = Math.round(n * wage); f.company_offer_note = `按你说的 ${n} 个月 × 月工资 ${wage} 元算`; }
+    delete f.company_offer_months;
+    return f;
   }
 
   // 只收清单里有的字段和合法取值
