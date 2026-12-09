@@ -1135,3 +1135,12 @@ test('P32 第 219 轮：「旺季一万多淡季三四千」没说平均，不�
   assert.strictEqual(k('计件工资，旺季一万多淡季三四千，干了六年').monthly_wage, undefined);
   assert.strictEqual(k('工资是计件的，好的时候一个月七八千，差的时候四千多，平均六千吧').monthly_wage, 6000);
 });
+
+test('P29/P38 第 220 轮：「欠了我们二十几个人三个月工资，我一个人是一万八」；「签协商解除协议，说给我两个月工资」', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const f = k('老板跑路了，公司账上没钱，欠了我们二十几个人三个月工资，我一个人是一万八，在温州');
+  assert.strictEqual(f.wages_owed, 'yes'); assert.strictEqual(f.wages_owed_amount, 18000);
+  assert.strictEqual(k('公司让我签一份协商解除协议，说给我两个月工资，我还没签').company_offer_months, 2);
+  assert.strictEqual(k('公司说给我两个月工资的奖金').company_offer_months, undefined);
+});
