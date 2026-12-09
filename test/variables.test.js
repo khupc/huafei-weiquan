@@ -895,3 +895,21 @@ test('P31/P38 第 192 轮：合同到期后继续上班的到期日不当离职�
   assert.strictEqual(k('公司还欠我两个月工资，工资一万二').monthly_wage, 12000);
   assert.strictEqual(k('公司说我离职就不发最后一个月工资了').wages_owed, 'yes');
 });
+
+test('P50 第 193 轮：住家保姆、月嫂直接受雇于家庭的，提示可能不算劳动关系', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.deepStrictEqual(k('我是保姆，在雇主家干了三年，月薪六千，上周雇主说不用我了').other_issues, ['domestic']);
+  const f = k('我在他们家当住家阿姨两年了，工钱还欠两个月');
+  assert.deepStrictEqual(f.other_issues, ['domestic']); assert.strictEqual(f.wages_owed, 'yes');
+  assert.strictEqual(k('我是家政公司的员工，公司派我去雇主家当保姆，公司发工资').other_issues, undefined);
+  assert.strictEqual(k('我请的保姆把我家东西弄坏了').other_issues, undefined);
+  assert.ok(require('../rules/rules.js').ROUTES.domestic);
+});
+
+test('P31/P38 第 193 轮：通知下月解除不倒退年份、手被机器压伤、欠工钱', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.ok(k('我在厂里干活的时候手被机器压伤了').other_issues.includes('work_injury'));
+  assert.strictEqual(k('老板欠我三个月工钱').wages_owed, 'yes');
+});

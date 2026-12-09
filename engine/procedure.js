@@ -35,7 +35,8 @@
     // 受案范围：工伤认定、补缴社保等不走仲裁（或要先办别的）
     const routed = (x.routes || []).filter(r => r.id === 'work_injury');
     // 变量 P45：超龄劳动者只有欠薪、休息休假、劳动安全卫生、工伤走仲裁（暂行规定第 19 条）
-    if ((x.routes || []).some(r => r.id === 'over_age')) items.push({ label: '是不是劳动仲裁管的事', status: 'route', note: '你已过法定退休年龄：拖欠工资、休息休假、劳动安全卫生、工伤可以申请仲裁；辞退赔偿、二倍工资这类要向法院起诉（超龄劳动者基本权益保障暂行规定第 19 条）。' });
+    if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P50')) && (x.routes || []).some(r => r.id === 'domestic')) items.push({ label: '是不是劳动仲裁管的事', status: 'route', note: '家庭直接雇的保姆、月嫂和家庭之间的纠纷不算劳动争议，不能申请劳动仲裁，可以直接向法院起诉（劳动争议司法解释（一）第 2 条第 4 项）；家政公司派来的员工除外。' });
+    else if ((x.routes || []).some(r => r.id === 'over_age')) items.push({ label: '是不是劳动仲裁管的事', status: 'route', note: '你已过法定退休年龄：拖欠工资、休息休假、劳动安全卫生、工伤可以申请仲裁；辞退赔偿、二倍工资这类要向法院起诉（超龄劳动者基本权益保障暂行规定第 19 条）。' });
     else if (routed.length) items.push({ label: '是不是劳动仲裁管的事', status: 'route', note: '工伤待遇争议一般要先有工伤认定结论：单位 30 日内申请认定，单位不申请的你本人 1 年内可以直接申请（工伤保险条例第 17 条）。其他请求仍可申请仲裁。' });
     else items.push({ label: '是不是劳动仲裁管的事', status: 'ok', note: '辞退、工资、未签合同都属于劳动仲裁受理范围（调解仲裁法第 2 条）。' });
     if ((f.other_issues || []).includes('social_insurance')) items.push({ label: '补缴社保', status: 'info', note: '要求补缴社保一般向社保经办机构或劳动监察投诉，不在仲裁里处理。' });
