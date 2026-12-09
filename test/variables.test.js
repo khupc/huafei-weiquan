@@ -553,3 +553,13 @@ test('P33 第 124 轮：免责声明、辞职信算签过离职文件；什么�
   assert.strictEqual(F.keywordExtract('我什么都没签，公司就让我走了').signed_exit_doc, 'no');
   assert.strictEqual(F.keywordExtract('我在离职交接单上签了字').signed_exit_doc, undefined);
 });
+
+test('P33 第 125 轮：周末上班没调休、996 算加班；按最低档交社保算社保问题；「从来不加班」不算', () => {
+  const F = require('../engine/facts.js');
+  const oi = t => F.keywordExtract(t).other_issues || [];
+  assert.ok(oi('周末也要上班，没有调休也没钱').includes('overtime'));
+  assert.ok(oi('我们是996，从来没加班费').includes('overtime'));
+  assert.ok(oi('加班到晚上十点没有加班费').includes('overtime'));
+  assert.ok(!oi('我从来不加班，公司还说我效率低把我开了').includes('overtime'));
+  assert.ok(oi('社保是按最低档交的').includes('social_insurance'));
+});
