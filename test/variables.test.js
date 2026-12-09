@@ -746,3 +746,15 @@ test('P38 第 174 轮：「公司不给工资」「老板一直不给我们发�
   assert.strictEqual(k('如果公司不给工资怎么办').wages_owed, undefined);
   assert.strictEqual(k('公司不给工资条').wages_owed, undefined);
 });
+
+test('P32 第 175 轮：底薪加中文提成相加、「3到4千」取小、「不到一万」不当月薪、「每个月一万左右」', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('底薪4500，提成每月两千左右').monthly_wage, 6500);
+  assert.strictEqual(k('底薪三千，绩效一千五').monthly_wage, 4500);
+  assert.strictEqual(k('工资3到4千').monthly_wage, 3000);
+  assert.strictEqual(k('工资3、4千').monthly_wage, 3000);
+  assert.strictEqual(k('工资不到一万').monthly_wage, undefined);
+  assert.strictEqual(k('每个月一万左右').monthly_wage, 10000);
+  assert.strictEqual(k('每个月加班60小时').monthly_wage, undefined);
+});
