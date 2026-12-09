@@ -522,3 +522,10 @@ test('P33/P31 「我是通过人力公司派到工厂的」不是人事岗位，
   assert.strictEqual(o.hr_role, undefined); assert.ok(o.other_issues.includes('dispatch'));
   assert.strictEqual(F.keywordExtract('我就是公司的人事，负责签合同', '2026-12-09').hr_role, 'yes');
 });
+
+test('P31 「公司只肯给我一万」「老板说最多给两个月」是开价；「老板只给发了3000工资」不是', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司只肯给我一万，我觉得太少', '2026-12-09').company_offer, 10000);
+  assert.strictEqual(F.keywordExtract('老板说最多给两个月，再多没有', '2026-12-09').company_offer_months, 2);
+  assert.strictEqual(F.keywordExtract('老板只给发了3000工资', '2026-12-09').company_offer, undefined);
+});
