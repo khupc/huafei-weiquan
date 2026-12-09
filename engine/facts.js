@@ -376,7 +376,7 @@
     // 变量 P25：关键词版补识别「公司书面通知解除」「以…为由解除合同」「没有提前 30 天」「通知过我签合同我没签」（模型用不了时的兜底）
     const p25 = !(root.LA && root.LA.flags) || root.LA.flags.on('P25');
     if (p25 && !out.separation && /(公司|单位|老板|领导)[^。]{0,40}(解除|解聘|开除)|解除通知|发了?解除|通知解除/.test(t) && !/(?<!通知|告诉|让|叫|跟|说)我[^，。]{0,16}解除/.test(t) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) && /(领导|主管|经理|老板|同事|朋友)[^，。]{0,2}被(开除|解聘|辞退|解除)/.test(t))) out.separation = 'company_terminated';
-    if (p25 && !out.separation && /我[^。]{0,16}为由[^。]{0,4}解除/.test(t)) out.separation = 'resigned';   // 「我以公司欠薪为由解除」是劳动者解除
+    if (p25 && !out.separation && /我[^。]{0,16}为由[^。]{0,4}解除/.test(t)) out.separation = 'resigned';
     // 变量 P33：其他常见说法（解除通知书、离职申请签没签、人事岗位、钉钉通知、工牌打卡这类材料）
     const p33 = !(root.LA && root.LA.flags) || root.LA.flags.on('P33');
     if (p33 && !out.separation && /(公司|单位|老板|领导|HR|hr|人事)[^。]{0,10}(发|给)[^。]{0,6}解除[^。]{0,6}通知/.test(t)) out.separation = 'company_terminated';
@@ -395,7 +395,7 @@
       else if (p25 && /提前\s*(30|三十)\s*天[^，。]{0,6}(书面)?通知/.test(t)) out.notice_30days = 'yes';
       if (p31 ? /口头(?!约定|协议|答应|承诺|说好)|当面|电话|叫我?(到|去|进)[^，。]{0,3}办公室|找我谈话?/.test(t) : /口头|当面|电话/.test(t)) out.termination_form = 'oral';   /* 第 187 轮：「把我叫到办公室」是当面说的（后面「钉钉把我踢出群」不是通知方式） */   // 同属 P31（第 160 轮）：「口头约定没有书面合同」说的是合同，不是辞退方式
       else if ((p33 ? /微信|短信|消息|钉钉|企业微信|飞书|工作群|群里/ : /微信|短信|消息/).test(t) && /通知|说/.test(t)) out.termination_form = 'chat';
-      else if (/书面|通知书|解除通知/.test(t) || (p31 && /邮件|公告|发函|告知函/.test(t))) out.termination_form = 'written';
+      else if ((p31 ? /书面|通知书|解除通知/.test(t.replace(/(没有?|没给|未|不给|也没|都没)(?:发|给|出)?(?:过)?(?:我)?(?:任何)?(?:的)?(书面|通知书|解除通知)/g, '，')) : /书面|通知书|解除通知/.test(t)) || (p31 && /邮件|公告|发函|告知函/.test(t))) out.termination_form = 'written';   // 第 196 轮：「也没有书面通知」不是书面
       // 同属 P31：没提微信、书面，只说「主管说/站长说/厂里说…不用来了」的，按口头
       else if (p31 && /(主管|经理|老板|领导|站长|店长|组长|厂里|公司|HR|hr|人事|雇主|东家|老板娘)[^，。]{0,4}(说|讲|告诉我|通知我)/.test(t)) out.termination_form = 'oral';
       if ((p31 ? /没[^，。；]{0,4}理由/ : /没.{0,4}理由/).test(t) || /无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t) || (p31 && /什么理由[也都]?没|任何理由/.test(t))) out.termination_reason = 'none';

@@ -931,3 +931,10 @@ test('P31/P38 第 195 轮：「没给签合同」「让我滚」「让我月底�
   assert.strictEqual(k('如果让我月底走人怎么办').separation, undefined);
   assert.strictEqual(k('公司上个月开始不发提成，我提出辞职了').wages_owed, 'yes');
 });
+
+test('P31 第 196 轮：「也没有书面通知」不算书面解除', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('第二个月主管说我不合格把我辞了，也没有书面通知').termination_form, 'oral');
+  assert.strictEqual(k('没给理由，发了书面解除通知书').termination_form, 'written');
+});
