@@ -585,3 +585,9 @@ test('P31 第 127 轮：上周五、11月底、下半年、年份+节日、整�
   assert.strictEqual(k('我在这干了整整五年，上个月被辞退').start_date, '2021-11-01');
   assert.strictEqual(k('国庆节值班三天，没给任何补贴').start_date, undefined);
 });
+
+test('P27 第 128 轮：雄安、西二旗这类叫法认城市', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.cityAlias('我们是在雄安干活'), '雄安新区');
+  assert.strictEqual(F.cityAlias('在西二旗上班'), '北京');
+});

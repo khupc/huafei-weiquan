@@ -186,13 +186,14 @@
     if (F.cityText) text = F.cityText(text);
     // 变量 P27：区县名认城市（F.cityAlias）。直接说了地级市的以地级市为准；只匹配到「朝阳」且有「朝阳区」这类区名时用区名对应的城市
     const alias = F.cityAlias ? F.cityAlias(text) : null;
-    if (alias) { const named = CITY_NAMES.find(c => text.includes(c) && !(c === '朝阳' && /朝阳区/.test(text))); return named || alias; }
+    if (alias) { const named = CITY_NAMES.find(c => text.includes(c) && !(c === '朝阳' && /朝阳区/.test(text)) && !/(注册|总部|老板|老家|户口|籍贯)[^，。]{0,3}$/.test(text.slice(Math.max(0, text.indexOf(c) - 5), text.indexOf(c)))); return named || alias; }
     // 同属 P27：话里有几个城市名时（「在深圳一家叫北京华联的公司」），紧跟「在、到、去」的优先，其次取最先出现的；原来按省份顺序取第一个
     if (F.cityText && (!window.LA.flags || window.LA.flags.on('P27'))) {
       const hits = [];
       for (const c of CITY_NAMES) for (let i = text.indexOf(c); i >= 0; i = text.indexOf(c, i + 1)) {
         const pre = text.slice(Math.max(0, i - 3), i);
-        hits.push({ c, i, score: /(我|现在|目前|现)在$/.test(pre) ? 3 : /[在到去于]$/.test(pre) ? 2 : 1 });
+        const pre5 = text.slice(Math.max(0, i - 5), i);   // 第 128 轮：「我一直在合肥」算本人工作地；「公司注册在上海」「老板在北京」「老家」不算
+        hits.push({ c, i, score: /(注册|总部|老板|老家|户口|籍贯)[^，。]{0,3}$/.test(pre5) ? 0 : /(我|现在|目前|现|一直|都|还)在$/.test(pre) ? 3 : /[在到去于]$/.test(pre) ? 2 : 1 });
       }
       if (new Set(hits.map(h => h.c)).size > 1) {
         const top = Math.max(...hits.map(h => h.score)), best = hits.filter(h => h.score === top).sort((a, b) => a.i - b.i);
