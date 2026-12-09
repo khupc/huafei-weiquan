@@ -650,3 +650,16 @@ test('P32 第 151 轮：全角数字、千分位、8千5', () => {
   assert.strictEqual(k('月薪8千5').monthly_wage, 8500);
   assert.strictEqual(k('公司一共欠了我12,000元工资').wages_owed_amount, 12000);
 });
+
+test('P28 第 163 轮：替家人朋友问的，说的那个人就是劳动者', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('帮我老公问一下，他被辞退了，月薪8000').separation, 'company_terminated');
+  assert.deepStrictEqual(k('替我老婆咨询，她怀孕了被公司辞退，入职两年').other_issues, ['pregnancy']);
+  const f = k('我帮我朋友问的，他被开了，工资还欠两个月');
+  assert.strictEqual(f.wages_owed, 'yes'); assert.strictEqual(f.wages_owed_months, 2);
+  // 没说替谁问的，第三人照旧不算
+  assert.strictEqual(k('同事被辞退了，我也怕被辞退').separation, undefined);
+  assert.strictEqual(k('我老婆怀孕了，我上个月被辞退').other_issues, undefined);
+  assert.match(F.extractPrompt('x', {}, '2026-12-09'), /替家人朋友问的/);
+});
