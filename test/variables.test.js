@@ -663,3 +663,13 @@ test('P28 第 163 轮：替家人朋友问的，说的那个人就是劳动者',
   assert.strictEqual(k('我老婆怀孕了，我上个月被辞退').other_issues, undefined);
   assert.match(F.extractPrompt('x', {}, '2026-12-09'), /替家人朋友问的/);
 });
+
+test('P31 第 164 轮：「我受不了就走了」是辞职，「让我就走了」是辞退', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('老板天天骂我，我受不了就走了').separation, 'resigned');
+  assert.strictEqual(k('我实在受不了只好辞了').separation, 'resigned');
+  assert.strictEqual(k('公司说我不行，让我就走了').separation, 'company_terminated');
+  assert.strictEqual(k('老板让我走了').separation, 'company_terminated');
+  assert.strictEqual(k('领导让我走个流程').separation, undefined);
+});
