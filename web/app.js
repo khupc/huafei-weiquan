@@ -150,7 +150,7 @@
   };
   function spokenChoice(slot, text) {
     const t = text.replace(/\s+/g, '');
-    if (/^(不知道|不清楚|不记得|忘了|记不清)/.test(t)) return null;
+    if (/^(不知道|不清楚|不记得|忘了|记不清|有点|有些|是不是|有没有|不确定|说不清)/.test(t)) return null;
     const vals = slot.options.map(o => o.value);
     const hit = (CHOICE_WORDS[slot.key] || []).find(([v, re]) => vals.includes(v) && re.test(t));
     if (hit) return hit[0];

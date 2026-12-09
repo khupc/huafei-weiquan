@@ -275,3 +275,14 @@ test('P39 工资流水识别的月份、金额写法也收', () => {
   assert.strictEqual(o.wage.months, 3);
   assert.strictEqual(st.facts.monthly_wage, 9000);
 });
+
+test('第 62 轮：新说法不误认（流程被优化、开罚单、不让打卡、工资条没给）', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司流程被优化了，我还在职').separation, 'still_employed');
+  assert.strictEqual(k('被开了一张罚单').separation, undefined);
+  assert.strictEqual(k('我的岗位被优化了').separation, 'company_terminated');
+  assert.strictEqual(k('公司不让我打卡').labor_proof, undefined);
+  assert.strictEqual(k('工资条还没给我').wages_owed, undefined);
+  assert.strictEqual(k('工资条还没给我').labor_proof, undefined);
+});
