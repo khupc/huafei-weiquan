@@ -681,3 +681,12 @@ test('P29 第 165 轮：「公司开价2万」「老板出价三万五」记成�
   assert.strictEqual(k('老板出价三万五').company_offer, 35000);
   assert.strictEqual(k('我开价5万公司不同意').company_offer, undefined);
 });
+
+test('P46 第 166 轮：「需要准备什么材料我怀孕了」认孕期，「现在怀孕了吗」「打算要孩子」不认', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.deepStrictEqual(k('上个月被辞退需要准备什么材料我怀孕了').other_issues, ['pregnancy']);
+  assert.deepStrictEqual(k('我怀孕了没告诉公司').other_issues, ['pregnancy']);
+  assert.strictEqual(k('我们打算明年要孩子，现在怀孕了吗不确定').other_issues, undefined);
+  assert.strictEqual(k('期望下份工作月薪两万一个月八千五').monthly_wage, 8500);
+});
