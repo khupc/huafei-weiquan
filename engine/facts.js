@@ -364,7 +364,7 @@
     if (p31) t = t.replace(/(^|[^\d])(\d{2})年(\d{1,2})月/g, (m, pre, yy, mo) => +yy <= yNow % 100 + 1 ? `${pre}20${yy}年${mo}月` : m);
     // 同属 P31：「11月30日辞职」没说年份，按今年；比今天晚就按去年
     if (p31) t = t.replace(/(^|[^\d年.\/\-])(\d{1,2})月(\d{1,2})[日号](?![^，。]{0,2}发)/g, (m, pre, mo, d) => { const y = `${yNow}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` > (today || new Date().toISOString()).slice(0, 10) ? yNow - 1 : yNow; return `${pre}${y}年${mo}月${d}日`; });
-    const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31))).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10) }));
+    const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31))).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10), before: t.slice(Math.max(0, m.index - 10), m.index) }));
     const startHit = found.find(x => (p31 ? /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after));
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
     const startD = startHit || (found.length ? found[0] : null);
@@ -372,6 +372,12 @@
     if (signHit && signHit !== startD) out.contract_signed_date = signHit.date;
     const rest = found.filter(x => x !== startD && x !== signHit && !/^[^，。]{0,2}(工资|的工资)/.test(x.after));
     if (startD && rest.length) out.end_date = rest[rest.length - 1].date;
+    // 同属 P31：只有一个日期、且同一句里说的是辞退/离职（「被辞退那天是11月21号」），算离职日期
+    const LEAVE = /辞退|开除|离职|最后一天|解除|别来|不用来|走的|辞职|被开|裁员/;
+    if (p31 && !out.end_date && !out.start_date && found.length === 1 && !startHit) {
+      const x = found[0], near = x.before.split(/[，。,；;]/).pop() + x.after.split(/[，。,；;]/)[0];
+      if (LEAVE.test(near) && !/入职|进(的)?(公司|厂)|开始上班/.test(near)) out.end_date = x.date;
+    }
 
     const ref = today || new Date().toISOString().slice(0, 10);
     if (!out.end_date && out.separation && out.separation !== 'still_employed') {

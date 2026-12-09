@@ -213,3 +213,11 @@ test('P31 「辞的职」算辞职', () => {
   const F = require('../engine/facts.js');
   assert.strictEqual(F.keywordExtract('我自己辞的职', '2026-12-09').separation, 'resigned');
 });
+
+test('P31 只有一个日期且说的是辞退那天，算离职日期', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我记错了，是被辞退那天是11月21号').end_date, '2026-11-21');
+  assert.strictEqual(k('2024年3月，被辞退').end_date, undefined);
+  assert.strictEqual(k('2024年3月入职').end_date, undefined);
+});
