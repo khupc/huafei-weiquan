@@ -459,7 +459,7 @@
         }
         const n = next.value;
         if (!n) { st.chat.push({ role: 'ai', text: '主要事实都了解了。下面是我记下的事实，请核对一下，有不对的可以直接改。', summary: true }); return; }
-        st.chat.push({ role: 'ai', text: n.useAlt ? n.alt : n.ask, slot: n.key, options: n.options || null, type: n.type, usedBy: n.usedBy, ...(n.keys ? { keys: n.keys } : {}) });
+        st.chat.push({ role: 'ai', text: (q => flagOn('P35') && st.facts.separation === 'still_employed' ? q.replace('离职前 12 个月', '最近 12 个月') : q)(n.useAlt ? n.alt : n.ask), slot: n.key, options: n.options || null, type: n.type, usedBy: n.usedBy, ...(n.keys ? { keys: n.keys } : {}) });
       }
 
       async function answer(text) {
