@@ -1098,3 +1098,14 @@ test('P31/P38 第 215 轮：「老板经常无故扣钱」认少发工资；「�
   assert.strictEqual(k('公司说我三个月没开单，按规定自动离职，我不服').separation, 'company_terminated');
   assert.strictEqual(k('迟到扣钱合法吗').wages_owed, undefined);
 });
+
+test('P28/P31/P32/P38 第 216 轮：语音风格长句——让我们都回家、就是我老公他…、押金一千不是工资、扣了我半个月工资', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我在佛山一家家具厂干了四年多每个月五千多老板上个礼拜说厂子不行了让我们都回家没给补偿合同也没签过社保也没交').separation, 'company_terminated');
+  const f = k('就是我老公他在工地上干活包工头欠了他差不多两万块钱快一年了一直不给');
+  assert.strictEqual(f.wages_owed, 'yes'); assert.strictEqual(f.wages_owed_amount, 20000);
+  const g = k('那个我是做美甲的在店里干了一年多老板说我手艺不行不要我了还扣了我半个月工资押金一千也不退');
+  assert.strictEqual(g.monthly_wage, undefined); assert.strictEqual(g.wages_owed, 'yes');
+  assert.strictEqual(k('公司让我回家休息几天').separation, undefined);
+});
