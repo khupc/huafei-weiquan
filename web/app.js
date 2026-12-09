@@ -161,14 +161,15 @@
   const CHOICE_WORDS = {
     separation: [['company_terminated', /辞退|开除|炒|别来|不用来|裁|让我走|赶|不要我|被开|优化|公司.*(走|不干)/], ['resigned', /辞(的|了)?职|我走的|自己走|不干了/], ['mutual', /协商/], ['contract_expired', /到期/], ['still_employed', /在职|还在/]],
     mutual_initiator: [['company', /公司|老板|领导|HR|人事/], ['employee', /^我|我先|自己/]],
-    termination_form: [['chat', /微信|短信|消息|钉钉|企业微信|飞书|群里/], ['oral', /口头|当面|嘴上|电话|说的/], ['written', /书面|通知书|纸|文件|邮件|公告|函/]],
-    termination_reason: [['none', /没(说|给|讲)|没理由|没有理由|无理由/], ['misconduct', /违纪|旷工|迟到|早退|违反|违规|犯错|处分|不服从|睡岗|打架|泄露|泄密/], ['incompetence', /胜任|业绩|能力|考核|绩效|不适合|不合适|干不好|末位|淘汰/], ['layoff', /裁员|经营|效益|优化|困难|撤|没钱|亏损|倒闭|关门|搬迁|调整/], ['other', /试用期|不符合录用|其他|别的理由/]],
+    termination_form: [['chat', /微信|短信|消息|钉钉|企业微信|飞书|群里/], ['oral', /口头|当面|嘴上|电话|说的|谈话|找我谈|面谈|约谈/], ['written', /书面|通知书|纸|文件|邮件|公告|函/]],
+    termination_reason: [['none', /没(说|给|讲)|没理由|没有理由|无理由/], ['misconduct', /违纪|旷工|迟到|早退|违反|违规|犯错|处分|不服从|睡岗|打架|泄露|泄密/], ['incompetence', /胜任|业绩|能力|考核|绩效|不适合|不合适|干不好|末位|淘汰/], ['layoff', /裁员|经营|效益|优化|困难|撤|没钱|亏损|倒闭|关门|搬迁|调整|岗位(取消|没了)|部门(取消|没了)/], ['other', /试用期|不符合录用|其他|别的理由|态度|不听话|不配合|不合群|看我不顺眼/]],
     hr_role: [['no', /不是|不属于|不算|普通|一线/], ['yes', /人事|HR|hr|人力|管理层|经理|主管|总监|负责人/]],
     labor_proof: [['social', /社保|五险|公积金/], ['payroll', /流水|转账|银行|对公/], ['badge', /工牌|工作证|考勤|打卡/], ['chat', /群|聊天/], ['none', /都没有|什么都没有|没有/]],
   };
   function spokenChoice(slot, text) {
     const t = text.replace(/\s+/g, '');
     if (/^(不知道|不清楚|不记得|忘了|记不清|有点|有些|是不是|有没有|不确定|说不清)/.test(t)) return null;
+    if (slot.key === 'signed_contract' && /没(给|发|留)(我)?[^签]{0,2}(合同|一份|副本)|合同(都)?在公司/.test(t) && !/没签|签了|签过/.test(t)) return null;   // 第 144 轮：「没给我合同」可能是签了但公司没给副本，不当成没签，换个问法再问
     const vals = slot.options.map(o => o.value);
     const hit = (CHOICE_WORDS[slot.key] || []).find(([v, re]) => vals.includes(v) && re.test(t));
     if (hit) return hit[0];
