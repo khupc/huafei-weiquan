@@ -37,6 +37,8 @@
       out.push({ id: 'FAQ-newjob', title: '仲裁期间能去新公司上班吗', text: '已经离职的，可以正常入职新公司，不影响仲裁。开庭要本人或代理人到场，提前跟新公司请好假；去不了要在开庭 3 日前申请延期（办案规则第 38、39 条）。', review: 'pending' });
       out.push({ id: 'FAQ-negotiate', title: '要不要先和公司谈', text: '可以先谈，但别拖过时效：离职后 1 年内要申请仲裁（调解仲裁法第 27 条）。谈的时候留好记录，签协议前先把公司开的价和法律能要的数对一下；仲裁中也可以随时调解。', review: 'pending' });
     }
+    // 变量 P37：问得最多的「多久内要申请」原来没有现成回答，模型用不了时会被答成「仲裁要多久」
+    if (!(root.LA && root.LA.flags) || root.LA.flags.on('P37')) out.push({ id: 'FAQ-limit', title: '离职多久内要申请仲裁', text: '离职后 1 年内要申请，从知道或应当知道权利被侵害之日起算；在职期间被拖欠工资不受这 1 年限制，但离职后也要在 1 年内申请（调解仲裁法第 27 条）。「分析」页会按你的离职日期算出截止日。', review: 'ok' });
     if (region) {
       const f = region.application_format || {};
       const t = [f.jurisdiction, f.online_note, f.pre_mediation, f.submit_note, f.mail, f.hearing_note, f.court_note].filter(Boolean).join(' ');

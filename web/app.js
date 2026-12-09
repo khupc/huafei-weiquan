@@ -1427,11 +1427,24 @@
         // 拿到结果以后，生效日、付款期限、执行期限由代码算好给问答引用（问答不自己算天数）
         ...(outcomeView.value.stage !== 'none' ? { outcome: { effective: outcomeView.value.effective, pay_by: outcomeView.value.payBy, enforce_by: outcomeView.value.enforceBy, sue_by: outcomeView.value.sueBy || null, unpaid: E.yuan(outcomeView.value.unpaid) + ' 元' } } : {}),
       }));
+      // 变量 P37：常见问法先按意图词找（「打仲裁要钱吗」原来按字面像「仲裁要多久」，答非所问），找不到再按字面相似度，且不把「仲裁」「公司」这类每题都有的词算进去
+      const FAQ_INTENT = [
+        ['FAQ-sue-fee', /(起诉|法院)[^。]*(钱|费)|(钱|费)[^。]*(起诉|法院)/], ['FAQ-enforce-deadline', /执行[^。]*(期限|多久|时间|过期)/],
+        ['FAQ-enforce', /不给钱|不执行|不履行|不付钱|赖账|不赔|拿不到钱/], ['FAQ-effective', /生效/],
+        ['FAQ-appeal', /不服|输了|败诉|还能起诉|再起诉|上诉/], ['FAQ-fee', /要钱|花钱|收费|费用|多少钱|交钱/], ['FAQ-lawyer', /律师/],
+        ['FAQ-limit', /多久内|多久之内|时效|过期|超过一年|还来得及|多久可以申请|多长时间内|多久前/], ['FAQ-employed', /在职|还在上班|没离职/],
+        ['FAQ-duration', /多久|多长时间|几天|几个月/], ['FAQ-evidence-company', /证据[^。]*(公司|拿不到)/],
+        ['FAQ-hearing', /开庭[^。]*(不去|去不了|没空|没时间|缺席)|不去开庭/], ['FAQ-advance', /先(拿|给|付)|先予执行|生活困难/],
+        ['FAQ-recording', /录音|偷录/], ['FAQ-mediation', /调解/], ['FAQ-newjob', /(入职|去|上班|找)[^。]*新(公司|单位|工作)/],
+        ['FAQ-background', /找工作|背调|黑名单|影响[^。]*(工作|入职)/], ['FAQ-notify', /公司[^。]*(知道|通知)|什么时候[^。]*知道/], ['FAQ-negotiate', /(先|和|跟)公司谈|私了|协商/],
+      ];
       function faqMatch(q) {
-        const grams = t => { const g = new Set(); const x = String(t).replace(/[\s，。？?！!、]/g, ''); for (let i = 0; i < x.length - 1; i++) g.add(x.slice(i, i + 2)); return g; };
+        const p37 = flagOn('P37'), list = kbEntries.value.filter(e => /^FAQ-/.test(e.id));
+        if (p37) { const hit = FAQ_INTENT.find(([id, re]) => re.test(q) && list.some(e => e.id === id)); if (hit) return list.find(e => e.id === hit[0]); }
+        const grams = t => { const g = new Set(); let x = String(t).replace(/[\s，。？?！!、]/g, ''); if (p37) x = x.replace(/劳动仲裁|仲裁|公司|怎么办|怎么|吗|呢/g, '|'); for (let i = 0; i < x.length - 1; i++) if (!x.slice(i, i + 2).includes('|')) g.add(x.slice(i, i + 2)); return g; };
         const qg = grams(q);
         let best = null, score = 0;
-        for (const e of kbEntries.value.filter(e => /^FAQ-/.test(e.id))) {
+        for (const e of list) {
           const tg = grams(e.title); let n = 0; for (const g of tg) if (qg.has(g)) n++;
           const sc = tg.size ? n / tg.size : 0;
           if (sc > score) { score = sc; best = e; }

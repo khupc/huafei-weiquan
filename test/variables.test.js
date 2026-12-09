@@ -227,3 +227,8 @@ test('P31 不存在的日期（2 月 30 日）不收', () => {
   assert.strictEqual(F.keywordExtract('被辞退那天是2月30号', '2026-12-09').end_date, undefined);
   assert.strictEqual(F.keywordExtract('2024年2月29日入职，2026年11月1日被辞退', '2026-12-09').start_date, '2024-02-29');
 });
+
+test('P37 知识库有「离职多久内要申请仲裁」', () => {
+  const A = require('../engine/assist.js');
+  assert.ok(A.kb(null).some(e => e.id === 'FAQ-limit' && /1 年/.test(e.text)));
+});
