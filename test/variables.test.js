@@ -416,3 +416,9 @@ test('P45 「退休金每月2000」不当工资，也认超龄', () => {
   assert.ok(!o.wages_owed_per_month);
   assert.ok(o.other_issues.includes('over_age'));
 });
+
+test('P30 开价半句没写主语时往前一句找公司（「公司说岗位取消了，给N+1」）', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司说岗位取消了，给N+1', '2026-12-09').company_offer_n_plus, 1);
+  assert.strictEqual(F.keywordExtract('公司要裁员，我想要N+1', '2026-12-09').company_offer_n_plus, undefined);
+});

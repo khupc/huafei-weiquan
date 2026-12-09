@@ -294,6 +294,11 @@
       if (mm) { const n = { 半: 0.5, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; out.company_offer_months = (n[mm[1]] || parseFloat(mm[1])) + (/个半月/.test(mm[0]) ? 0.5 : 0); break; }
     }
 
+    // 同属 P30：「公司说岗位取消了，给N+1」——开价那半句没写主语，往前一句找公司
+    if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && out.company_offer == null && out.company_offer_months == null && out.company_offer_n_plus == null) {
+      const xp = t.match(/(?:公司|老板|HR|hr|人事|领导)[^。！!？?]{0,20}?[，,]\s*(?:说|就|只|愿意|说是)?(?:给|赔|补|按)[^\dNn，,。]{0,4}?([23２]?)[Nn](?:\s*[+＋加]\s*(\d|一|二|两|三))?(?![a-zA-Z])/);
+      if (xp && !/我(想|要)/.test(xp[0])) { out.company_offer_n_plus = xp[2] ? ({ 一: 1, 二: 2, 两: 2, 三: 3 }[xp[2]] || +xp[2]) : 0; if (xp[1]) out.company_offer_n_times = +xp[1].replace('２', '2'); }
+    }
     // 变量 P28：「怕被辞退」「如果公司辞退我」「同事被辞退」「没有辞退我」不算被辞退：只看前面没有否定、假设、第三人的那一处
     const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|不用(跑|干|做|上班)了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|一张|张|玩笑|会|药|单|罚)|把我开了|炒鱿鱼|我[^，。]{0,4}被[^，。]{0,4}优化|被(公司|单位|老板)优化|岗位被优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
     const realTerm = s => !(root.LA && root.LA.flags) || root.LA.flags.on('P28')
