@@ -543,3 +543,13 @@ test('P40 公司名带字母、括号、分公司；「入职了一家叫做…�
   assert.strictEqual(F.keywordExtract('我在ABC（中国）有限公司做销售', '2026-12-09').company_name, 'ABC（中国）有限公司');
   assert.strictEqual(F.keywordExtract('入职了一家叫做上海明天网络科技有限公司的公司', '2026-12-09').company_name, '上海明天网络科技有限公司');
 });
+
+test('P33 第 124 轮：免责声明、辞职信算签过离职文件；什么都没签算没签', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('离职时让我签了一份声明，说双方没有争议').signed_exit_doc, 'yes');
+  assert.strictEqual(F.keywordExtract('我被逼着写了辞职信').signed_exit_doc, 'yes');
+  assert.strictEqual(F.keywordExtract('我被逼着写了辞职信').separation, undefined);
+  assert.strictEqual(F.keywordExtract('我写了辞职信，因为公司欠了我两个月工资').separation, 'resigned');
+  assert.strictEqual(F.keywordExtract('我什么都没签，公司就让我走了').signed_exit_doc, 'no');
+  assert.strictEqual(F.keywordExtract('我在离职交接单上签了字').signed_exit_doc, undefined);
+});
