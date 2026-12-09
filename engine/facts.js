@@ -270,7 +270,10 @@
       const pre = t.match(/税前[^\d，。]{0,4}(\d+(?:\.\d+)?)(万|千|k|K)?/);
       const sum = /底薪|基本工资/.test(t) && /提成|绩效|奖金|补贴|加班/.test(t) && t.match(/(?:加起来|合计|总共|一共|平均|大概|大约|差不多|到手)[^\d，。一二两三四五六七八九十]{0,6}(?:(\d+(?:\.\d+)?)(万|千|k|K)?|([一二两三四五六七八九十])(千|万)([一二三四五六七八九])?)/);
       const yr = t.match(/年薪[^\d，。]{0,4}(\d+(?:\.\d+)?)(万|w|W)?/);
+      // 「合同上写5000，实际每月发8000」：计算基数按实际发的（第 105 轮）
+      const act = /合同/.test(t) && t.match(/实际(?:上)?[^\d，。]{0,6}?(\d+(?:\.\d+)?)(万|千|k|K)?/);
       if (pre && num(pre) > 0) out.monthly_wage = num(pre);
+      else if (act && num(act) >= 100) out.monthly_wage = num(act);
       else if (sum && num(sum) > (out.monthly_wage || 0)) out.monthly_wage = num(sum);
       else if (!out.monthly_wage && yr && num(yr) >= 12000) out.monthly_wage = Math.round(num(yr) / 12);
     }
@@ -368,6 +371,7 @@
       // 先找挨着「欠」「没发」的月数，避免把「工资 7000 一个月」当成欠了一个月
       const months = t.match(/(?:欠|拖|没发)[^，。\d]{0,4}(\d+|[一两二三四五六七八九十])\s*个月/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月[^，。]{0,4}(?:工资)?(?:没发|没给|欠)/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月/);
       if (months && /欠|没发|拖/.test(t)) out.wages_owed_months = cn[months[1]] || +months[1];
+      else if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && /(欠|拖)[^，。]{0,4}半年|半年[^，。]{0,4}(工资)?(没发|没给)/.test(t)) out.wages_owed_months = 6;   // 同属 P38：「拖欠了半年工资」
       const per = (p32 ? tw : t).match(/每(?:个)?月[^\d]{0,6}(\d+(?:\.\d+)?)\s*(万)?/);   // 同属 P32/P45：期望工资、退休金的「每月」不算欠付
       if (per && out.wages_owed_months) out.wages_owed_per_month = parseFloat(per[1]) * (per[2] ? 10000 : 1);
       const owed = t.match(/(?:一共|总共|合计|共)?欠[^\d个]{0,6}(\d+(?:\.\d+)?)\s*(万)?\s*(?:元|块)/) || t.match(/(?:一共|总共|合计|共)欠[^\d]{0,4}(\d+(?:\.\d+)?)\s*(万)?(?!\s*个月)/);
@@ -398,7 +402,9 @@
     // 同属 P31：「11月30日辞职」没说年份，按今年；比今天晚就按去年
     if (p31) t = t.replace(/(^|[^\d年.\/\-])(\d{1,2})月(\d{1,2})[日号](?![^，。]{0,2}发)/g, (m, pre, mo, d) => { const y = `${yNow}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` > (today || new Date().toISOString()).slice(0, 10) ? yNow - 1 : yNow; return `${pre}${y}年${mo}月${d}日`; });
     const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31)) && (!p31 || !m[3] || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() === +m[3])).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10), before: t.slice(Math.max(0, m.index - 10), m.index) }));
-    const startHit = found.find(x => (p31 ? /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after));
+    // 同属 P31：「2023年5月到2025年11月在公司上班」——区间的前一个是入职，原来「上班」挨着后一个，被认成入职，前后颠倒
+    const rangeHit = p31 && found.find((x, i) => i + 1 < found.length && /^[月日号]?\s*(到|至|—|－|~|～)\s*\d/.test(x.after));
+    const startHit = rangeHit || found.find(x => (p31 ? /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after));
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
     const startD = startHit || (found.length ? found[0] : null);
     if (startD && (startHit || /入职/.test(t) || found.length >= 2)) out.start_date = startD.date;
@@ -425,6 +431,10 @@
       else if (/今天|昨天|这周|本周|刚刚/.test(t)) out.end_date = ref;
       else if (p31 && /前天/.test(t)) out.end_date = addDays(ref, -2);
       else if (p31 && /上周|上星期|上礼拜/.test(t)) out.end_date = addDays(ref, -7);
+      else if (p31 && new RegExp(`(?:离职|辞职|被辞退|被开|走了)[^，。\\d]{0,3}${N}(个月|年)(半)?了`).test(t)) {   // 「离职三个月了」按今天往前推
+        const lm = t.match(new RegExp(`(?:离职|辞职|被辞退|被开|走了)[^，。\\d]{0,3}${N}(个月|年)(半)?了`)); const n = cnNum(lm[1]);
+        if (!isNaN(n)) out.end_date = addMonths(ref, -Math.round(lm[2] === '年' ? n * 12 + (lm[3] ? 6 : 0) : n));
+      }
     }
     const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${N}年(?:${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}个月`));
     if (dur && !out.start_date) {

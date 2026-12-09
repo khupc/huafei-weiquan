@@ -433,3 +433,12 @@ test('P30 「公司说我不能胜任，给了一个月工资就让我走了」�
   const F = require('../engine/facts.js');
   assert.strictEqual(F.keywordExtract('公司说我不能胜任，给了一个月工资就让我走了', '2026-12-09').company_offer_months, 1);
 });
+
+test('P31/P32/P38 区间日期、实际发的工资、半年欠薪、辞退N个月了', () => {
+  const F = require('../engine/facts.js');
+  const a = F.keywordExtract('2023年5月到2025年11月在公司上班', '2026-12-09');
+  assert.deepStrictEqual([a.start_date, a.end_date], ['2023-05-01', '2025-11-01']);
+  assert.strictEqual(F.keywordExtract('合同上写的月薪5000，实际每月发8000', '2026-12-09').monthly_wage, 8000);
+  assert.strictEqual(F.keywordExtract('公司拖欠了半年工资，每个月5000', '2026-12-09').wages_owed_months, 6);
+  assert.strictEqual(F.keywordExtract('被辞退两个月了', '2026-12-09').end_date, '2026-10-09');
+});
