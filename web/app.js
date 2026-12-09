@@ -111,6 +111,40 @@
     return out;
   }
 
+  // 变量 P34：追问时直接打字回答的口语：「前年三月份」「11月28号」这类日期，「没签过」「微信说的」「说我业绩不好」这类选项
+  function spokenDate(s) {
+    const cn = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12 };
+    const now = today(), y = +now.slice(0, 4);
+    let t = s.replace(/\s+/g, '').replace(/(十[一二]|[一二三四五六七八九十])月/g, (m, c) => cn[c] + '月').replace(/月份/g, '月');
+    t = t.replace(/(前年|去年|今年)(\d{1,2})月/, (m, w, mo) => `${y - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
+    t = t.replace(/^(\d{2})年/, (m, yy) => +yy <= y % 100 + 1 ? `20${yy}年` : m);
+    if (!/\d{4}\s*[年\-./]/.test(t)) {
+      const md = t.match(/(\d{1,2})月(?:(\d{1,2})[日号]?)?/);
+      if (md) { const p = n => String(n).padStart(2, '0'); const d = `${y}-${p(md[1])}-${p(md[2] || 1)}`; return `${d > now ? y - 1 : y}年${md[1]}月${md[2] ? md[2] + '日' : ''}`; }
+    }
+    return t;
+  }
+  const CHOICE_WORDS = {
+    separation: [['company_terminated', /辞退|开除|炒|别来|不用来|裁/], ['resigned', /辞职|我走的|自己走/], ['mutual', /协商/], ['contract_expired', /到期/], ['still_employed', /在职|还在/]],
+    mutual_initiator: [['company', /公司|老板|领导|HR|人事/], ['employee', /^我|我先|自己/]],
+    termination_form: [['chat', /微信|短信|消息|钉钉|企业微信|飞书|群里/], ['oral', /口头|当面|嘴上|电话|说的/], ['written', /书面|通知书|纸|文件|邮件/]],
+    termination_reason: [['none', /没(说|给|讲)|没理由|没有理由|无理由/], ['misconduct', /违纪|旷工|迟到|违反|犯错|处分/], ['incompetence', /胜任|业绩|能力|考核|绩效/], ['layoff', /裁员|经营|效益|优化|困难|撤/]],
+    labor_proof: [['social', /社保|五险/], ['payroll', /流水|转账|银行|对公/], ['badge', /工牌|工作证|考勤|打卡/], ['chat', /群|聊天/], ['none', /都没有|什么都没有|没有/]],
+  };
+  function spokenChoice(slot, text) {
+    const t = text.replace(/\s+/g, '');
+    if (/^(不知道|不清楚|不记得|忘了|记不清)/.test(t)) return null;
+    const vals = slot.options.map(o => o.value);
+    const hit = (CHOICE_WORDS[slot.key] || []).find(([v, re]) => vals.includes(v) && re.test(t));
+    if (hit) return hit[0];
+    const byLabel = slot.options.find(o => t.length >= 2 && (o.label.includes(t) || t.includes(o.label)));
+    if (byLabel) return byLabel.value;
+    if (vals.includes('yes') && vals.includes('no')) {
+      if (/^(没|没有|无|不是|不|否|从没|从来没|一直没)/.test(t)) return 'no';
+      if (/^(有|是|签了|签过|对|嗯|交了|欠了|欠)/.test(t)) return 'yes';
+    }
+    return null;
+  }
   function parseDate(s) {
     const m = s.match(/(\d{4})\s*[年\-./]\s*(\d{1,2})(?:\s*[月\-./]\s*(\d{1,2}))?/);
     if (!m || +m[2] < 1 || +m[2] > 12 || (m[3] && (+m[3] < 1 || +m[3] > 31))) return null;   // 模型或用户给出 13 月、32 日这类日期时不收
@@ -151,8 +185,10 @@
       const cn = F.keywordExtract('每月' + text).monthly_wage;   // 「八千左右」「七八千」这类口语金额
       return cn ? { [slot.key]: cn } : {};
     }
-    if (slot.type === 'date') { const d = parseDate(text); return d ? { [slot.key]: d } : {}; }
+    const p34 = !window.LA.flags || window.LA.flags.on('P34');
+    if (slot.type === 'date') { const d = parseDate(text) || (p34 ? parseDate(spokenDate(text)) : null); return d ? { [slot.key]: d } : {}; }
     if (slot.type === 'text') return { [slot.key]: text.trim() };
+    if (p34 && slot.type === 'choice' && slot.options) { const v = spokenChoice(slot, text); return v ? { [slot.key]: v } : {}; }
     if (slot.type === 'multi' && /^(都)?(没有|没|无|不是|都不是)[。！!.]?$/.test(text.trim())) return Object.fromEntries(slot.keys.map(k => [k, 'no']));
     return {};
   }

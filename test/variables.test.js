@@ -202,3 +202,9 @@ test('P33 解除通知书、离职申请、人事岗位、钉钉通知、劳动�
   assert.strictEqual(k('没有工牌，也没打卡').labor_proof, undefined);
   assert.strictEqual(k('工资是老板微信转的').labor_proof, undefined);
 });
+
+test('P32 底薪加提成的合计用中文数字说', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('底薪三千加提成，平均七千多', '2026-12-09').monthly_wage, 7000);
+  assert.strictEqual(F.keywordExtract('底薪两千，加提成大概一万二', '2026-12-09').monthly_wage, 12000);
+});
