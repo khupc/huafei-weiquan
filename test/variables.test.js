@@ -1109,3 +1109,13 @@ test('P28/P31/P32/P38 第 216 轮：语音风格长句——让我们都回家�
   assert.strictEqual(g.monthly_wage, undefined); assert.strictEqual(g.wages_owed, 'yes');
   assert.strictEqual(k('公司让我回家休息几天').separation, undefined);
 });
+
+test('P28/P30/P31/P38 第 217 轮：语音风格——「我想问一下…说给我N加一」、没让她签合同、工资也没结、还没正式开', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('你好我想问一下我在公司上了三年班然后公司突然说要裁员我被裁了说给我N加一但是我觉得少了我月薪一万二在杭州').company_offer_n_plus, 1);
+  assert.strictEqual(k('我想要公司给N+1').company_offer_n_plus, undefined);
+  const f = k('我女儿在奶茶店打工她才十七岁老板没让她签合同现在不让她干了工资也没结');
+  assert.strictEqual(f.signed_contract, 'no'); assert.strictEqual(f.wages_owed, 'yes'); assert.strictEqual(f.separation, 'company_terminated');
+  assert.strictEqual(k('我不干他们就说我不服从管理要开除我还没正式开').separation, 'still_employed');
+});
