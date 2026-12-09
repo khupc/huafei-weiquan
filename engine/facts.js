@@ -256,11 +256,12 @@
     if (wage) {
       let v = parseFloat(wage[1]);
       if (wage[2] === '万') v *= 10000; else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;
-      out.monthly_wage = v;
+      // 同属 P32：「工资每个月15号发」的 15 是日子、「涨工资两千」是涨幅，都不是月工资
+      if (!(p32 && (v < 100 && !wage[2] || /^[号日点]/.test(t.slice(wage.index + wage[0].length)) || /涨|加薪|上调|调薪/.test(t.slice(Math.max(0, wage.index - 4), wage.index + wage[0].length))))) out.monthly_wage = v;
     } else {
       // 口语金额：「一个月七千五」「月薪八千」「工资一万二」；「七八千」这种范围取小的那个
       const cw = t.match(new RegExp(`(?:${WK})[^一二两三四五六七八九十]{0,3}([一二两三四五六七八九])[一二两三四五六七八九]?(千|万)([一二两三四五六七八九])?`));
-      if (cw) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const unit = cw[2] === '万' ? 10000 : 1000; out.monthly_wage = n[cw[1]] * unit + (cw[3] ? n[cw[3]] * unit / 10 : 0); }
+      if (cw && !(p32 && /涨|加薪|上调|调薪/.test(t.slice(Math.max(0, cw.index - 4), cw.index + cw[0].length)))) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const unit = cw[2] === '万' ? 10000 : 1000; out.monthly_wage = n[cw[1]] * unit + (cw[3] ? n[cw[3]] * unit / 10 : 0); }
     }
     if (p32) {
       const CN = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
@@ -292,7 +293,7 @@
     // 变量 P28：「怕被辞退」「如果公司辞退我」「同事被辞退」「没有辞退我」不算被辞退：只看前面没有否定、假设、第三人的那一处
     const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|不用(跑|干|做|上班)了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|一张|张|玩笑|会|药|单|罚)|把我开了|炒鱿鱼|我[^，。]{0,4}被[^，。]{0,4}优化|被(公司|单位|老板)优化|岗位被优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
     const realTerm = s => !(root.LA && root.LA.flags) || root.LA.flags.on('P28')
-      ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !/(没有?|不|未|还没)被?$/.test(pre); })
+      ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) && /(领导|主管|经理|老板|组长|室友|老公|老婆|家人|亲戚|同学)(也|都)?被$/.test(pre)) && !/(没有?|不|未|还没)被?$/.test(pre); })
       : TERM.test(s);
     if (realTerm(t)) out.separation = 'company_terminated';
     else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职|为由辞职|提出辞职/.test(t) || (p31 && /辞的职|我不干了|自己走的/.test(t))) out.separation = 'resigned';
@@ -314,13 +315,13 @@
 
     // 变量 P25：关键词版补识别「公司书面通知解除」「以…为由解除合同」「没有提前 30 天」「通知过我签合同我没签」（模型用不了时的兜底）
     const p25 = !(root.LA && root.LA.flags) || root.LA.flags.on('P25');
-    if (p25 && !out.separation && /(公司|单位|老板|领导)[^。]{0,40}(解除|解聘|开除)|解除通知|发了?解除|通知解除/.test(t) && !/(?<!通知|告诉|让|叫|跟|说)我[^，。]{0,16}解除/.test(t)) out.separation = 'company_terminated';
+    if (p25 && !out.separation && /(公司|单位|老板|领导)[^。]{0,40}(解除|解聘|开除)|解除通知|发了?解除|通知解除/.test(t) && !/(?<!通知|告诉|让|叫|跟|说)我[^，。]{0,16}解除/.test(t) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) && /(领导|主管|经理|老板|同事|朋友)[^，。]{0,2}被(开除|解聘|辞退|解除)/.test(t))) out.separation = 'company_terminated';
     if (p25 && !out.separation && /我[^。]{0,16}为由[^。]{0,4}解除/.test(t)) out.separation = 'resigned';   // 「我以公司欠薪为由解除」是劳动者解除
     // 变量 P33：其他常见说法（解除通知书、离职申请签没签、人事岗位、钉钉通知、工牌打卡这类材料）
     const p33 = !(root.LA && root.LA.flags) || root.LA.flags.on('P33');
     if (p33 && !out.separation && /(公司|单位|老板|领导|HR|hr|人事)[^。]{0,10}(发|给)[^。]{0,6}解除[^。]{0,6}通知/.test(t)) out.separation = 'company_terminated';
     if (p33 && !out.signed_exit_doc) {
-      if (/(让|要|叫|逼)我?签[^，。]{0,6}(离职|协议|申请)[^。]{0,6}(我)?(没签|不签|没有签|拒绝)/.test(t)) out.signed_exit_doc = 'no';
+      if (/(让|要|叫|逼)我?签[^，。]{0,6}(离职|解除|辞职|协商)[^，。]{0,4}(协议|申请|书|单)?[^。]{0,6}(我)?(没签|不签|没有签|拒绝)/.test(t)) out.signed_exit_doc = 'no';
       else if (/我?签了[^，。]{0,4}(离职申请|离职协议|解除协议|协商解除|离职单|辞职信)/.test(t)) out.signed_exit_doc = 'yes';
     }
     if (p33 && /我是[^，。]{0,6}(人事|HR|hr|人力)|我(负责|管)[^，。]{0,6}(签合同|劳动合同|人事|招聘)/.test(t)) out.hr_role = 'yes';
@@ -345,8 +346,8 @@
 
     // 同属 P28：「没有欠工资」「没拖欠」「按时发了」不算欠薪。逐句看：有一句真说欠了就算欠；只有否定说法时记成没欠
     const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪|工资(?!条|单)[^，。]{0,8}还没(发|给)/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
-    const owedClauses = t.split(/[。，,；;！!？?]/).filter(c => OWED.test(c));
-    const owedReal = !p28 ? owedClauses.length > 0 : owedClauses.some(c => { const m = c.match(OWED); return !/(没有?|不|未|从不|从没|从来没)$/.test(c.slice(0, m.index)) || /拖欠了|欠了/.test(c); });
+    const owedClauses = t.split(/[。，,；;！!？?]/).filter(c => OWED.test(c) && !(p28 && /(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, c.match(OWED).index))));
+    const owedReal = !p28 ? owedClauses.length > 0 : owedClauses.some(c => { const m = c.match(OWED); if (/(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, m.index))) return false; return !/(没有?|不|未|从不|从没|从来没)$/.test(c.slice(0, m.index)) || /拖欠了|欠了/.test(c); });
     if (p28 && !owedReal && (owedClauses.length || /按时(发|足额)|工资都(按时)?发了|工资照发/.test(t))) out.wages_owed = 'no';
     if (owedReal) {
       out.wages_owed = 'yes';
@@ -395,7 +396,7 @@
     if (startD && rest.length) out.end_date = rest[rest.length - 1].date;
     // 同属 P31：只有一个日期、且同一句里说的是辞退/离职（「被辞退那天是11月21号」），算离职日期
     const LEAVE = /辞退|开除|离职|最后一天|解除|别来|不用来|走的|辞职|被开|裁员/;
-    if (p31 && !out.end_date && !out.start_date && found.length === 1 && !startHit) {
+    if (p31 && !out.end_date && !out.start_date && found.length === 1 && !startHit && out.separation && out.separation !== 'still_employed') {
       const x = found[0], near = x.before.split(/[，。,；;]/).pop() + x.after.split(/[，。,；;]/)[0];
       if (LEAVE.test(near) && !/入职|进(的)?(公司|厂)|开始上班/.test(near)) out.end_date = x.date;
     }

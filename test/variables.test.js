@@ -286,3 +286,15 @@ test('第 62 轮：新说法不误认（流程被优化、开罚单、不让打�
   assert.strictEqual(k('工资条还没给我').wages_owed, undefined);
   assert.strictEqual(k('工资条还没给我').labor_proof, undefined);
 });
+
+test('第 63 轮：日子、涨幅、别人的事、保密协议不误认', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('工资每个月15号发').monthly_wage, undefined);
+  assert.strictEqual(k('公司说给大家涨工资两千').monthly_wage, undefined);
+  assert.strictEqual(k('我们部门领导被开除了').separation, undefined);
+  assert.strictEqual(k('我同事的工资还没发').wages_owed, undefined);
+  assert.strictEqual(k('公司让我签保密协议我没签').signed_exit_doc, undefined);
+  assert.strictEqual(k('今年3月公司说要裁员，但没裁到我').end_date, undefined);
+  assert.strictEqual(k('2025年6月1日领导说不要我了').separation, 'company_terminated');
+});
