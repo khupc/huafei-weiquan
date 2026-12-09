@@ -318,3 +318,11 @@ test('P29 没说补偿两个字、但在说让你走时的开价', () => {
   assert.strictEqual(k('公司说给我一个月时间考虑，签字离职').company_offer_months, undefined);
   assert.strictEqual(k('公司给我开工资8000，上个月被辞退').company_offer, undefined);
 });
+
+test('P40 公司全称前面的「我在」「一家叫」不算进公司名', () => {
+  const F = require('../engine/facts.js');
+  const c = t => F.keywordExtract(t, '2026-12-09').company_name;
+  assert.strictEqual(c('我在杭州星河科技有限公司做行政，被辞退了'), '杭州星河科技有限公司');
+  assert.strictEqual(c('我在一家叫深圳市腾达电子有限公司的厂上班'), '深圳市腾达电子有限公司');
+  assert.strictEqual(c('苏州某某物流有限公司'), '苏州某某物流有限公司');
+});
