@@ -970,3 +970,12 @@ test('P31 第 199 轮：「干了十个月辞职」「裸辞了」认自己辞�
   assert.strictEqual(k('如果我干了一年辞职能拿什么').separation, undefined);
   assert.strictEqual(k('我干了三年，HR让我辞职').separation, undefined);
 });
+
+test('P31/P32/P37 第 201 轮：签了自愿放弃社保仍算没交社保；每月300社保补贴不是月薪', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const f = k('入职时让我签了自愿放弃社保声明，每月给300社保补贴，月薪五千');
+  assert.strictEqual(f.monthly_wage, 5000); assert.deepStrictEqual(f.other_issues, ['social_insurance']);
+  assert.strictEqual(k('每月300餐补').monthly_wage, undefined);
+  assert.strictEqual(k('月薪6000，每月交通补贴200').monthly_wage, 6000);
+});
