@@ -112,10 +112,10 @@
       }
       if (s.type === 'number') {
         let n = +v;
-        if (p39 && isNaN(n) && typeof v === 'string') { const m = v.replace(/[,，\s]/g, '').match(/^(?:约|大概|共)?(\d+(?:\.\d+)?)(万|千|k|K)?(?:元|块)?$/); if (m) n = parseFloat(m[1]) * (m[2] === '万' ? 10000 : m[2] ? 1000 : 1); }
+        if (p39 && isNaN(n) && typeof v === 'string') { const m = v.replace(/[,，\s]/g, '').match(/^(?:约|大概|共)?(\d+(?:\.\d+)?)(万|千|k|K)?(?:元|块|个月)?$/); if (m) n = parseFloat(m[1]) * (m[2] === '万' ? 10000 : m[2] ? 1000 : 1); }
         if (!isNaN(n) && n > 0) out[k] = n; continue;
       }
-      if (s.type === 'date') { const d = parseDate(String(v)); if (d) out[k] = d; continue; }
+      if (s.type === 'date') { const d = parseDate(String(v)) || (p39 ? parseDate(spokenDate(String(v))) : null); if (d) out[k] = d; continue; }
       if (s.type === 'city') { const c = findCity(String(v)); if (c) out[k] = c; continue; }
       out[k] = v;
     }
