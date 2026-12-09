@@ -148,6 +148,7 @@
     mutual_initiator: [['company', /公司|老板|领导|HR|人事/], ['employee', /^我|我先|自己/]],
     termination_form: [['chat', /微信|短信|消息|钉钉|企业微信|飞书|群里/], ['oral', /口头|当面|嘴上|电话|说的/], ['written', /书面|通知书|纸|文件|邮件/]],
     termination_reason: [['none', /没(说|给|讲)|没理由|没有理由|无理由/], ['misconduct', /违纪|旷工|迟到|违反|犯错|处分/], ['incompetence', /胜任|业绩|能力|考核|绩效|不适合|不合适|干不好/], ['layoff', /裁员|经营|效益|优化|困难|撤|没钱|亏损|倒闭|关门|搬迁|调整/], ['other', /试用期|不符合录用|其他|别的理由/]],
+    hr_role: [['no', /不是|不属于|不算|普通|一线/], ['yes', /人事|HR|hr|人力|管理层|经理|主管|总监|负责人/]],
     labor_proof: [['social', /社保|五险/], ['payroll', /流水|转账|银行|对公/], ['badge', /工牌|工作证|考勤|打卡/], ['chat', /群|聊天/], ['none', /都没有|什么都没有|没有/]],
   };
   function spokenChoice(slot, text) {
@@ -216,7 +217,7 @@
       const mo = slot.key === 'wages_owed' && v === 'yes' && text.match(/(\d+|[一两二三四五六七八九十])\s*个月/);   // 「欠了三个月」顺带记月数，金额由 derive 用月工资乘
       return mo ? { wages_owed: 'yes', wages_owed_months: { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[mo[1]] || +mo[1] } : { [slot.key]: v };
     }
-    if (slot.type === 'multi' && /^(都)?(没有|没|无|不是|都不是)[。！!.]?$/.test(text.trim())) return Object.fromEntries(slot.keys.map(k => [k, 'no']));
+    if (slot.type === 'multi' && (/^(都)?(没有|没|无|不是|都不是)[。！!.]?$/.test(text.trim()) || (p34 && /^(都|全都|一个都)?(不符合|没有符合的|不是|没有)[的。！!.]?$/.test(text.trim())))) return Object.fromEntries(slot.keys.map(k => [k, 'no']));   // P34：按钮上写的「都不符合」打出来也认
     return {};
   }
 
