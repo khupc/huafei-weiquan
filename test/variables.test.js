@@ -459,3 +459,11 @@ test('P31 HR 让签协商解除、我还没签：公司先提，不把「上周�
   assert.strictEqual(o.mutual_initiator, 'company');
   assert.strictEqual(o.end_date, undefined);
 });
+
+test('P38 中文金额（两万五千、一万二千三百）、包工头欠钱、一年零三个月、睡岗', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司欠我两万五千块', '2026-12-09').wages_owed_amount, 25000);
+  assert.strictEqual(F.keywordExtract('包工头欠我们三万块钱跑了', '2026-12-09').wages_owed_amount, 30000);
+  assert.strictEqual(F.keywordExtract('干了一年零三个月，被辞退了', '2026-12-09').start_date, '2025-09-09');
+  assert.strictEqual(F.keywordExtract('队长说我睡岗把我开除了', '2026-12-09').termination_reason, 'misconduct');
+});

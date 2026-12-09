@@ -233,6 +233,14 @@
     d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 10);
   }
+  // 「两万五千」「两万五」「三千五」「一万二千三百」→ 数字（同属 P38）
+  function cnMoney(s) {
+    const D = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    const small = x => { let total = 0, cur = 0, last = 0; for (const ch of x) { if (ch in D) cur = D[ch]; else if (ch === '十') { total += (cur || 1) * 10; cur = 0; last = 10; } else if (ch === '百') { total += cur * 100; cur = 0; last = 100; } else if (ch === '千') { total += cur * 1000; cur = 0; last = 1000; } } return total + (cur && last >= 100 ? cur * last / 10 : cur); };
+    if (!s.includes('万')) return small(s);
+    const [a, b] = s.split('万');
+    return small(a) * 10000 + (b && b.length === 1 && b in D ? D[b] * 1000 : small(b || ''));
+  }
   function cnNum(s) {
     if (/^\d+$/.test(s)) return +s;
     const map = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 半: 0.5 };
@@ -349,7 +357,7 @@
       // 同属 P31：没提微信、书面，只说「主管说/站长说/厂里说…不用来了」的，按口头
       else if (p31 && /(主管|经理|老板|领导|站长|店长|组长|厂里|公司|HR|hr|人事)[^，。]{0,4}(说|讲|告诉我|通知我)/.test(t)) out.termination_form = 'oral';
       if (/没.{0,4}理由|无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t) || (p31 && /什么理由[也都]?没|任何理由/.test(t))) out.termination_reason = 'none';
-      else if (/违纪|违反.*制度/.test(t) || (p31 && /旷工|违规|严重失职/.test(t))) out.termination_reason = 'misconduct';
+      else if (/违纪|违反.*制度/.test(t) || (p31 && /旷工|违规|严重失职|睡岗|打架|偷东西|盗窃/.test(t))) out.termination_reason = 'misconduct';
       else if (/不胜任|业绩不达标/.test(t) || (p25 && /不能胜任/.test(t))) out.termination_reason = 'incompetence';
       else if (/裁员|经营困难/.test(t)) out.termination_reason = 'layoff';
       // 同属 P31：试用期「不符合录用条件」是公司给的理由（是否成立要公司举证），按「给了别的理由」
@@ -362,7 +370,7 @@
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
 
     // 同属 P28：「没有欠工资」「没拖欠」「按时发了」不算欠薪。逐句看：有一句真说欠了就算欠；只有否定说法时记成没欠
-    const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪|工资(?!条|单)[^，。]{0,8}还没(发|给)|(个月|天)[^，。]{0,3}(工资)?(没结|没发)|工资没结/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
+    const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪|工资(?!条|单)[^，。]{0,8}还没(发|给)|(个月|天)[^，。]{0,3}(工资)?(没结|没发)|工资没结|(老板|公司|包工头|厂里|工头|老板娘)(?:(?!没|不|未|从)[^，。]){0,4}欠(我|我们)|工资[^，。]{0,4}(欠了|拖了)/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
     const owedClauses = t.split(/[。，,；;！!？?]/).filter(c => OWED.test(c) && !(p28 && /(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, c.match(OWED).index))));
     const owedReal = !p28 ? owedClauses.length > 0 : owedClauses.some(c => { const m = c.match(OWED); if (/(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, m.index))) return false; return !/(没有?|不|未|从不|从没|从来没)$/.test(c.slice(0, m.index)) || /拖欠了|欠了/.test(c); });
     if (p28 && !owedReal && (owedClauses.length || /按时(发|足额)|工资都(按时)?发了|工资照发/.test(t))) out.wages_owed = 'no';
@@ -379,8 +387,8 @@
       if (owed) out.wages_owed_amount = parseFloat(owed[1]) * (owed[2] ? 10000 : 1);
       // 同属 P38：「一共一万二」「总共欠了两万五」这种中文数字的欠薪总数
       else if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38'))) {
-        const co = t.match(/(?:一共|总共|合计|共计)(?:欠了?|是|有)?[^\d，。]{0,2}?([一二两三四五六七八九十])(万|千)([一二两三四五六七八九])?(?![个月天年])/);
-        if (co) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; const unit = co[2] === '万' ? 10000 : 1000; out.wages_owed_amount = n[co[1]] * unit + (co[3] ? n[co[3]] * unit / 10 : 0); }
+        const co = t.match(/(?:一共|总共|合计|共计)(?:欠了?|是|有)?[^\d，。]{0,2}?([一二两三四五六七八九十][一二两三四五六七八九十万千百零]*[万千])([一二两三四五六七八九])?(?![个月天年])/) || t.match(/欠(?:了)?(?:我|我们)?[^\d，。]{0,2}?([一二两三四五六七八九十][一二两三四五六七八九十万千百零]*[万千百])([一二两三四五六七八九])?(?:块|元)/);
+        if (co) { const v = cnMoney(co[1] + (co[2] || '')); if (v > 0) out.wages_owed_amount = v; }
       }
       // 变量 P38：按月说的欠薪（「7月工资欠了8000，8月欠了6000」「4月工资6000还没发」），各月相加
       if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && !out.wages_owed_amount) {
@@ -442,7 +450,7 @@
         if (!isNaN(n)) out.end_date = addMonths(ref, -Math.round(lm[2] === '年' ? n * 12 + (lm[3] ? 6 : 0) : n));
       }
     }
-    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${N}${p31 ? '多?' : ''}年(?:${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}${p31 ? '个多?' : '个'}月`));
+    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${N}${p31 ? '多?' : ''}年(?:${p31 ? '零?' : ''}${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}${p31 ? '个多?' : '个'}月`));
     if (dur && !out.start_date) {
       const isYear = dur[0].includes('年');
       const months = isYear ? Math.round(cnNum(dur[1]) * 12 + (dur[2] ? cnNum(dur[2]) : 0) + (p31 && !dur[2] && t.slice(dur.index + dur[0].length).startsWith('半') ? 6 : 0)) : cnNum(dur[1]);
