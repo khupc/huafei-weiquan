@@ -136,6 +136,10 @@
     if (/(这个|本)月/.test(s)) return rel(0);
     const back = { 今天: 0, 昨天: 1, 前天: 2 }[(s.match(/今天|昨天|前天/) || [])[0]];
     if (back !== undefined) { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - back); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
+    const lw = s.match(/(?:上周|上星期|上礼拜)([一二三四五六日天1-7])/);   // 第 127 轮：「上周五」按日历算
+    if (lw) { const i = '一二三四五六日天1234567'.indexOf(lw[1]); const x = i <= 6 ? i : i === 7 ? 6 : i - 8; const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 + x); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
+    s = s.replace(/(\d{1,2}|十[一二]|[一二三四五六七八九十])月(底|末|初|中)(?!旬)/g, (m, mo, w) => { const n = +mo || cn[mo]; return n >= 1 && n <= 12 ? `${n}月${w === '初' ? 1 : w === '中' ? 15 : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][n - 1]}日` : m; })
+      .replace(/(上半年|年初)/g, '1月').replace(/下半年/g, '7月').replace(/(年底|年末)/g, '12月');
     let t = s.replace(/\s+/g, '').replace(/年的/g, '年').replace(/(十[一二]|[一二三四五六七八九十])月/g, (m, c) => cn[c] + '月').replace(/月份/g, '月');   // 「23年的12月」
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/, (m, w, mo) => `${y - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
     t = t.replace(/^(\d{2})年/, (m, yy) => +yy <= y % 100 + 1 ? `20${yy}年` : m);
