@@ -397,16 +397,16 @@
       // 同属 P31：没提微信、书面，只说「主管说/站长说/厂里说…不用来了」的，按口头
       else if (p31 && /(主管|经理|老板|领导|站长|店长|组长|厂里|公司|HR|hr|人事)[^，。]{0,4}(说|讲|告诉我|通知我)/.test(t)) out.termination_form = 'oral';
       if (/没.{0,4}理由|无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t) || (p31 && /什么理由[也都]?没|任何理由/.test(t))) out.termination_reason = 'none';
-      else if (/违纪|违反.*制度/.test(t) || (p31 && /旷工|违规|严重失职|睡岗|打架|偷东西|盗窃|迟到|早退|不服从|泄露|泄密|上班玩手机|上班睡觉|吃回扣|收回扣/.test(t))) out.termination_reason = 'misconduct';
+      else if (/违纪|违反.*制度/.test(t) || (p31 && /旷工|违规|违反[^，。]{0,4}(规定|纪律|规章)|严重失职|睡岗|打架|偷东西|盗窃|迟到|早退|不服从|泄露|泄密|上班玩手机|上班睡觉|吃回扣|收回扣/.test(t))) out.termination_reason = 'misconduct';
       else if (/不胜任|业绩不达标/.test(t) || (p25 && /不能胜任/.test(t)) || (p31 && /不适合(这个|这份|现在的)?(岗位|工作)|干不好|能力(不行|不足|不够)|末位淘汰|考核不(合格|达标|通过)|绩效(考核)?(不合格|垫底|倒数|最后)|业绩(不好|太差|差)/.test(t))) out.termination_reason = 'incompetence';   // 同属 P31（第 130 轮）：不适合岗位、末位淘汰、考核不合格
-      else if (/裁员|经营困难/.test(t) || (p31 && /layoff|lay off|效益不好|经营不善|亏损|部门撤销|岗位撤销|撤岗|业务收缩|降本增效|岗位[^，。]{0,2}合并|岗位[^，。]{0,2}取消|把我们[都全]?裁了/.test(t))) out.termination_reason = 'layoff';
+      else if (/裁员|经营困难/.test(t) || (p31 && /layoff|lay off|效益不好|经营不善|亏损|部门撤销|岗位撤销|撤岗|业务收缩|降本增效|订单少|没(有)?订单|没活(干)?了|岗位[^，。]{0,2}合并|岗位[^，。]{0,2}取消|把我们[都全]?裁了/.test(t))) out.termination_reason = 'layoff';
       // 同属 P31：试用期「不符合录用条件」是公司给的理由（是否成立要公司举证），按「给了别的理由」
       else if (p31 && /试用期[^，。]{0,6}(没过|不合格|不通过|没通过|考核不过)|不符合录用条件/.test(t)) out.termination_reason = 'other';
       // 同属 P31（第 168 轮）：「嫌我年纪大」「看我不顺眼」也是公司给的（不成立的）理由，按「给了别的理由」
       else if (p31 && /嫌我[^，。]{0,4}(年纪|年龄|岁数|老)|(看我|对我)不顺眼|因为我(怀孕|要生|结婚)/.test(t)) out.termination_reason = 'other';
     }
 
-    if (/没签.{0,3}合同|没有.{0,2}合同|未签.{0,3}合同|没订.{0,3}合同|合同[^，。]{0,3}没签/.test(t) || (p31 && /试用期不签|不签合同是|口头约定|没有(任何)?书面的?(东西|合同|协议)/.test(t))) out.signed_contract = 'no';
+    if ((p31 ? /没签[^，。；]{0,3}合同|没有[^，。；]{0,2}合同|未签[^，。；]{0,3}合同|没订[^，。；]{0,3}合同|合同[^，。]{0,3}没签/ : /没签.{0,3}合同|没有.{0,2}合同|未签.{0,3}合同|没订.{0,3}合同|合同[^，。]{0,3}没签/).test(t) ||   /* 第 188 轮：「什么补偿都没有。合同签了」的「没有。合同」跨了句号 */ (p31 && /试用期不签|不签合同是|口头约定|没有(任何)?书面的?(东西|合同|协议)/.test(t))) out.signed_contract = 'no';
     else if (/补签/.test(t)) out.signed_contract = 'later';
     else if (p31 && /(入职|进公司|进厂|上班|干了|做了)[^，。]{0,8}(后|以后|之后)?才(补)?签|才(补)?签(的|了)?(劳动)?合同|过了[^，。]{0,6}才签/.test(t)) out.signed_contract = 'later';   /* 第 179 轮：「入职半年才签」没有「后」也算 */   // 第 129 轮：「入职半年后才签的合同」是补签
     else if (p25 && /(通知|让|要|叫)[^，。]{0,4}我?签[^，。]{0,2}合同/.test(t) && /我[^。]{0,10}(一直)?(没签|不签|没有签)/.test(t)) { out.signed_contract = 'no'; out.refused_to_sign = 'yes'; }
@@ -421,13 +421,13 @@
       out.wages_owed = 'yes';
       const cn = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
       // 先找挨着「欠」「没发」的月数，避免把「工资 7000 一个月」当成欠了一个月
-      const mlFirst = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && t.match(/((?:\d{1,2}月[、和与及跟,，]?){2,})的?工资[^，。]{0,3}(都|也)?(没发|没给)/);   // 同属 P38（第 160 轮）：说了具体哪几个月没发，以月份个数为准
-      const months = mlFirst ? [null, String((mlFirst[1].match(/\d{1,2}月/g) || []).length)] : t.match(/(?:欠|拖|没发)[^，。\d]{0,4}(\d+|[一两二三四五六七八九十])\s*个月/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月[^，。]{0,4}(?:工资)?(?:没发|没给|欠)/) || ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? (t.match(/((?:\d{1,2}月[、和与及跟,，]?){2,})的?工资[^，。]{0,3}(都|也)?(没发|没给)/) ? null : [...t.matchAll(/(\d+|[一两二三四五六七八九十])\s*个月/g)].find(m => !/(入职|干了|做了|工作了|试用期|上班|进厂|进公司|待了)[^，。]{0,3}$/.test(t.slice(Math.max(0, m.index - 6), m.index)) && !/^(后|以后|之后|才|试用|干|上|做|大概|左右|\d|[一二两三四五六七八九十])/.test(t.slice(m.index + m[0].length)))) : t.match(/(\d+|[一两二三四五六七八九十])\s*个月/));   // 同属 P38（第 160 轮）：「入职三个月后才补签」的三个月不是欠薪月数
+      const mlFirst = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && t.match(/((?:(?:\d{1,2}|十[一二]|[一二三四五六七八九十])月(?:份)?[、和与及跟,，]?){2,})(?:份)?的?工资[^，。]{0,3}(都|也)?(没发|没给|一直拖|拖着|不给|不发|欠着)/);   // 同属 P38（第 160 轮）：说了具体哪几个月没发，以月份个数为准
+      const months = mlFirst ? [null, String((mlFirst[1].match(/(\d{1,2}|十[一二]|[一二三四五六七八九十])月/g) || []).length)] : t.match(/(?:欠|拖|没发)[^，。\d]{0,4}(\d+|[一两二三四五六七八九十])\s*个月/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月[^，。]{0,4}(?:工资)?(?:没发|没给|欠)/) || ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? (t.match(/((?:(?:\d{1,2}|十[一二]|[一二三四五六七八九十])月(?:份)?[、和与及跟,，]?){2,})(?:份)?的?工资[^，。]{0,3}(都|也)?(没发|没给|一直拖|拖着|不给|不发|欠着)/) ? null : [...t.matchAll(/(\d+|[一两二三四五六七八九十])\s*个月/g)].find(m => !/(入职|干了|做了|工作了|试用期|上班|进厂|进公司|待了)[^，。]{0,3}$/.test(t.slice(Math.max(0, m.index - 6), m.index)) && !/^(后|以后|之后|才|试用|干|上|做|大概|左右|\d|[一二两三四五六七八九十])/.test(t.slice(m.index + m[0].length)))) : t.match(/(\d+|[一两二三四五六七八九十])\s*个月/));   // 同属 P38（第 160 轮）：「入职三个月后才补签」的三个月不是欠薪月数
       if (months && /欠|没发|拖/.test(t)) out.wages_owed_months = cn[months[1]] || +months[1];
       else if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && /(欠|拖)[^，。]{0,4}半年|半年[^，。]{0,4}(工资)?(没发|没给)/.test(t)) out.wages_owed_months = 6;
       // 同属 P38：「10月和11月的工资都没发」数月份
-      const ml = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && !out.wages_owed_months && t.match(/((?:\d{1,2}月[、和与及跟,，]?){2,})的?工资[^，。]{0,3}(都|也)?(没发|没给)/);
-      if (ml) out.wages_owed_months = (ml[1].match(/\d{1,2}月/g) || []).length;
+      const ml = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && !out.wages_owed_months && t.match(/((?:(?:\d{1,2}|十[一二]|[一二三四五六七八九十])月(?:份)?[、和与及跟,，]?){2,})(?:份)?的?工资[^，。]{0,3}(都|也)?(没发|没给|一直拖|拖着|不给|不发|欠着)/);
+      if (ml) out.wages_owed_months = (ml[1].match(/(\d{1,2}|十[一二]|[一二三四五六七八九十])月/g) || []).length;
       // 同属 P38：「还差4000没发」「还欠4000」
       const rest = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && t.match(/还(?:差|欠)[^\d，。]{0,3}(\d+(?:\.\d+)?)(万)?(?!\s*(?:个|年|月|天|号|日))[^，。]{0,3}(?:没发|没给|元|块|$)/);
       if (rest) out.wages_owed_amount = parseFloat(rest[1]) * (rest[2] ? 10000 : 1);   // 同属 P38：「拖欠了半年工资」
@@ -474,7 +474,7 @@
     const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31)) && (!p31 || !m[3] || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() === +m[3])).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10), before: t.slice(Math.max(0, m.index - 10), m.index) }));
     // 同属 P31：「2023年5月到2025年11月在公司上班」——区间的前一个是入职，原来「上班」挨着后一个，被认成入职，前后颠倒
     const rangeHit = p31 && found.find((x, i) => i + 1 < found.length && /^[月日号]?\s*(到|至|—|－|~|～)\s*\d/.test(x.after));
-    const startHit = rangeHit || found.find(x => (p31 ? /^[^，。；;]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after) && !(p31 && /^[月日号]?[^，。；;]{0,2}(被|辞退|开除|离职|解除|把我|别来|不用来|辞职|裁)/.test(x.after)));   // 第 159 轮：「11月20日被开了入职三个月后才补签」的日期是离职
+    const startHit = rangeHit || found.find(x => (p31 ? /^[^，。；;]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位)|进去的?|进来的?)/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after) && !(p31 && /^[月日号]?[^，。；;]{0,2}(被|辞退|开除|离职|解除|把我|别来|不用来|辞职|裁)/.test(x.after)));   // 第 159 轮：「11月20日被开了入职三个月后才补签」的日期是离职
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
     // 同属 P31：「2024年12月签的合同」是签合同的日子，不是入职；「2020年入职」只说了年份，不拿后面的日期顶替入职日
     const signLike = x => p31 && /^[月日号]?[^，。]{0,2}签/.test(x.after);
@@ -509,13 +509,14 @@
       const lmd = p31 && t.match(/(?:上个?月|这个月|本月)([0-9]{1,2}|[一二三四五六七八九十]{1,3})[号日]/);   // 第 169 轮：「上个月10号被辞退」原来只记到 11 月 1 日
       const lmdN = lmd ? cnNum(lmd[1]) : NaN;
       if (lmd && lmdN >= 1 && lmdN <= 31) { const base = /上/.test(lmd[0]) ? addMonths(ref, -1) : ref; const [by, bm] = base.split('-').map(Number); const dim = new Date(Date.UTC(by, bm, 0)).getUTCDate(); out.end_date = iso(by, bm, Math.min(lmdN, dim)); }
+      else if (p31 && /上个?月(月)?(底|末)/.test(t)) { const [by, bm] = addMonths(ref, -1).split('-').map(Number); out.end_date = iso(by, bm, new Date(Date.UTC(by, bm, 0)).getUTCDate()); }   // 第 188 轮：「上个月月底」
       else if (/上个月|上月/.test(t)) out.end_date = addMonths(ref, -1).slice(0, 8) + '01';
       else if (/今天|昨天|这周|本周|刚刚/.test(t)) out.end_date = ref;
       else if (p31 && /大前天/.test(t)) out.end_date = addDays(ref, -3);   // 第 143 轮
       else if (p31 && /上上(周|星期|礼拜)/.test(t)) out.end_date = addDays(ref, -14);
       else if (p31 && /前天/.test(t)) out.end_date = addDays(ref, -2);
       else if (p31 && /(上周|上星期|上礼拜)[一二三四五六日天1-7]/.test(t)) { const wd = '一二三四五六日天1234567'.indexOf(t.match(/(?:上周|上星期|上礼拜)([一二三四五六日天1-7])/)[1]); const x = wd >= 0 && wd <= 6 ? wd : wd === 7 ? 6 : wd - 8; const d = new Date(ref + 'T00:00:00Z').getUTCDay(); out.end_date = addDays(ref, -((d + 6) % 7) - 7 + x); }   // 第 127 轮：「上周五」按日历算
-      else if (p31 && /上周|上星期|上礼拜/.test(t)) out.end_date = addDays(ref, -7);
+      else if (p31 && /上周|上个?星期|上个?礼拜/.test(t)) out.end_date = addDays(ref, -7);   /* 第 188 轮：「上个礼拜」 */
       else if (p31 && new RegExp(`(?:离职|辞职|被辞退|被开|走了)[^，。\\d]{0,3}${N}(个月|年)(半)?了`).test(t)) {   // 「离职三个月了」按今天往前推
         const lm = t.match(new RegExp(`(?:离职|辞职|被辞退|被开|走了)[^，。\\d]{0,3}${N}(个月|年)(半)?了`)); const n = cnNum(lm[1]);
         if (!isNaN(n)) out.end_date = addMonths(ref, -Math.round(lm[2] === '年' ? n * 12 + (lm[3] ? 6 : 0) : n));
@@ -539,7 +540,7 @@
     else if (p33 && !out.monthly_overtime && (/(周末|双休|休息日|节假日|法定假|过年|国庆|春节)[^。]{0,8}(上班|干活|值班)[^。]{0,12}(没|不)(有|给)?[^，。]{0,3}(调休|补休|钱|工资|补贴)/.test(t) || /(?<![\d年.\/\-])(996|007)(?![\d年])|一天干?(十二|12|十四|14)个?小时/.test(t))) issues.push('overtime');
     if (/年假/.test(t)) issues.push('annual_leave');
     // 社保：说没交才算一个问题；说交了的，是证明劳动关系的材料
-    if (/(没|没有|未|不|少|断)(给我)?(交|缴|买)(过)?(社保|五险)|(社保|五险)[^，。]{0,4}(没|没有|未|不)(交|缴|买)|没有?(社保|五险)/.test(t) || (p33 && /(社保|五险)[^，。]{0,6}(按|是)?(最低|最少)(档|基数|标准)|没(按|有按)[^，。]{0,4}(实际|真实)?工资[^，。]{0,4}(交|缴)/.test(t))) issues.push('social_insurance');   // 同属 P33（第 125 轮）：按最低档交、没按实际工资交
+    if (/(没|没有|未|不|少|断)(给我)?(交|缴|买)(过)?(社保|五险)|(没|没有|未|不)(给|帮)(我们?|员工|大家)(交|缴|买)(过)?(社保|五险)|(社保|五险)[^，。]{0,4}(没|没有|未|不)(交|缴|买)|没有?(社保|五险)/.test(t) || (p33 && /(社保|五险)[^，。]{0,6}(按|是)?(最低|最少)(档|基数|标准)|没(按|有按)[^，。]{0,4}(实际|真实)?工资[^，。]{0,4}(交|缴)/.test(t))) issues.push('social_insurance');   // 同属 P33（第 125 轮）：按最低档交、没按实际工资交
     else if (/(有|交了|缴了|交过|买了)(社保|五险)|(有|给|帮)(我)?(交|缴|买)(了)?(社保|五险)|(社保|五险)[^，。]{0,3}(有交|交了|有缴|一直交)/.test(t)) out.labor_proof = 'social';
     // 同属 P33：没提社保时，按工资流水 > 工牌考勤 > 只有工作群的顺序认能证明劳动关系的材料
     else if (p33 && /公司(账户|账号|对公)?[^，。]{0,4}(转|发|打)[^，。]{0,4}工资|工资[^，。]{0,3}公司(账户|账号|对公)[^，。]{0,4}(转|发|打)|银行代发|工资流水|工资条/.test(t) && !/没有?[^，。]{0,4}(工资流水|工资条)|(工资流水|工资条)[^，。]{0,4}(还没|没有?|不给)|(不|没|没有|停)(给我|给)?(发|转|打)工资/.test(t)) out.labor_proof = 'payroll';

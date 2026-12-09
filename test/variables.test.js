@@ -843,3 +843,15 @@ test('P31/P32 第 187 轮：一段真实口吻的长描述（转正后工资、�
   assert.strictEqual(f.start_date, '2025-03-01');
   assert.strictEqual(F.keywordExtract('老板叫我去办公室，说明天别来了', '2026-12-09').termination_form, 'oral');
 });
+
+test('P31/P33/P38 第 188 轮：五段真实口吻描述', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('我在深圳一家电子厂上班，2021年7月进去的，流水线普工，底薪2360加班费另算，一个月下来五六千。厂里一直没给我们交社保，合同也没签。上个月月底组长跟我说下个月不用来了，说订单少了。工资还欠我十月份的一个月没发。');
+  assert.strictEqual(a.start_date, '2021-07-01'); assert.strictEqual(a.end_date, '2026-11-30'); assert.strictEqual(a.termination_reason, 'layoff');
+  assert.ok(a.other_issues.includes('social_insurance'));
+  const b = k('我老公在苏州一家物流公司开车，干了三年多，月薪九千左右，上个礼拜因为跟客户吵架，公司说他违反规定直接开除了，给了一张解除通知书，什么补偿都没有。合同签了。');
+  assert.strictEqual(b.signed_contract, 'yes'); assert.strictEqual(b.termination_reason, 'misconduct'); assert.strictEqual(b.end_date, '2026-12-02');
+  const d = k('在成都一家餐馆当服务员，老板说好一个月四千，干了八个月，从来没签过合同，九月和十月的工资一直拖着不给，我实在没办法上周辞职了。');
+  assert.strictEqual(d.wages_owed_months, 2); assert.strictEqual(d.separation, 'resigned');
+});
