@@ -797,3 +797,13 @@ test('P37 第 181 轮：试用期、怀孕、兼职被辞退和加班费有现�
     const it = kb.find(x => x.id === id); assert.ok(it, id); assert.match(it.text, law);
   }
 });
+
+test('P31 第 182 轮：「HR让我主动离职」不当自己辞职，「被layoff」认辞退', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('HR让我主动离职').separation, undefined);
+  assert.strictEqual(k('HR让我主动离职，我就写了辞职信').separation, 'resigned');
+  assert.strictEqual(k('我主动离职的').separation, 'resigned');
+  const f = k('我被layoff了');
+  assert.strictEqual(f.separation, 'company_terminated'); assert.strictEqual(f.termination_reason, 'layoff');
+});
