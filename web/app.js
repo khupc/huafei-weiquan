@@ -115,6 +115,12 @@
   function spokenDate(s) {
     const cn = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12 };
     const now = today(), y = +now.slice(0, 4);
+    const rel = (dm, day) => { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + dm); if (day === 'end') { d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); } const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; };
+    if (/上个?月底/.test(s)) return rel(-1, 'end');
+    if (/上个?月/.test(s)) return rel(-1);
+    if (/(这个|本)月/.test(s)) return rel(0);
+    const back = { 今天: 0, 昨天: 1, 前天: 2 }[(s.match(/今天|昨天|前天/) || [])[0]];
+    if (back !== undefined) { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - back); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
     let t = s.replace(/\s+/g, '').replace(/(十[一二]|[一二三四五六七八九十])月/g, (m, c) => cn[c] + '月').replace(/月份/g, '月');
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/, (m, w, mo) => `${y - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
     t = t.replace(/^(\d{2})年/, (m, yy) => +yy <= y % 100 + 1 ? `20${yy}年` : m);
@@ -125,7 +131,7 @@
     return t;
   }
   const CHOICE_WORDS = {
-    separation: [['company_terminated', /辞退|开除|炒|别来|不用来|裁/], ['resigned', /辞职|我走的|自己走/], ['mutual', /协商/], ['contract_expired', /到期/], ['still_employed', /在职|还在/]],
+    separation: [['company_terminated', /辞退|开除|炒|别来|不用来|裁/], ['resigned', /辞(的|了)?职|我走的|自己走|不干了/], ['mutual', /协商/], ['contract_expired', /到期/], ['still_employed', /在职|还在/]],
     mutual_initiator: [['company', /公司|老板|领导|HR|人事/], ['employee', /^我|我先|自己/]],
     termination_form: [['chat', /微信|短信|消息|钉钉|企业微信|飞书|群里/], ['oral', /口头|当面|嘴上|电话|说的/], ['written', /书面|通知书|纸|文件|邮件/]],
     termination_reason: [['none', /没(说|给|讲)|没理由|没有理由|无理由/], ['misconduct', /违纪|旷工|迟到|违反|犯错|处分/], ['incompetence', /胜任|业绩|能力|考核|绩效/], ['layoff', /裁员|经营|效益|优化|困难|撤/]],
@@ -180,6 +186,9 @@
   function directAnswer(slot, text) {
     if (slot.type === 'city') { const c = findCity(text); return c ? { city: c } : {}; }
     if (slot.type === 'number') {
+      // 变量 P34：问欠多少时答「欠了两个月」，记月数，金额由 derive 用月工资乘（原来会把「2个月」当成 2 元）
+      const mo = slot.key === 'wages_owed_amount' && (!window.LA.flags || window.LA.flags.on('P34')) && !/元|块|万|千|\d{3,}/.test(text) && text.match(/(\d+|[一两二三四五六七八九十])\s*个(?:半)?月/);
+      if (mo) return { wages_owed_months: ({ 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[mo[1]] || +mo[1]) + (/个半月/.test(mo[0]) ? 0.5 : 0) };
       const m = text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(万)?/);
       if (m) return { [slot.key]: parseFloat(m[1]) * (m[2] ? 10000 : 1) };
       const cn = F.keywordExtract('每月' + text).monthly_wage;   // 「八千左右」「七八千」这类口语金额

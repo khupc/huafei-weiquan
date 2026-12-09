@@ -208,3 +208,8 @@ test('P32 底薪加提成的合计用中文数字说', () => {
   assert.strictEqual(F.keywordExtract('底薪三千加提成，平均七千多', '2026-12-09').monthly_wage, 7000);
   assert.strictEqual(F.keywordExtract('底薪两千，加提成大概一万二', '2026-12-09').monthly_wage, 12000);
 });
+
+test('P31 「辞的职」算辞职', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('我自己辞的职', '2026-12-09').separation, 'resigned');
+});
