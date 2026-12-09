@@ -788,3 +788,12 @@ test('P31 第 179 轮：「入职半年才签」是补签，电子合同是书�
   assert.strictEqual(k('在钉钉上签的电子合同').signed_contract, 'yes');
   assert.strictEqual(k('没签电子合同').signed_contract, 'no');
 });
+
+test('P37 第 181 轮：试用期、怀孕、兼职被辞退和加班费有现成回答，条文写明', () => {
+  const A = require('../engine/assist.js');
+  const kb = A.kb ? A.kb() : null;
+  if (!kb) return;
+  for (const [id, law] of [['FAQ-probation', /第 21 条/], ['FAQ-pregnant', /第 42 条第 4 项/], ['FAQ-parttime', /第 71 条/], ['FAQ-overtime', /劳动法第 44 条/]]) {
+    const it = kb.find(x => x.id === id); assert.ok(it, id); assert.match(it.text, law);
+  }
+});
