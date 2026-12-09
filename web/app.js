@@ -35,7 +35,7 @@
   const CLAIM_IDS = ['illegal_termination', 'economic_compensation', 'notice_pay', 'double_wage', 'unpaid_wages', 'reinstatement'];
   function pickClaims(arr) {
     const out = {};
-    for (const c of Array.isArray(arr) ? arr : []) if (c && CLAIM_IDS.includes(c.claim)) { const n = +String(c.amount == null ? '' : c.amount).replace(/[,，元\s]/g, ''); out[c.claim] = n > 0 ? n : null; }
+    for (const c of Array.isArray(arr) ? arr : []) if (c && CLAIM_IDS.includes(c.claim)) { const t = String(c.amount == null ? '' : c.amount).replace(/[,，元\s]/g, ''); const n = (!window.LA.flags || window.LA.flags.on('P39')) && /^\d+(\.\d+)?万$/.test(t) ? parseFloat(t) * 10000 : +t; out[c.claim] = n > 0 ? n : null; }   // P39：「5万」也收
     return out;
   }
   function keywordClaims(text) {
