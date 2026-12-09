@@ -1246,3 +1246,11 @@ test('P31/P30/P38/P40 第 231 轮：一家叫…有限公司、每月九千上�
   assert.strictEqual(k('我想以拖欠工资为由辞职，能拿到补偿吗').separation, undefined);
   assert.strictEqual(k('我以拖欠工资为由辞职了').separation, 'resigned');
 });
+
+test('P37 第 232 轮：N 怎么算、调岗降薪、工伤生病期间、辞职信四条现成回答', () => {
+  const A = require('../engine/assist.js');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../engine/assist.js'), 'utf8');
+  for (const id of ['FAQ-ncalc', 'FAQ-change', 'FAQ-injury', 'FAQ-resignletter']) assert.ok(src.includes(`id: '${id}'`), id);
+  assert.ok(/第 47 条/.test(src.slice(src.indexOf("id: 'FAQ-ncalc'"), src.indexOf("id: 'FAQ-change'"))));
+  assert.ok(A);
+});
