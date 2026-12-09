@@ -1223,3 +1223,13 @@ test('P31/P29/P45/P28 第 228 轮：整段没标点的口述', () => {
   assert.ok(k('我老爸在建筑工地干活六十二岁了包工头欠他两个月工资一万多').other_issues.includes('over_age'));
   assert.ok(!(k('我爸六十五岁了，我在公司被辞退了').other_issues || []).includes('over_age'));
 });
+
+test('P31/P32 第 229 轮：万把块、开始停产的日子不是入职、合同结果到现在也没签、那就算你自己离职', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('工资万把块，干了三年').monthly_wage, 10000);
+  const b = k('一个月四千来块，干了快六年了，去年十一月份开始厂里就半停产，每个月只发一千八的生活费，今年九月份干脆让我们都别来了');
+  assert.strictEqual(b.end_date, '2026-09-01'); assert.strictEqual(b.start_date, '2020-09-01'); assert.strictEqual(b.monthly_wage, 4000);
+  assert.strictEqual(k('合同一直说要签结果到现在也没签，前两天公司把我辞了').signed_contract, 'no');
+  assert.strictEqual(k('公司搬到南京了，我去不了，公司说那就算你自己离职').separation, 'company_terminated');
+});
