@@ -1014,3 +1014,11 @@ test('P31/P38 第 205 轮：「让我下个月走」认辞退；「还有一个�
   assert.strictEqual(k('如果让我下个月走呢').separation, undefined);
   assert.strictEqual(k('说好每月三千，结果只给了两千，还有一个月没给').wages_owed, 'yes');
 });
+
+test('P31/P38 第 206 轮：「最后三个月的钱一直没给」认欠薪；「我提了辞职」认自己辞职', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('一天四百，一个月大概干二十五天，最后三个月的钱一直没给').wages_owed, 'yes');
+  assert.strictEqual(k('一天四百，一个月大概干二十五天，最后三个月的钱一直没给').monthly_wage, 10000);
+  assert.strictEqual(k('上周我提了辞职').separation, 'resigned');
+});
