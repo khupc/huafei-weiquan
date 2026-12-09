@@ -758,3 +758,13 @@ test('P32 第 175 轮：底薪加中文提成相加、「3到4千」取小、「
   assert.strictEqual(k('每个月一万左右').monthly_wage, 10000);
   assert.strictEqual(k('每个月加班60小时').monthly_wage, undefined);
 });
+
+test('P38 第 177 轮：按月说的欠薪每个月都记、「工资欠了8000」不当月薪', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司拖欠工资，10月的8000和11月的4000都没发').wages_owed_amount, 12000);
+  assert.strictEqual(k('公司拖欠工资，10月8000，11月4000').wages_owed_amount, 12000);
+  const f = k('7月工资欠了8000，8月欠了6000');
+  assert.strictEqual(f.wages_owed_amount, 14000); assert.strictEqual(f.monthly_wage, undefined);
+  assert.strictEqual(k('我10月入职，11月8000').wages_owed_amount, undefined);
+});

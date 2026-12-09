@@ -279,7 +279,7 @@
       '月薪|工资|月工资|每月|一个月';
     const wageAll = [...tw.matchAll(new RegExp(`(?:${WK})[^\\d一二两三四五六七八九十万千${p32 ? '，。；' : ''}]{0,4}(\\d+(?:\\.\\d+)?)(万|千|k|K${p32 ? '|w|W' : ''})?${p32 ? '(\\d)?' : ''}`, 'g'))];
     // 同属 P32（第 140 轮组合测试）：「欠我两个月工资，2023年5月入职」的 2023 是年份、「工资，22年10月」的 22 也不是，跳过接着找；关掉 P32 时仍取第一个
-    const wage = !p32 ? wageAll[0] : wageAll.find(m => !/天|日薪/.test(m[0]) && !/^\s*(年(?!假)|岁|个?月|天|号|日|点)/.test(tw.slice(m.index + m[0].length)) && !(parseFloat(m[1]) < 100 && !m[2]) && !/(不到|不足|没到|没有|低于)[^\d]{0,1}$/.test(tw.slice(m.index, m.index + m[0].length).replace(/\d+(\.\d+)?[万千kKwW]?\d?$/, '')) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && /欠(?:了)?(?:我|我们)?(?:半个月?)?的?$/.test(tw.slice(0, m.index)))) || null;   /* 第 173 轮：「还欠我半个月工资1500」「欠我工资5000」是欠薪数，不是月薪 */   /* 都不像月薪时交给下面的中文金额识别 */   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
+    const wage = !p32 ? wageAll[0] : wageAll.find(m => !/天|日薪/.test(m[0]) && !/^\s*(年(?!假)|岁|个?月|天|号|日|点)/.test(tw.slice(m.index + m[0].length)) && !(parseFloat(m[1]) < 100 && !m[2]) && !/(不到|不足|没到|没有|低于)[^\d]{0,1}$/.test(tw.slice(m.index, m.index + m[0].length).replace(/\d+(\.\d+)?[万千kKwW]?\d?$/, '')) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && (/欠(?:了)?(?:我|我们)?(?:半个月?)?的?$/.test(tw.slice(0, m.index)) || /欠|拖了|没发|还差/.test(m[0])))) || null;   /* 第 173 轮：「还欠我半个月工资1500」「欠我工资5000」是欠薪数，不是月薪 */   /* 都不像月薪时交给下面的中文金额识别 */   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
     if (wage) {
       let v = parseFloat(wage[1]);
       if (wage[2] === '万' || /w/i.test(wage[2] || '')) v = v * 10000 + (wage[3] ? +wage[3] * 1000 : 0); else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;   // 同属 P32：「1w2」「1.2w」
@@ -438,8 +438,10 @@
       if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && !out.wages_owed_amount) {
         const byMonth = {};
         for (const c of t.split(/[，,；;。]/)) {
-          const m = c.match(/(?:^|[^\d])(\d{1,2})月(?:份)?(?:的)?(?:工资)?[^\d]{0,6}?(\d{3,6}(?:\.\d+)?)\s*(万)?/);
-          if (m && +m[1] >= 1 && +m[1] <= 12 && /欠|没发|没给|未发|没结/.test(c)) byMonth[m[1]] = parseFloat(m[2]) * (m[3] ? 10000 : 1);
+          // 第 177 轮：同一句里每个月都记（「10月的8000和11月的4000都没发」原来只记 10 月）；整句只有「11月4000」、前面已说欠薪的也记（追问欠多少时答「10月8000，11月4000」）
+          const pure = /^\s*\d{1,2}月(?:份)?(?:的)?(?:工资)?\s*\d{3,6}(?:\.\d+)?\s*(?:万)?(?:元|块)?\s*$/.test(c) && OWED.test(t);
+          for (const m of [...c.matchAll(/(?:^|[^\d])(\d{1,2})月(?:份)?(?:的)?(?:工资)?[^\d]{0,6}?(\d{3,6}(?:\.\d+)?)\s*(万)?/g)].slice(0, 12))
+            if (+m[1] >= 1 && +m[1] <= 12 && (/欠|没发|没给|未发|没结/.test(c) || pure)) byMonth[m[1]] = parseFloat(m[2]) * (m[3] ? 10000 : 1);
         }
         const ms = Object.keys(byMonth);
         if (ms.length) { out.wages_owed_amount = ms.reduce((a, k) => a + byMonth[k], 0); if (!out.wages_owed_months) out.wages_owed_months = ms.length; delete out.wages_owed_per_month; }
