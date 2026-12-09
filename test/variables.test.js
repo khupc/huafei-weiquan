@@ -1076,3 +1076,10 @@ test('P31 第 212 轮：「说试用期过了再签合同，结果一直拖着�
   assert.strictEqual(k('我们公司从来不跟员工签合同，我干了两年').signed_contract, 'no');
   assert.strictEqual(k('说好签合同，后来签了').signed_contract, undefined);
 });
+
+test('P31 第 213 轮：「下个月离职」是还在职；「让我下个月走」仍是辞退', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('年假一天都没让休，月薪九千，下个月离职').separation, 'still_employed');
+  assert.strictEqual(k('公司让我下个月走').separation, 'company_terminated');
+});
