@@ -241,3 +241,13 @@ test('P31 「站长说不用跑了」「什么理由也没说」「我先跟公�
   assert.strictEqual(k('老板微信通知我不用来了，什么理由也没说').termination_reason, 'none');
   assert.strictEqual(k('是我自己先跟公司提想走的，最后签了协商一致解除协议').mutual_initiator, 'employee');
 });
+
+test('P38 按月说的欠薪相加', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('2025年7月工资欠了8000，8月欠了6000，我2025年9月1日以公司欠薪为由辞职了');
+  assert.deepStrictEqual([a.wages_owed_amount, a.wages_owed_months], [14000, 2]);
+  const b = k('4月工资6000还没发，2025年4月30日店长说明天别来了');
+  assert.deepStrictEqual([b.wages_owed, b.wages_owed_amount], ['yes', 6000]);
+  assert.strictEqual(k('公司欠了3个月工资，每月7000').wages_owed_per_month, 7000);
+});

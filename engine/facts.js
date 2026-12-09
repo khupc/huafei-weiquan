@@ -344,7 +344,7 @@
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
 
     // 同属 P28：「没有欠工资」「没拖欠」「按时发了」不算欠薪。逐句看：有一句真说欠了就算欠；只有否定说法时记成没欠
-    const OWED = /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
+    const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪|工资[^，。]{0,8}还没(发|给)/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
     const owedClauses = t.split(/[。，,；;！!？?]/).filter(c => OWED.test(c));
     const owedReal = !p28 ? owedClauses.length > 0 : owedClauses.some(c => { const m = c.match(OWED); return !/(没有?|不|未|从不|从没|从来没)$/.test(c.slice(0, m.index)) || /拖欠了|欠了/.test(c); });
     if (p28 && !owedReal && (owedClauses.length || /按时(发|足额)|工资都(按时)?发了|工资照发/.test(t))) out.wages_owed = 'no';
@@ -358,6 +358,16 @@
       if (per && out.wages_owed_months) out.wages_owed_per_month = parseFloat(per[1]) * (per[2] ? 10000 : 1);
       const owed = t.match(/(?:一共|总共|合计|共)?欠[^\d个]{0,6}(\d+(?:\.\d+)?)\s*(万)?\s*(?:元|块)/) || t.match(/(?:一共|总共|合计|共)欠[^\d]{0,4}(\d+(?:\.\d+)?)\s*(万)?(?!\s*个月)/);
       if (owed) out.wages_owed_amount = parseFloat(owed[1]) * (owed[2] ? 10000 : 1);
+      // 变量 P38：按月说的欠薪（「7月工资欠了8000，8月欠了6000」「4月工资6000还没发」），各月相加
+      if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && !out.wages_owed_amount) {
+        const byMonth = {};
+        for (const c of t.split(/[，,；;。]/)) {
+          const m = c.match(/(?:^|[^\d])(\d{1,2})月(?:份)?(?:的)?(?:工资)?[^\d]{0,6}?(\d{3,6}(?:\.\d+)?)\s*(万)?/);
+          if (m && +m[1] >= 1 && +m[1] <= 12 && /欠|没发|没给|未发|没结/.test(c)) byMonth[m[1]] = parseFloat(m[2]) * (m[3] ? 10000 : 1);
+        }
+        const ms = Object.keys(byMonth);
+        if (ms.length) { out.wages_owed_amount = ms.reduce((a, k) => a + byMonth[k], 0); if (!out.wages_owed_months) out.wages_owed_months = ms.length; delete out.wages_owed_per_month; }
+      }
     }
 
     // 日期
