@@ -511,7 +511,7 @@
     else if (p33 && /(交了|缴了|有|交过|给我交)[^，。]{0,2}公积金/.test(t) && !/没(交|缴|有)[^，。]{0,2}公积金/.test(t)) out.labor_proof = 'social';
     else if (p33 && /什么(证据|材料|凭证)都没有|(手上|手里)什么都没有|没有任何(证据|材料|凭证)|啥证据都没有/.test(t)) out.labor_proof = 'none';
     if (/受伤|工伤|摔伤|砸伤|骨折|职业病/.test(t)) issues.push('work_injury');
-    if (/外卖|骑手|网约车|跑腿|平台派单|平台接单|外包/.test(t)) issues.push('platform_work');
+    if (/外卖|骑手|网约车|跑腿|平台派单|平台接单|外包/.test(t) || ((!(root.LA && root.LA.flags) || root.LA.flags.on('P33')) && /滴滴|货拉拉|闪送|代驾|饿了么|美团众包|快狗/.test(t))) issues.push('platform_work');   // 同属 P33（第 137 轮）：平台名
     if (/劳务派遣|派遣/.test(t) || (p31 && /(人力|劳务|中介)公司[^，。]{0,4}派|派到[^，。]{0,4}(工厂|厂里|公司)/.test(t))) issues.push('dispatch');   // 同属 P31：「通过人力公司派到工厂」
     if (/挂靠|包工头|转包|分包/.test(t)) issues.push('subcontract');
     // 变量 P45：超过法定退休年龄还在干活（退休返聘、领着养老金、超龄）。快退休、还没到退休年龄、家人退休的不算
