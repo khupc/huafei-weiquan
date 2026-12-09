@@ -618,3 +618,11 @@ test('P28 第 132 轮：「也不说辞退」「没说辞退我」不算被辞�
   assert.strictEqual(k('他们没说原因就把我辞退了').separation, 'company_terminated');
   assert.strictEqual(k('工牌被收走了，说明天不用来了').labor_proof, undefined);
 });
+
+test('P31/P38 第 136 轮：仍在岗、我没走、准备离职算在职；工资一直拖、就是不发钱算欠薪', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.deepStrictEqual([k('目前仍在岗，但工资一直拖').separation, k('目前仍在岗，但工资一直拖').wages_owed], ['still_employed', 'yes']);
+  assert.strictEqual(k('我没走，还在厂里干，就是不发钱').wages_owed, 'yes');
+  assert.strictEqual(k('我准备下个月离职，现在欠我两个月工资').separation, 'still_employed');
+});
