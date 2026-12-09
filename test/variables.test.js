@@ -1006,3 +1006,11 @@ test('P31/P38 第 204 轮：「上半年提成一共拿了三万多」不是月�
   assert.strictEqual(k('底薪4500，提成每月两千左右，一共六千五').monthly_wage, 6500);
   assert.strictEqual(k('PIP没过就要辞退我，我还没被辞，现在该怎么办').separation, 'still_employed');
 });
+
+test('P31/P38 第 205 轮：「让我下个月走」认辞退；「还有一个月没给」认欠薪', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('今年合同还没到期公司就说不续了让我下个月走').separation, 'company_terminated');
+  assert.strictEqual(k('如果让我下个月走呢').separation, undefined);
+  assert.strictEqual(k('说好每月三千，结果只给了两千，还有一个月没给').wages_owed, 'yes');
+});
