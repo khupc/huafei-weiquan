@@ -938,3 +938,16 @@ test('P31 第 196 轮：「也没有书面通知」不算书面解除', () => {
   assert.strictEqual(k('第二个月主管说我不合格把我辞了，也没有书面通知').termination_form, 'oral');
   assert.strictEqual(k('没给理由，发了书面解除通知书').termination_form, 'written');
 });
+
+test('P31/P32/P38/P49 第 197 轮：日薪、时薪折月薪；计件按平均；不给结账；每天十小时的时薪工不按兼职；被辞了', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('日薪三百，一个月干二十六天左右，工地上干了一年半，老板不给结账').monthly_wage, 7800);
+  assert.strictEqual(k('日薪三百，一个月干二十六天左右，工地上干了一年半，老板不给结账').wages_owed, 'yes');
+  const h = k('时薪二十五，每天干十个小时，每月二十六天，在超市做理货，干了两年，被辞了');
+  assert.strictEqual(h.monthly_wage, 6500); assert.strictEqual(h.other_issues, undefined); assert.strictEqual(h.separation, 'company_terminated');
+  assert.strictEqual(k('工资是计件的，好的时候一个月七八千，差的时候四千多，平均六千吧').monthly_wage, 6000);
+  assert.deepStrictEqual(k('我在奶茶店做小时工，时薪20，老板说不用来了').other_issues, ['part_time']);
+  assert.strictEqual(k('每天200块，一个月干26天').monthly_wage, 5200);
+  assert.strictEqual(k('时薪25，每天10小时，每月26天').monthly_wage, 6500);
+});
