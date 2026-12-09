@@ -147,7 +147,7 @@
     separation: [['company_terminated', /辞退|开除|炒|别来|不用来|裁|让我走|赶|不要我|被开|优化|公司.*(走|不干)/], ['resigned', /辞(的|了)?职|我走的|自己走|不干了/], ['mutual', /协商/], ['contract_expired', /到期/], ['still_employed', /在职|还在/]],
     mutual_initiator: [['company', /公司|老板|领导|HR|人事/], ['employee', /^我|我先|自己/]],
     termination_form: [['chat', /微信|短信|消息|钉钉|企业微信|飞书|群里/], ['oral', /口头|当面|嘴上|电话|说的/], ['written', /书面|通知书|纸|文件|邮件/]],
-    termination_reason: [['none', /没(说|给|讲)|没理由|没有理由|无理由/], ['misconduct', /违纪|旷工|迟到|违反|犯错|处分/], ['incompetence', /胜任|业绩|能力|考核|绩效/], ['layoff', /裁员|经营|效益|优化|困难|撤/]],
+    termination_reason: [['none', /没(说|给|讲)|没理由|没有理由|无理由/], ['misconduct', /违纪|旷工|迟到|违反|犯错|处分/], ['incompetence', /胜任|业绩|能力|考核|绩效|不适合|不合适|干不好/], ['layoff', /裁员|经营|效益|优化|困难|撤|没钱|亏损|倒闭|关门|搬迁|调整/], ['other', /试用期|不符合录用|其他|别的理由/]],
     labor_proof: [['social', /社保|五险/], ['payroll', /流水|转账|银行|对公/], ['badge', /工牌|工作证|考勤|打卡/], ['chat', /群|聊天/], ['none', /都没有|什么都没有|没有/]],
   };
   function spokenChoice(slot, text) {
@@ -210,7 +210,7 @@
     }
     const p34 = !window.LA.flags || window.LA.flags.on('P34');
     if (slot.type === 'date') { const d = parseDate(text) || (p34 ? parseDate(spokenDate(text)) : null); return d ? { [slot.key]: d } : {}; }
-    if (slot.type === 'text') return { [slot.key]: text.trim() };
+    if (slot.type === 'text') return p34 && /^(不知道|不清楚|不记得|忘了|记不清|没有|没|不确定)[。！!.]?$/.test(text.trim()) ? {} : { [slot.key]: text.trim() };   // P34：答「不知道」不当成公司名
     if (p34 && slot.type === 'choice' && slot.options) {
       const v = spokenChoice(slot, text); if (!v) return {};
       const mo = slot.key === 'wages_owed' && v === 'yes' && text.match(/(\d+|[一两二三四五六七八九十])\s*个月/);   // 「欠了三个月」顺带记月数，金额由 derive 用月工资乘
