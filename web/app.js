@@ -237,7 +237,7 @@
     if (slot.type === 'text') {
       if (p34 && /^(不知道|不清楚|不记得|忘了|记不清|没有|没|不确定)[。！!.]?$/.test(text.trim())) return {};   // P34：答「不知道」不当成公司名
       // 同属 P34：问公司全称时答了别的事（「有社保」「签了」「8000」），不当公司名；像名字的（带公司、厂、店或 4 个字以上没有这些词）才收
-      if (p34 && slot.key === 'company_name' && (/社保|合同|工资|签了|没签|辞退|欠|^\d+$|^(有|是|对|好|嗯)/.test(text.trim()) && !/公司|厂|店|集团|有限|中心|医院|学校|酒店/.test(text))) return {};
+      if (p34 && slot.key === 'company_name' && ((/社保|合同|工资|签了|没签|辞退|欠|^\d+$|^(有|是|对|好|嗯)|每月|月薪|\d{3,}|元$|块$/.test(text.trim()) && !/公司|厂|店|集团|有限|中心|医院|学校|酒店/.test(text)) || /^(就是|是|一个|一家|是个|是家)?(一个|一家|个|家)?(小|大|私人|民营|外地)?的?(厂|公司|店|工厂|作坊|工地)(子)?[。！!.]?$/.test(text.trim()))) return {};   /* 第 170 轮：「每月6500」「就是一个小厂」不当公司名 */
       return { [slot.key]: text.trim() };
     }
     if (p34 && slot.type === 'choice' && slot.options) {
@@ -544,6 +544,8 @@
         else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
         else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这句话我没有读出答案。请点上面的选项，或换种说法再发一次。' }); }
         // 变量 P36：事实都问完了、这句话又没读出要改的，不再把整张核对卡重发一遍
+        // 同属 P36（第 170 轮）：核对卡出来后直接打「没问题」「都对」，就当点了「关键事实没问题，确认」，不再回「没读出要改哪项」
+        else if (flagOn('P36') && /^(没问题|没有问题|没错|都对|全对|对的?|是的|确认|确定|可以|好的?|行|嗯+|ok|OK|核对无误|都没问题)[了的啊呀吧哈]?[，,。.！!～~ ]*(没问题|都对|确认|可以)?[。.！!～~ ]*$/.test(text)) { st.chat.push({ role: 'ai', text: '好的，按这些事实给你做分析。' }); toAnalysis(true); return; }
         else if (flagOn('P36')) { st.chat.push({ role: 'ai', text: '这句我没读出要改哪项事实，已经记在对话里，写事实与理由时会参考。要改某一项，直接说新的内容（比如「入职是 2023 年 9 月」）；都对的话，点「先看分析 →」。' }); scrollChat(); return; }
         // 变量 P15：说的是还算不了的事（加班费、年假、社保），第一句就讲清楚，不让用户答完一串问题才在页面底部看到「暂不支持」
         const uns = analysis.value.unsupported;
