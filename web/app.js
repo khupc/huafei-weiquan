@@ -213,7 +213,12 @@
     }
     const p34 = !window.LA.flags || window.LA.flags.on('P34');
     if (slot.type === 'date') { const d = parseDate(text) || (p34 ? parseDate(spokenDate(text)) : null); return d ? { [slot.key]: d } : {}; }
-    if (slot.type === 'text') return p34 && /^(不知道|不清楚|不记得|忘了|记不清|没有|没|不确定)[。！!.]?$/.test(text.trim()) ? {} : { [slot.key]: text.trim() };   // P34：答「不知道」不当成公司名
+    if (slot.type === 'text') {
+      if (p34 && /^(不知道|不清楚|不记得|忘了|记不清|没有|没|不确定)[。！!.]?$/.test(text.trim())) return {};   // P34：答「不知道」不当成公司名
+      // 同属 P34：问公司全称时答了别的事（「有社保」「签了」「8000」），不当公司名；像名字的（带公司、厂、店或 4 个字以上没有这些词）才收
+      if (p34 && slot.key === 'company_name' && (/社保|合同|工资|签了|没签|辞退|欠|^\d+$|^(有|是|对|好|嗯)/.test(text.trim()) && !/公司|厂|店|集团|有限|中心|医院|学校|酒店/.test(text))) return {};
+      return { [slot.key]: text.trim() };
+    }
     if (p34 && slot.type === 'choice' && slot.options) {
       const v = spokenChoice(slot, text); if (!v) return {};
       const mo = slot.key === 'wages_owed' && v === 'yes' && text.match(/(\d+|[一两二三四五六七八九十])\s*个月/);   // 「欠了三个月」顺带记月数，金额由 derive 用月工资乘
