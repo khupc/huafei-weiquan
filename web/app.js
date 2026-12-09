@@ -208,6 +208,8 @@
       if (mo) return { wages_owed_months: ({ 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[mo[1]] || +mo[1]) + (/个半月/.test(mo[0]) ? 0.5 : 0) };
       const m = text.replace(/,/g, '').match((!window.LA.flags || window.LA.flags.on('P34')) ? /(\d+(?:\.\d+)?)\s*(万|千|k|K|w|W)?/ : /(\d+(?:\.\d+)?)\s*(万)?/);   // P34：「6k」「1.2w」不再认成 6 元、1.2 元
       if (m) return { [slot.key]: parseFloat(m[1]) * (/万|w/i.test(m[2] || '') ? 10000 : /千|k/i.test(m[2] || '') ? 1000 : 1) };
+      // 同属 P34：「欠了两个月，一共一万一」——中文金额交给关键词识别的欠薪总数
+      if (slot.key === 'wages_owed_amount' && (!window.LA.flags || window.LA.flags.on('P34'))) { const k = F.keywordExtract('公司拖欠工资，' + text); if (k.wages_owed_amount) return { wages_owed_amount: k.wages_owed_amount }; }
       const cn = F.keywordExtract('每月' + text).monthly_wage;   // 「八千左右」「七八千」这类口语金额
       return cn ? { [slot.key]: cn } : {};
     }
