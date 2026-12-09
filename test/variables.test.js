@@ -1022,3 +1022,12 @@ test('P31/P38 第 206 轮：「最后三个月的钱一直没给」认欠薪；�
   assert.strictEqual(k('一天四百，一个月大概干二十五天，最后三个月的钱一直没给').monthly_wage, 10000);
   assert.strictEqual(k('上周我提了辞职').separation, 'resigned');
 });
+
+test('P31/P38 第 207 轮：「今年8月我怀孕了」不是离职日；「新老板不要我们」；「工资还欠一个半月，大概九千」', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('贵阳，2022年6月入职，月薪5000，今年8月我怀孕了，公司把我调到仓库搬货，我说干不了，公司就说我不服从安排把我开了').end_date, undefined);
+  const f = k('网点老板说网点转让了，新老板不要我们，工资还欠一个半月，大概九千');
+  assert.strictEqual(f.separation, 'company_terminated'); assert.strictEqual(f.wages_owed_amount, 9000);
+  assert.strictEqual(k('2022年6月入职，2025年3月被辞退').end_date, '2025-03-01');
+});
