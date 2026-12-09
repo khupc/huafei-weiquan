@@ -465,7 +465,7 @@
   const SLOT_SCHEMA = `city: 工作所在城市，写地级市名（如 苏州、深圳），不带「市」
 separation: company_terminated|resigned|mutual|contract_expired|still_employed
 start_date / end_date / contract_signed_date: YYYY-MM-DD（只知道月份就写该月 01 日）
-monthly_wage / wages_owed_amount: 数字（元）；wages_owed_amount 只在用户直接说了欠薪总数时输出
+monthly_wage / wages_owed_amount: 数字（元）；wages_owed_amount 只在用户直接说了欠薪总数时输出${!(root.LA && root.LA.flags) || root.LA.flags.on('P32') ? '\nmonthly_wage 取税前、含提成奖金补贴的月平均：同时说了税前税后取税前；说了底薪又说了一个月大概多少取后者；期望工资、新工作的工资、涨薪幅度、发薪日都不是月工资，不要输出；只说了年薪的不要输出 monthly_wage' : ''}
 wages_owed_months / wages_owed_per_month: 用户按月说欠薪时（如「欠了 3 个月，每月 9000」）分别输出月数和每月金额，不要自己相乘
 monthly_overtime: 数字（元），用户说月工资里每月有多少是加班费时输出
 wages_owed_detail: 用户逐月说了欠多少时输出数组 [{"month":"YYYY-MM","amount":数字}]，不要自己加总

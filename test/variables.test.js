@@ -338,3 +338,8 @@ test('P30 「公司说给N+1」没说补偿两个字也认', () => {
   const F = require('../engine/facts.js');
   assert.strictEqual(F.keywordExtract('公司说给N+1我没同意', '2026-12-09').company_offer_n_plus, 1);
 });
+
+test('P32 模型提示词带税前、含提成的工资口径', () => {
+  const F = require('../engine/facts.js');
+  assert.match(F.extractPrompt('x', {}, '2026-12-09', null, null), /monthly_wage 取税前/);
+});
