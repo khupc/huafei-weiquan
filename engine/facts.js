@@ -317,7 +317,7 @@
       if (xm && !/我(想|要)/.test(xm[0])) { const n = { 半: 0.5, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; out.company_offer_months = (n[xm[1]] || parseFloat(xm[1])) + (xm[2] ? 0.5 : 0); }
     }
     // 变量 P28：「怕被辞退」「如果公司辞退我」「同事被辞退」「没有辞退我」不算被辞退：只看前面没有否定、假设、第三人的那一处
-    const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|不用(跑|干|做|上班)了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|一张|张|玩笑|会|药|单|罚)|把我开了|把我辞了|炒鱿鱼|我[^，。]{0,4}被[^，。]{0,4}优化|被(公司|单位|老板)优化|岗位被优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
+    const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|不用(跑|干|做|上班)了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|一张|张|玩笑|会|药|单|罚)|把我开了|把我辞了|炒鱿鱼|被解除|把我解除|(?<!到期)终止(了|我的)?劳动(关系|合同)|别去了|不用去了|不用来(?!晚)|我[^，。]{0,4}被[^，。]{0,4}优化|被(公司|单位|老板)优化|岗位被优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
     const realTerm = s => !(root.LA && root.LA.flags) || root.LA.flags.on('P28')
       ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !(p31 && (/(领导|主管|经理|老板|组长|室友|老公|老婆|家人|亲戚|同学)(也|都)?被[^，。我]{0,4}$/.test(pre) || /听说|据说|网上说/.test(pre) || /^了?(一批|一些|很多|好多|几个|一部分|大批|不少)/.test(c.slice(m.index + m[0].length)) || /开玩笑|闹着玩/.test(s))) && !/(没有?|不|未|还没)被?$/.test(pre); })
       : TERM.test(s);
@@ -355,12 +355,12 @@
       if (p25 && /没有?提前\s*(30|三十)\s*天|没提前\s*(30|三十)\s*天/.test(t)) out.notice_30days = 'no';
       else if (p25 && /提前\s*(30|三十)\s*天[^，。]{0,6}(书面)?通知/.test(t)) out.notice_30days = 'yes';
       if (/口头|当面|电话/.test(t)) out.termination_form = 'oral';
-      else if ((p33 ? /微信|短信|消息|钉钉|企业微信|飞书|工作群/ : /微信|短信|消息/).test(t) && /通知|说/.test(t)) out.termination_form = 'chat';
-      else if (/书面|通知书|解除通知/.test(t)) out.termination_form = 'written';
+      else if ((p33 ? /微信|短信|消息|钉钉|企业微信|飞书|工作群|群里/ : /微信|短信|消息/).test(t) && /通知|说/.test(t)) out.termination_form = 'chat';
+      else if (/书面|通知书|解除通知/.test(t) || (p31 && /邮件|公告|发函|告知函/.test(t))) out.termination_form = 'written';
       // 同属 P31：没提微信、书面，只说「主管说/站长说/厂里说…不用来了」的，按口头
       else if (p31 && /(主管|经理|老板|领导|站长|店长|组长|厂里|公司|HR|hr|人事)[^，。]{0,4}(说|讲|告诉我|通知我)/.test(t)) out.termination_form = 'oral';
       if (/没.{0,4}理由|无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t) || (p31 && /什么理由[也都]?没|任何理由/.test(t))) out.termination_reason = 'none';
-      else if (/违纪|违反.*制度/.test(t) || (p31 && /旷工|违规|严重失职|睡岗|打架|偷东西|盗窃/.test(t))) out.termination_reason = 'misconduct';
+      else if (/违纪|违反.*制度/.test(t) || (p31 && /旷工|违规|严重失职|睡岗|打架|偷东西|盗窃|迟到|早退|不服从|泄露|泄密/.test(t))) out.termination_reason = 'misconduct';
       else if (/不胜任|业绩不达标/.test(t) || (p25 && /不能胜任/.test(t))) out.termination_reason = 'incompetence';
       else if (/裁员|经营困难/.test(t)) out.termination_reason = 'layoff';
       // 同属 P31：试用期「不符合录用条件」是公司给的理由（是否成立要公司举证），按「给了别的理由」

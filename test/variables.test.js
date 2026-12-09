@@ -504,3 +504,14 @@ test('P31 七月份、23年的3月、没说年份的入职日晚于离职日时�
   assert.strictEqual(F.keywordExtract('23年的3月入职', '2026-12-09').start_date, '2023-03-01');
   assert.strictEqual(F.keywordExtract('12月1号开始上班的，干到今年5月20号被开除', '2026-12-09').start_date, '2025-12-01');
 });
+
+test('P31 被解除了、别去了、邮件终止劳动关系、明天不用来、迟到不服从按违纪；合同到期终止不认', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('钉钉上发了个通知说我被解除了').separation, 'company_terminated');
+  assert.strictEqual(k('收到一封邮件说终止劳动关系').termination_form, 'written');
+  assert.strictEqual(k('HR在群里@我说明天不用来').termination_form, 'chat');
+  assert.strictEqual(k('公司说我经常迟到，把我辞退了').termination_reason, 'misconduct');
+  assert.strictEqual(k('合同到期终止劳动关系').separation, undefined);
+  assert.strictEqual(k('老板让我明天别来晚了').separation, undefined);
+});
