@@ -732,7 +732,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     </template>
     <!-- P6 仲裁申请书 -->
     <template v-if="st.page === 'P5'">
-      <h2 class="sec" id="sec-app">一、申请书</h2>
+      <h2 class="sec" id="sec-app" @click="jump('sec-app')">一、申请书<span v-if="!prepShow('sec-app')" class="sub"> · 点开</span></h2>
+      <template v-if="prepShow('sec-app')">
       <section class="card stack">
         <span class="eyebrow">第 {{ st.app.step }} 步 / 共 3 步</span>
         <h2>{{ ['当事人信息', '仲裁请求', '事实与理由'][st.app.step - 1] }}</h2>
@@ -778,6 +779,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
             <label class="f">经常居住地<input v-model="st.app.agent.residence"></label>
             <label class="f">联系电话<input v-model="st.app.agent.phone"></label>
             <p class="sub">律师代理的还需要律所公函。</p>
+      </template>
           </template>
         </template>
         <template v-if="st.app.step === 2">
@@ -798,7 +800,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       </section>
     </template>
     <template v-if="st.page === 'P5'">
-      <h2 class="sec" id="sec-ev">二、证据</h2>
+      <h2 class="sec" id="sec-ev" @click="jump('sec-ev')">二、证据<span v-if="!prepShow('sec-ev')" class="sub"> · 点开</span></h2>
+      <template v-if="prepShow('sec-ev')">
       <!-- 证据清单：代码按「每项请求要证明什么」和案情列出该准备的材料；收到文件才标已收到，只在对话里提到的标还没收到，缺的在下面的对话里追问 -->
       <section class="card stack" id="ev-check">
         <h3>要证明的事和材料</h3>
@@ -855,6 +858,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <template v-if="ui.recQuotes.length">
           <label v-for="(q, i) in ui.recQuotes" :key="i" class="check"><input type="checkbox" v-model="ui.recPick[i]"><span><b>{{ q.speaker }}：</b>「{{ q.quote }}」<br><small class="sub">{{ q.shows }}</small></span></label>
           <button id="rec-confirm" class="btn block" @click="confirmQuotes">确认，记进案件</button>
+      </template>
         </template>
         <p v-for="(r, i) in st.recordings" :key="'r' + i" class="sub">已记入第 {{ i + 1 }} 段录音：{{ r.quotes.length }} 句原话。</p>
       </details>
@@ -866,7 +870,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
     </template>
     <!-- P7 提交包：整套材料、份数、签名位置、原件清单 -->
     <template v-if="st.page === 'P5'">
-      <h2 class="sec" id="sec-other">三、其他材料和份数</h2>
+      <h2 class="sec" id="sec-other" @click="jump('sec-other')">三、其他材料和份数<span v-if="!prepShow('sec-other')" class="sub"> · 点开</span></h2>
+      <template v-if="prepShow('sec-other')">
       <section class="card stack">
         <h3>整套材料</h3>
         <p class="sub">交到 {{ arbitration }}。下面每样材料打几份、哪里签名都写好了，按清单打印就行。份数{{ copyCount.note }}，各地要求不同，多交不会被拒。</p>
@@ -889,6 +894,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <h3>开庭时要带的原件</h3>
         <p class="sub">{{ evItems.map(i => i.tag).join('、') || '还没有收到证据文件' }}。原件自己保管，提交时只交复印件。</p>
       </section>
+      </template>
       <button class="btn block" @click="go('P8')">怎么提交 →</button>
     </template>
 

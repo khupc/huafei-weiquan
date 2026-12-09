@@ -293,7 +293,7 @@
       const flagOn = id => !window.LA.flags || window.LA.flags.on(id);
       // 用户自己说过的请求：劳动关系以外的要件都已满足（P1 粗估和 P6 默认勾选共用）
       const heardClaim = c => (c.elements || []).every(e => e.key === 'labor_relation' || e.key === 'no_lawful_reason' || e.status === '已满足');   // 解除理由由公司举证，不算用户要说的
-      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, addClaims: {}, outlineBusy: false, docBusy: '', privacyOpen: false, shareImg: '', cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE, bigText: document.documentElement.classList.contains('big') });
+      const ui = reactive({ reply: '', busy: false, prepOpen: '', drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, addClaims: {}, outlineBusy: false, docBusy: '', privacyOpen: false, shareImg: '', cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE, bigText: document.documentElement.classList.contains('big') });
       let dictObj = null;
       dictationPromise.then(d => { dictObj = d; ui.canDictate = !!d; });
 
@@ -1188,7 +1188,14 @@
           { id: 'sec-other', title: '其他材料和份数', status: `共 ${materialList.value.length} 样，按清单打印`, ok: false },
         ];
       });
-      function jump(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      // 变量 P43：准备材料页三块（申请书、证据、其他材料）一次只展开一块，点总清单或标题切换；默认展开第一块没做完的（原来三块全铺开，手机上 6 屏）
+      const prepDefault = () => (prepRows.value.find(r => !r.ok) || prepRows.value[0]).id;
+      watch(() => st.page, p => { if (p === 'P5' && !ui.prepOpen) ui.prepOpen = prepDefault(); });
+      function prepShow(id) { return !flagOn('P43') || (ui.prepOpen || prepDefault()) === id; }
+      function jump(id) {
+        if (flagOn('P43') && /^sec-(app|ev|other)$/.test(id)) ui.prepOpen = id;
+        nextTick(() => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      }
       function exportMediation() { if (validate(3)) save('劳动人事争议调解申请书.docx', mediationDoc()); }
       async function draft() {
         ui.busy = true;
@@ -1669,7 +1676,7 @@
       function setBigText(v) { ui.bigText = v; document.documentElement.classList.toggle('big', v); try { localStorage.setItem('la_big', v ? '1' : '0'); } catch (e) { /* ignore */ } }
       return { setBigText, flagList: window.LA.flags ? window.LA.flags.LIST : {}, setFlag: (id, v) => { window.LA.flags.set(id, v); location.reload(); }, setAllFlags: v => { for (const id of Object.keys(window.LA.flags.LIST)) if (id !== 'T1' && id !== 'P11') window.LA.flags.set(id, v); location.reload(); }, modelFiling: window.LA_MODEL_FILING ? '生成式人工智能服务上线编号：' + window.LA_MODEL_FILING : '正式上线前：所用境内模型名称和登记编号会公示在这里', chatEstimate, shareCard, answerSplit, answerLines, flag: flagOn, stdHint, cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
         answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, route, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
-        resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS, inWeChat,
+        resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, prepShow, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS, inWeChat,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },
   }).mount('#app');
