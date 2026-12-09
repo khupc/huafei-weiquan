@@ -1061,3 +1061,10 @@ test('P52 第 210 轮：包工头、挂靠、转包的辞退赔偿和二倍工�
   assert.strictEqual(tier('double_wage'), '有争议');
   assert.notStrictEqual(tier('unpaid_wages'), '有争议');
 });
+
+test('P29/P30 第 211 轮：「矿上/厂里/经理…给…让签字/让我走」也算公司开价', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('矿上说要关停，给我们每人五万块买断工龄，让签字').company_offer, 50000);
+  assert.strictEqual(k('厂里给了我两万块让我走').company_offer, 20000);
+});
