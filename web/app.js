@@ -144,7 +144,7 @@
     return t;
   }
   const CHOICE_WORDS = {
-    separation: [['company_terminated', /辞退|开除|炒|别来|不用来|裁/], ['resigned', /辞(的|了)?职|我走的|自己走|不干了/], ['mutual', /协商/], ['contract_expired', /到期/], ['still_employed', /在职|还在/]],
+    separation: [['company_terminated', /辞退|开除|炒|别来|不用来|裁|让我走|赶|不要我|被开|优化|公司.*(走|不干)/], ['resigned', /辞(的|了)?职|我走的|自己走|不干了/], ['mutual', /协商/], ['contract_expired', /到期/], ['still_employed', /在职|还在/]],
     mutual_initiator: [['company', /公司|老板|领导|HR|人事/], ['employee', /^我|我先|自己/]],
     termination_form: [['chat', /微信|短信|消息|钉钉|企业微信|飞书|群里/], ['oral', /口头|当面|嘴上|电话|说的/], ['written', /书面|通知书|纸|文件|邮件/]],
     termination_reason: [['none', /没(说|给|讲)|没理由|没有理由|无理由/], ['misconduct', /违纪|旷工|迟到|违反|犯错|处分/], ['incompetence', /胜任|业绩|能力|考核|绩效/], ['layoff', /裁员|经营|效益|优化|困难|撤/]],
