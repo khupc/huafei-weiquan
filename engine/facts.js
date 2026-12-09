@@ -437,6 +437,13 @@
     if (/外卖|骑手|网约车|跑腿|平台派单|平台接单|外包/.test(t)) issues.push('platform_work');
     if (/劳务派遣|派遣/.test(t)) issues.push('dispatch');
     if (/挂靠|包工头|转包|分包/.test(t)) issues.push('subcontract');
+    // 变量 P45：超过法定退休年龄还在干活（退休返聘、领着养老金、超龄）。快退休、还没到退休年龄、家人退休的不算
+    if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P45')) && t.split(/[，,；;。！!？?]/).some(c => {
+      const m = c.match(/退休返聘|返聘|超龄|(超过|过了|到了|已到|满了?)(法定)?退休年龄|(已经|早就|早已|办了|办理了?)(退休)|退休(了|后|以后|之后)|领(着|了)?(退休金|养老金|退休工资)/);
+      if (!m) return false;
+      const pre = c.slice(0, m.index);
+      return !/(快|还没|还没有|没到|不到|离|还差|马上|要|准备|就要|将要|没有)[^，。]{0,3}$/.test(pre) && !/(妈|爸|母亲|父亲|父母|老公|老婆|爱人|家人|亲戚|同事|朋友|他|她|领导|老板)[^我]{0,4}$/.test(pre) && !/快|没到|还差|准备/.test(m[0]) && !/终止|到期/.test(c);   // 「到了退休年龄公司终止合同」是刚到龄时的争议，另说
+    })) issues.push('over_age');
     if (issues.length) out.other_issues = issues;
 
     const company = t.match(/([一-龥]{2,30}(?:有限责任公司|股份有限公司|有限公司|集团))/);
@@ -484,7 +491,7 @@ applicant_name / applicant_gender(男|女) / applicant_phone / applicant_id_no /
 company_address / legal_rep: 公司地址、法定代表人姓名（用户说了才输出）
 company_offer: 公司提出给劳动者的补偿或赔偿总金额（数字，元）；只在用户说了公司开的价时输出，用户自己想要的金额不算${!(root.LA && root.LA.flags) || root.LA.flags.on('P18') ? '\ncompany_offer_months: 公司按月数开价时（如「给两个月工资」「补一个半月」）只输出月数（数字），不要自己乘出金额；输出了 company_offer 就不输出它' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P30') ? '\ncompany_offer_n_plus: 公司说按「N+1」「N+2」「N」给时，只输出 N 后面加的数（N+1 输出 1，只说 N 输出 0），说「2N」时另输出 company_offer_n_times: 2；不要自己算月数或金额' : ''}
 user_claims: 数组，用户自己已经得出的主张（比如问过别的 AI 或律师），每项 {"claim": illegal_termination（违法解除赔偿金/2N）|economic_compensation（经济补偿/N）|notice_pay（代通知金/N+1 里的 1）|double_wage（未签合同二倍工资）|unpaid_wages（拖欠工资）|reinstatement（恢复劳动关系）, "amount": 用户自己说的金额数字或 null}；用户没提自己的主张就不输出
-other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|subcontract（挂靠、包工头、违法转包分包）`;
+other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|subcontract（挂靠、包工头、违法转包分包）${!(root.LA && root.LA.flags) || root.LA.flags.on('P45') ? '|over_age（本人已过法定退休年龄、退休返聘或在领养老金）' : ''}`;
 
   // 抽取提示词（页面和测试题集跑分共用，改这里两边一起变）
   function extractPrompt(text, facts, today, currentSlot, evidenceOptions) {

@@ -352,3 +352,14 @@ test('P31 「三年前入职」「两年半前入职」按今天往前推', () =
   assert.strictEqual(F.keywordExtract('三年前入职的，上个月被辞退', '2026-12-09').start_date, '2023-12-09');
   assert.strictEqual(F.keywordExtract('两年半前入职', '2026-12-09').start_date, '2024-06-09');
 });
+
+test('P45 退休返聘、领养老金的认出超龄；快退休、家人退休、到龄终止不算', () => {
+  const F = require('../engine/facts.js');
+  const E = require('../engine/engine.js');
+  const has = t => (F.keywordExtract(t, '2026-12-09').other_issues || []).includes('over_age');
+  assert.ok(has('我退休后被返聘到物业公司当保安，老板拖欠两个月工资'));
+  assert.ok(has('领着养老金在厂里看门，被辞退了'));
+  for (const t of ['我妈退休了，我被辞退', '我快退休了公司把我辞退', '还没到退休年龄就被劝退', '公司说我到了退休年龄要终止合同', '同事退休后返聘了']) assert.ok(!has(t), t);
+  const R = require('../rules/rules.js');
+  assert.deepStrictEqual(R.ROUTES.over_age.when_issues, ['over_age']);
+});
