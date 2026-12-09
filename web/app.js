@@ -101,7 +101,7 @@
   function clean(obj) {
     const out = {};
     for (const [k, v] of Object.entries(obj)) {
-      if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x) || (x === 'over_age' && flagOn('P45'))); continue; }
+      if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x) || (x === 'over_age' && flagOn('P45')) || (x === 'pregnancy' && flagOn('P46'))); continue; }
       const s = F.SLOTS[k] || (k === 'monthly_overtime' && F.PARAM_SLOTS[k]);   // 月工资里的加班费：口述里说了就带上（待确认）
       if (!s || v === null || v === '') continue;
       // 变量 P39：模型偶尔不按格式给（选项给中文标签或 true/false，金额给「9,000元」「1.2万」），能对上的换成标准值，对不上的照旧丢掉
@@ -1547,7 +1547,7 @@
       }
 
       // 风险提醒：代码算的（时效、冲突、证据档位）+ 模型找的前后矛盾（两处原话都要在记录里）
-      const codeRiskList = computed(() => A.codeRisks({ eligibility: eligible.value, asks: st.asks, claims: chosen.value, display }));
+      const codeRiskList = computed(() => A.codeRisks({ eligibility: eligible.value, asks: st.asks, claims: chosen.value, display, facts: st.facts }));
       const recordKey = computed(() => JSON.stringify([record.value.user_words, record.value.materials, record.value.confirmed_facts]));
       async function checkRisks() {
         if (ui.riskBusy) return;

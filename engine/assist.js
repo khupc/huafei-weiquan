@@ -117,6 +117,12 @@
     const lim = (x.eligibility && x.eligibility.items || []).find(i => i.label === '时效');
     if (lim && lim.status === 'risk') out.push({ level: 'high', title: lim.daysLeft != null && lim.daysLeft >= 0 ? `离申请截止只剩 ${lim.daysLeft} 天` : '可能已经过了 1 年申请期', text: lim.note });
     for (const a of x.asks || []) out.push({ level: 'high', title: `「${a.label}」有两个说法`, text: `${(a.values || []).map(v => `${x.display ? x.display(a.key, v.v) : v.v}（${v.source}）`).join(' / ')}。请在页面上方选以哪个为准，选错会影响金额或能不能主张。` });
+    // 变量 P46：孕期、产期、哺乳期。依据女职工劳动保护特别规定第5条（国务院令第619号）、劳动合同法第42条第4项、第45条
+    const f = x.facts || {};
+    if ((f.other_issues || []).includes('pregnancy')) {
+      const fired = f.separation === 'company_terminated';
+      out.push({ level: fired ? 'high' : '', title: '孕期、产期、哺乳期受特别保护', text: '公司不能因为怀孕、生育、哺乳给你降工资、辞退你（女职工劳动保护特别规定第 5 条），也不能用不胜任、经营困难这类理由解除（劳动合同法第 42 条）；合同在这期间到期的，要延到哺乳期结束才终止（第 45 条）。' + (fired ? '已经被辞退的，可以要违法解除赔偿金，也可以要求恢复劳动关系、补发这期间的工资，两者选一。' : '') });
+    }
     // 各项请求「还差什么证据」「争议点」在报告页的请求明细里已经逐项列出，这里不再重复
     return out;
   }

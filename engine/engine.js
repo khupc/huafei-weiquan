@@ -263,6 +263,8 @@
   // 补偿判定（律师线程 2026-11-22）：2N / N / N + 代通知金 / 0。纯规则，不交给模型。
   function severance(f) {
     if (f.separation === 'company_terminated') {
+      // 变量 P46：孕期、产期、哺乳期不得依第 40、41 条解除（劳动合同法第 42 条第 4 项），这两类理由一律按违法解除
+      if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P46')) && (f.other_issues || []).includes('pregnancy') && ['incompetence', 'layoff'].includes(f.termination_reason)) return { type: '2N', why: '孕期、产期、哺乳期公司不能以不胜任、经营困难这类理由解除（劳动合同法第 42 条），按违法解除付 2N' };
       if (f.termination_reason === 'incompetence') return { type: f.notice_30days === 'yes' ? 'N' : 'N+notice', alt: '2N', why: '公司以不胜任等第40条理由解除：解除合法时付 N' + (f.notice_30days === 'yes' ? '' : '，没提前 30 天书面通知的再加一个月工资') + '；解除不合法则是 2N' };
       if (f.termination_reason === 'layoff') return { type: 'N', alt: '2N', why: '公司以经济性裁员解除：程序合法时付 N；不合法则是 2N' };
       if (f.termination_reason === 'misconduct') return { type: '2N', alt: '0', why: '公司以严重违纪解除：公司能证明合法的不付补偿；证明不了是 2N' };

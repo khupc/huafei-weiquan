@@ -370,3 +370,20 @@ test('P31 试用期「没通过」「不符合录用条件」按公司给了别�
   assert.strictEqual(F.keywordExtract('公司说我试用期没通过，让我走', '2026-12-09').termination_reason, 'other');
   assert.strictEqual(F.keywordExtract('试用期被辞退了，没给理由', '2026-12-09').termination_reason, 'none');
 });
+
+test('P46 本人怀孕、产假、哺乳期出风险提醒；家人怀孕、打算要孩子不算', () => {
+  const F = require('../engine/facts.js');
+  const A = require('../engine/assist.js');
+  const has = t => (F.keywordExtract(t, '2026-12-09').other_issues || []).includes('pregnancy');
+  assert.ok(has('我怀孕三个月，公司把我辞退了'));
+  assert.ok(has('哺乳期公司给我降工资'));
+  for (const t of ['我老婆怀孕了，公司把我辞退', '同事休产假', '我打算要孩子，公司就劝退我']) assert.ok(!has(t), t);
+  assert.match(A.codeRisks({ facts: { other_issues: ['pregnancy'], separation: 'company_terminated' } })[0].text, /第 42 条/);
+  assert.strictEqual(A.codeRisks({ facts: {} }).length, 0);
+});
+
+test('P46 孕期以不胜任、经营困难解除按 2N', () => {
+  const E = require('../engine/engine.js');
+  assert.strictEqual(E.severance({ separation: 'company_terminated', termination_reason: 'incompetence', other_issues: ['pregnancy'] }).type, '2N');
+  assert.strictEqual(E.severance({ separation: 'company_terminated', termination_reason: 'misconduct', other_issues: ['pregnancy'] }).alt, '0');
+});
