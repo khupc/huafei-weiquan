@@ -170,3 +170,21 @@ test('P31 常见口语说法', () => {
   assert.strictEqual(k('2023年4月入职，我11月30日自己辞职了').end_date, '2026-11-30');
   assert.strictEqual(k('12月20日入职的，上周被辞退').start_date, '2025-12-20');
 });
+
+test('P32 工资口径：税前优先、底薪加提成取合计、年薪、月入', () => {
+  const F = require('../engine/facts.js');
+  const w = t => F.keywordExtract(t, '2026-12-09').monthly_wage;
+  assert.strictEqual(w('基本工资2500，加上绩效一个月大概6000'), 6000);
+  assert.strictEqual(w('税后9000，税前11000'), 11000);
+  assert.strictEqual(w('年薪20万，做了3年'), 16667);
+  assert.strictEqual(w('月入八千'), 8000);
+  assert.strictEqual(w('工资7000，其中加班费2000'), 7000);
+});
+
+test('P31 前天、上周、入职半年', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('上周被辞退，2024年5月入职').end_date, '2026-12-02');
+  assert.strictEqual(k('前天被辞退了，2025年1月入职').end_date, '2026-12-07');
+  assert.strictEqual(k('入职半年，被辞退').start_date, '2026-06-09');
+});

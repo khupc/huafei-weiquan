@@ -228,6 +228,11 @@
     d.setUTCMonth(d.getUTCMonth() + months);
     return d.toISOString().slice(0, 10);
   }
+  function addDays(isoDate, days) {
+    const d = new Date(isoDate + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
   function cnNum(s) {
     if (/^\d+$/.test(s)) return +s;
     const map = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 半: 0.5 };
@@ -245,15 +250,26 @@
     const issues = [];
     const N = '(\\d+|[一二两三四五六七八九十半]+)';
 
-    const wage = t.match(/(?:月薪|工资|月工资|每月|一个月)[^\d一二两三四五六七八九十万千]{0,4}(\d+(?:\.\d+)?)(万|千|k|K)?/);   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
+    const p32 = !(root.LA && root.LA.flags) || root.LA.flags.on('P32');   // 变量 P32：工资口径（税前优先、底薪加提成取合计、年薪、月入）
+    const WK = p32 ? '月薪|工资|月工资|每月|一个月|月入|月收入' : '月薪|工资|月工资|每月|一个月';
+    const wage = t.match(new RegExp(`(?:${WK})[^\\d一二两三四五六七八九十万千]{0,4}(\\d+(?:\\.\\d+)?)(万|千|k|K)?`));   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
     if (wage) {
       let v = parseFloat(wage[1]);
       if (wage[2] === '万') v *= 10000; else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;
       out.monthly_wage = v;
     } else {
       // 口语金额：「一个月七千五」「月薪八千」「工资一万二」；「七八千」这种范围取小的那个
-      const cw = t.match(/(?:月薪|工资|月工资|每月|一个月)[^一二两三四五六七八九十]{0,3}([一二两三四五六七八九])[一二两三四五六七八九]?(千|万)([一二两三四五六七八九])?/);
+      const cw = t.match(new RegExp(`(?:${WK})[^一二两三四五六七八九十]{0,3}([一二两三四五六七八九])[一二两三四五六七八九]?(千|万)([一二两三四五六七八九])?`));
       if (cw) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const unit = cw[2] === '万' ? 10000 : 1000; out.monthly_wage = n[cw[1]] * unit + (cw[3] ? n[cw[3]] * unit / 10 : 0); }
+    }
+    if (p32) {
+      const num = m => parseFloat(m[1]) * (/万|w/i.test(m[2] || '') ? 10000 : /千|k/i.test(m[2] || '') ? 1000 : 1);
+      const pre = t.match(/税前[^\d，。]{0,4}(\d+(?:\.\d+)?)(万|千|k|K)?/);
+      const sum = /底薪|基本工资/.test(t) && /提成|绩效|奖金|补贴|加班/.test(t) && t.match(/(?:加起来|合计|总共|一共|平均|大概|大约|差不多|到手)[^\d，。]{0,6}(\d+(?:\.\d+)?)(万|千|k|K)?/);
+      const yr = t.match(/年薪[^\d，。]{0,4}(\d+(?:\.\d+)?)(万|w|W)?/);
+      if (pre) out.monthly_wage = num(pre);
+      else if (sum && num(sum) > (out.monthly_wage || 0)) out.monthly_wage = num(sum);
+      else if (!out.monthly_wage && yr && num(yr) >= 12000) out.monthly_wage = Math.round(num(yr) / 12);
     }
 
     // 公司开价：「公司/老板/HR…给/出/开…5万」且同一句里提到补偿、赔偿、协议或方案
@@ -352,8 +368,10 @@
     if (!out.end_date && out.separation && out.separation !== 'still_employed') {
       if (/上个月|上月/.test(t)) out.end_date = addMonths(ref, -1).slice(0, 8) + '01';
       else if (/今天|昨天|这周|本周|刚刚/.test(t)) out.end_date = ref;
+      else if (p31 && /前天/.test(t)) out.end_date = addDays(ref, -2);
+      else if (p31 && /上周|上星期|上礼拜/.test(t)) out.end_date = addDays(ref, -7);
     }
-    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了)${N}年(?:${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}个月`));
+    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${N}年(?:${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}个月`));
     if (dur && !out.start_date) {
       const isYear = dur[0].includes('年');
       const months = isYear ? Math.round(cnNum(dur[1]) * 12 + (dur[2] ? cnNum(dur[2]) : 0) + (p31 && !dur[2] && t.slice(dur.index + dur[0].length).startsWith('半') ? 6 : 0)) : cnNum(dur[1]);
