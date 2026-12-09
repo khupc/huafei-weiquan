@@ -8,11 +8,11 @@ const END = [['上个月被辞退', { separation: 'company_terminated', end_date
 const WAGE = [['月薪8000', { monthly_wage: 8000 }], ['工资6k', { monthly_wage: 6000 }], ['税前1.2万', { monthly_wage: 12000 }], ['每月到手七千左右', { monthly_wage: 7000 }], ['底薪3000，提成每月大概2000', { monthly_wage: 5000 }], ['基本工资5000，绩效1500', { monthly_wage: 6500 }]];
 const CON = [['没签合同', { signed_contract: 'no' }], ['只是口头约定没有书面合同', { signed_contract: 'no' }], ['合同签过', { signed_contract: 'yes' }], ['签了劳动合同', { signed_contract: 'yes' }], ['入职三个月后才补签的合同', { signed_contract: 'later' }], ['', {}]];
 const OWE = [['公司还欠我两个月工资', { wages_owed: 'yes', wages_owed_months: 2 }], ['10月和11月工资都没发', { wages_owed: 'yes', wages_owed_months: 2 }], ['一共欠了我一万二工资', { wages_owed: 'yes', wages_owed_amount: 12000 }], ['工资都按时发了', { wages_owed: 'no' }], ['', {}]];
-const WHY = [['没给理由', { termination_reason: 'none' }], ['说我业绩不达标', { termination_reason: 'incompetence' }], ['说是公司裁员', { termination_reason: 'layoff' }], ['说我旷工', { termination_reason: 'misconduct' }], ['', {}]];
+const WHY = [['没给理由', { termination_reason: 'none' }], ['HR说是末位淘汰', { termination_reason: 'incompetence' }], ['说部门撤销了', { termination_reason: 'layoff' }], ['说我业绩不达标', { termination_reason: 'incompetence' }], ['说是公司裁员', { termination_reason: 'layoff' }], ['说我旷工', { termination_reason: 'misconduct' }], ['', {}]];
 const HOW = [['微信上通知的', { termination_form: 'chat' }], ['发了书面解除通知书', { termination_form: 'written' }], ['', {}]];
 const ISS = [['经常加班没加班费', { other: 'overtime' }], ['没交社保', { other: 'social_insurance' }], ['年假一直没休', { other: 'annual_leave' }], ['', {}]];
 const WAGE2 = [['年薪十二万', { monthly_wage: 10000 }], ['每天200块一个月干26天', { monthly_wage: 5200 }], ['月薪8,500元', { monthly_wage: 8500 }], ['一个月八千五', { monthly_wage: 8500 }], ['工资一万二', { monthly_wage: 12000 }], ['月薪1w2', { monthly_wage: 12000 }], ['工资7000', { monthly_wage: 7000 }]];
-const EXTRA = [['我怀孕了', { other: 'pregnancy' }], ['公司叫杭州星河科技有限公司', { company_name: '杭州星河科技有限公司' }], ['我被逼着写了辞职信', { signed_exit_doc: 'yes', noResign: 1 }], ['', {}], ['', {}]];
+const EXTRA = [['我怀孕了', { other: 'pregnancy' }], ['我今年62岁了', { other: 'over_age' }], ['我是退休返聘的', { other: 'over_age' }], ['前阵子住院做了手术', { other: 'medical_leave' }], ['我是人力公司派到厂里的', { other: 'dispatch' }], ['公司叫杭州星河科技有限公司', { company_name: '杭州星河科技有限公司' }], ['我被逼着写了辞职信', { signed_exit_doc: 'yes', noResign: 1 }], ['', {}], ['', {}]];
 const CITY = [['在杭州', {}], ['在成都上班，', {}], ['', {}]];
 const run = (s, n, e) => { seed = s; EXT = e; let bad = 0; const out = [];
 for (let i = 0; i < n; i++) {
@@ -36,5 +36,5 @@ for (let i = 0; i < n; i++) {
   if (diff.length) { bad++; out.push(text2 + ' → ' + diff.map(k => `${k}: ${JSON.stringify(got[k])} ≠ ${JSON.stringify(exp[k])}`).join('; ')); }
 }
 return out; };
-for (const [e, name] of [[0, '入职、离职、工资、合同、欠薪各多种说法任意顺序（第 140、158–160 轮）'], [1, '再加辞退理由、通知方式、中文金额、年薪日薪、千分位、加班社保年假（第 141、159 轮）'], [2, '再加孕期、公司全称、被逼写辞职信、节日和半年日期（第 142 轮）'], [3, '再把逗号换成空格、顿号、感叹号、分号、半角逗号，夹全角数字（第 152 轮）'], [4, '整段没有标点，只在数字前留空格（语音输入常见，第 153、160 轮）']])
+for (const [e, name] of [[0, '入职、离职、工资、合同、欠薪各多种说法任意顺序（第 140、158–160 轮）'], [1, '再加辞退理由（含末位淘汰、部门撤销）、通知方式、中文金额、年薪日薪、千分位、加班社保年假（第 141、159、161 轮）'], [2, '再加孕期、超龄、退休返聘、住院、派遣、公司全称、被逼写辞职信、节日和半年日期（第 142、161 轮）'], [3, '再把逗号换成空格、顿号、感叹号、分号、半角逗号，夹全角数字（第 152 轮）'], [4, '整段没有标点，只在数字前留空格（语音输入常见，第 153、160 轮）']])
   test('组合拼接的描述每个字段都认对：' + name, () => { for (const s of [1, 2, 3, 4, 5]) assert.deepStrictEqual(run(s, 400, e).slice(0, 5), []); });
