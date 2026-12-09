@@ -481,3 +481,12 @@ test('P31/P33/P38 「还没离职」算在职；「公司不给我发工资」�
   const o = F.keywordExtract('我没有离职，公司就不给我发工资了', '2026-12-09');
   assert.strictEqual(o.separation, 'still_employed'); assert.strictEqual(o.wages_owed, 'yes'); assert.strictEqual(o.labor_proof, undefined);
 });
+
+test('P31/P32 补签只说月份、干了快十年、税前中文金额、口头约定没签合同', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('2025年3月入职，9月补签', '2026-12-09').contract_signed_date, '2025-09-01');
+  assert.strictEqual(F.keywordExtract('2024年10月入职，2月补签了合同', '2026-12-09').contract_signed_date, '2025-02-01');
+  assert.strictEqual(F.keywordExtract('干了快十年', '2026-12-09').start_date, '2016-12-09');
+  assert.strictEqual(F.keywordExtract('月薪税后一万五，税前大概两万', '2026-12-09').monthly_wage, 20000);
+  assert.strictEqual(F.keywordExtract('一直是口头约定，没有书面的东西', '2026-12-09').signed_contract, 'no');
+});

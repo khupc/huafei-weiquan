@@ -280,7 +280,9 @@
       const yr = t.match(/年薪[^\d，。]{0,4}(\d+(?:\.\d+)?)(万|w|W)?/);
       // 「合同上写5000，实际每月发8000」：计算基数按实际发的（第 105 轮）
       const act = /合同/.test(t) && t.match(/实际(?:上)?[^\d，。]{0,6}?(\d+(?:\.\d+)?)(万|千|k|K)?/);
-      if (pre && num(pre) > 0) out.monthly_wage = num(pre);
+      const preCn = !pre && t.match(/税前[^\d，。一二两三四五六七八九十]{0,4}([一二两三四五六七八九十][一二两三四五六七八九十万千百零]*[万千])([一二两三四五六七八九])?/);   // 「税前大概两万」
+      if (preCn && cnMoney(preCn[1] + (preCn[2] || '')) >= 1000) out.monthly_wage = cnMoney(preCn[1] + (preCn[2] || ''));
+      else if (pre && num(pre) > 0) out.monthly_wage = num(pre);
       else if (act && num(act) >= 100) out.monthly_wage = num(act);
       else if (sum && num(sum) > (out.monthly_wage || 0)) out.monthly_wage = num(sum);
       else if (!out.monthly_wage && yr && num(yr) >= 12000) out.monthly_wage = Math.round(num(yr) / 12);
@@ -364,7 +366,7 @@
       else if (p31 && /试用期[^，。]{0,6}(没过|不合格|不通过|没通过|考核不过)|不符合录用条件/.test(t)) out.termination_reason = 'other';
     }
 
-    if (/没签.{0,3}合同|没有.{0,2}合同|未签.{0,3}合同|没订.{0,3}合同|合同[^，。]{0,3}没签/.test(t)) out.signed_contract = 'no';
+    if (/没签.{0,3}合同|没有.{0,2}合同|未签.{0,3}合同|没订.{0,3}合同|合同[^，。]{0,3}没签/.test(t) || (p31 && /试用期不签|不签合同是|口头约定|没有(任何)?书面的?(东西|合同|协议)/.test(t))) out.signed_contract = 'no';
     else if (/补签/.test(t)) out.signed_contract = 'later';
     else if (p25 && /(通知|让|要|叫)[^，。]{0,4}我?签[^，。]{0,2}合同/.test(t) && /我[^。]{0,10}(一直)?(没签|不签|没有签)/.test(t)) { out.signed_contract = 'no'; out.refused_to_sign = 'yes'; }
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
@@ -429,6 +431,8 @@
     const startD = startHit || (yearOnlyStart ? null : !p31 ? (found.length ? found[0] : null) : cands.length >= 2 ? cands[0] : cands.length === 1 && !leaveAfter(cands[0]) ? cands[0] : null);
     if (startD && (startHit || /入职/.test(t) || found.length >= 2)) out.start_date = startD.date;
     if (signHit && signHit !== startD) out.contract_signed_date = signHit.date;
+    // 同属 P31：「2025年3月入职，9月补签」补签只说了月份，按入职那年（比入职月早就算第二年）
+    if (p31 && !out.contract_signed_date && startD) { const sm = t.match(/(?:^|[^\d年])(\d{1,2})月[^，。]{0,2}补签/); if (sm && +sm[1] >= 1 && +sm[1] <= 12) { const [sy, smo] = startD.date.split('-').map(Number); out.contract_signed_date = iso(+sm[1] >= smo ? sy : sy + 1, +sm[1], 1); } }
     // 同属 P33：「6月1日书面通知我，7月1日解除合同」——通知日到解除日满 30 天算提前 30 天书面通知，不满算没有
     if (p33 && !out.notice_30days && out.separation === 'company_terminated') {
       const nHit = found.find(x => /^[^，。]{0,3}书面通知/.test(x.after) || (/书面/.test(x.before.split(/[，。]/).pop()) && /^[^，。]{0,3}通知/.test(x.after)));
@@ -456,7 +460,7 @@
         if (!isNaN(n)) out.end_date = addMonths(ref, -Math.round(lm[2] === '年' ? n * 12 + (lm[3] ? 6 : 0) : n));
       }
     }
-    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${N}${p31 ? '多?' : ''}年(?:${p31 ? '零?' : ''}${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}${p31 ? '个多?' : '个'}月`));
+    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${p31 ? '(?:快|近|将近|差不多)?' : ''}${N}${p31 ? '多?' : ''}年(?:${p31 ? '零?' : ''}${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}${p31 ? '个多?' : '个'}月`));
     if (dur && !out.start_date) {
       const isYear = dur[0].includes('年');
       const months = isYear ? Math.round(cnNum(dur[1]) * 12 + (dur[2] ? cnNum(dur[2]) : 0) + (p31 && !dur[2] && t.slice(dur.index + dur[0].length).startsWith('半') ? 6 : 0)) : cnNum(dur[1]);
