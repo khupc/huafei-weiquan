@@ -475,3 +475,9 @@ test('P38 在职欠薪说法：拖了两个月、10月和11月没发、先发了
   const o = F.keywordExtract('老板说钱紧，9月工资先发了3000，还差4000没发', '2026-12-09');
   assert.strictEqual(o.wages_owed_amount, 4000); assert.ok(!o.monthly_wage);
 });
+
+test('P31/P33/P38 「还没离职」算在职；「公司不给我发工资」是欠薪，不是工资流水', () => {
+  const F = require('../engine/facts.js');
+  const o = F.keywordExtract('我没有离职，公司就不给我发工资了', '2026-12-09');
+  assert.strictEqual(o.separation, 'still_employed'); assert.strictEqual(o.wages_owed, 'yes'); assert.strictEqual(o.labor_proof, undefined);
+});
