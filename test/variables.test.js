@@ -167,4 +167,6 @@ test('P31 常见口语说法', () => {
   assert.strictEqual(k('合同到期我不想续了').separation, undefined);
   assert.strictEqual(k('被公司优化了').separation, 'company_terminated');
   assert.strictEqual(k('我被开了个玩笑').separation, undefined);
+  assert.strictEqual(k('2023年4月入职，我11月30日自己辞职了').end_date, '2026-11-30');
+  assert.strictEqual(k('12月20日入职的，上周被辞退').start_date, '2025-12-20');
 });

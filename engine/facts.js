@@ -337,6 +337,8 @@
     const yNow = +(today || new Date().toISOString()).slice(0, 4);
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/g, (m, w, mo) => `${yNow - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
     if (p31) t = t.replace(/(^|[^\d])(\d{2})年(\d{1,2})月/g, (m, pre, yy, mo) => +yy <= yNow % 100 + 1 ? `${pre}20${yy}年${mo}月` : m);
+    // 同属 P31：「11月30日辞职」没说年份，按今年；比今天晚就按去年
+    if (p31) t = t.replace(/(^|[^\d年.\/\-])(\d{1,2})月(\d{1,2})[日号](?![^，。]{0,2}发)/g, (m, pre, mo, d) => { const y = `${yNow}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` > (today || new Date().toISOString()).slice(0, 10) ? yNow - 1 : yNow; return `${pre}${y}年${mo}月${d}日`; });
     const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31))).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10) }));
     const startHit = found.find(x => (p31 ? /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after));
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
