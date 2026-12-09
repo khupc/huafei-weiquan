@@ -481,6 +481,8 @@
         if (first) st.chat.push({ role: 'ai', text: heard ? `我听到的是：${heard}。说得不对的直接告诉我，我来改。${extra}` : extra || '好的，我们一个个来。' });
         else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
         else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这句话我没有读出答案。请点上面的选项，或换种说法再发一次。' }); }
+        // 变量 P36：事实都问完了、这句话又没读出要改的，不再把整张核对卡重发一遍
+        else if (flagOn('P36')) { st.chat.push({ role: 'ai', text: '这句我没读出要改哪项事实，已经记在对话里，写事实与理由时会参考。要改某一项，直接说新的内容（比如「入职是 2023 年 9 月」）；都对的话，点「先看分析 →」。' }); scrollChat(); return; }
         // 变量 P15：说的是还算不了的事（加班费、年假、社保），第一句就讲清楚，不让用户答完一串问题才在页面底部看到「暂不支持」
         const uns = analysis.value.unsupported;
         if (first && flagOn('P15') && uns.length) st.chat.push({ role: 'ai', text: `你提到的「${uns.map(u => u.title).join('、')}」我现在还算不了金额。可以先把能证明的材料存好（考勤、打卡、加班审批、工资条、社保缴费记录），时效紧的先申请仲裁保住时效。下面我再问几句，看看有没有被辞退、欠薪、没签合同这类我能算的。` });
