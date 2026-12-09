@@ -1298,3 +1298,13 @@ test('P31/P49/P30 第 236 轮：一天八个小时的兼职按全日制、不需
   assert.strictEqual(k('月薪八千，人事说公司架构调整我的岗位取消了，给我N+1，今天就走').separation, 'company_terminated');
   assert.strictEqual(k('现在公司说要裁员给N').separation, undefined);
 });
+
+test('P31/P32/P30/P38 第 237 轮：月薪加提成平均相加、一年大概五万、签协议走人给九个月、三个月工资两万七没发', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('干了两年，月薪三千五加提成平均一千，品牌公司说没地方安排让我走').monthly_wage, 4500);
+  assert.strictEqual(k('旺季拿带团费，淡季没工资，一年大概五万，干了三年').monthly_wage, 4167);
+  assert.strictEqual(k('计件，平均每月六千').monthly_wage, 6000);
+  assert.strictEqual(k('月薪七千，新领导说不需要会计了，让我签协议走人，给了九个月工资').company_offer_months, 9);
+  assert.strictEqual(k('月薪九千，老板跑路了，三个月工资两万七没发').wages_owed_amount, 27000);
+});
