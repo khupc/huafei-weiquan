@@ -807,3 +807,11 @@ test('P31 第 182 轮：「HR让我主动离职」不当自己辞职，「被lay
   const f = k('我被layoff了');
   assert.strictEqual(f.separation, 'company_terminated'); assert.strictEqual(f.termination_reason, 'layoff');
 });
+
+test('P31/P33 第 183 轮：「公司跟我协商解除……我签了协议」记成公司提出、签过协议', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const f = k('公司跟我协商解除，给了N+1，我签了协议，钱也到账了');
+  assert.strictEqual(f.mutual_initiator, 'company'); assert.strictEqual(f.signed_exit_doc, 'yes');
+  assert.strictEqual(k('公司跟我协商解除，我还没签').signed_exit_doc, undefined);
+});

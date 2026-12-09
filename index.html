@@ -336,6 +336,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <section v-if="flag('P1') && chatEstimate" class="card stack" id="chat-estimate">
         <b>按你目前说的，粗估约 {{ E.yuan(chatEstimate.total) }} 元</b>
         <span class="sub">{{ chatEstimate.parts }}。<template v-if="chatEstimate.heard">用的是我听到的：{{ chatEstimate.heard }}，不对直接说。</template>{{ prog.done < prog.total ? '还有几个问题会影响结果，答完更准。' : '' }}这是可主张的数，不等于最终拿到的。</span>
+        <span v-if="chatEstimate.signedNote" class="sub">你说已经签了协商解除协议，公司给的是 {{ E.yuan(chatEstimate.signedNote.offer) }} 元，{{ chatEstimate.signedNote.more ? '不少于' : '比' }}这里按法律算的数{{ chatEstimate.signedNote.more ? '' : '少' }}。签了的协议一般有效，事后再要很难；只有能证明受了欺诈、胁迫，或者协议明显不公平、有重大误解的，才可能推翻（劳动争议司法解释（一）第 35 条）。</span>
         <span v-if="chatEstimate.ptNote" class="sub">你说的是兼职或按小时计的工作：如果属于非全日制用工，辞退赔偿、经济补偿、二倍工资大多要不到，这里只算了欠的工资。实际每天干超过 4 小时的，可以按全日制主张。</span>
         <span v-if="chatEstimate.capWarn" class="sub">月薪较高：如果超过当地上年度社平工资的 3 倍，经济补偿和赔偿金按 3 倍封顶、年限最多算 12 年，实际会比这个数少。当地社平工资我这里还没有数，可以在当地统计局或人社局网站查。</span>
         <details><summary class="sub">怎么算的</summary><div v-for="f in chatEstimate.formulas" :key="f" class="formula">{{ f }}</div></details>

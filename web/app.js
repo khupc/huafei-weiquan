@@ -952,7 +952,9 @@
         const heard = pendingKeys.value.map(k => (F.SLOTS[k] ? F.SLOTS[k].label.replace(/（元）/, '') : k) + ' ' + (/^\d+(\.\d+)?$/.test(String(st.facts[k])) ? E.yuan(+st.facts[k]) + ' 元' : st.facts[k])).join('、');
         // 变量 P26：月薪高、当地社平工资又没数时，提醒可能封顶（3 倍社平、最多 12 年），粗估可能偏高
         const capWarn = flagOn('P26') && +st.facts.monthly_wage >= 20000 && cs.some(c => (c.calc.notes || []).some(n => /未核对高收入封顶/.test(n)));
-        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard, capWarn, ptNote: pt };
+        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard, capWarn, ptNote: pt,
+          // 同属 P33（第 183 轮）：协商解除协议已经签了、公司也给了钱，粗估不是「还能再要」的数，写明
+          signedNote: flagOn('P33') && st.facts.separation === 'mutual' && st.facts.signed_exit_doc === 'yes' && +st.facts.company_offer > 0 ? { offer: +st.facts.company_offer, more: +st.facts.company_offer >= cs.reduce((a, c) => a + c.calc.amount, 0) } : null };
       });
       // 变量 P4：分析页顶部的一句话结论（都由代码从已有结果拼出来，不调用模型）
       const answerSplit = computed(() => ['基本稳', '需补证', '有争议'].filter(k => totals.value[k]).map(k => `${k} ${E.yuan(totals.value[k])} 元`).join(' · '));

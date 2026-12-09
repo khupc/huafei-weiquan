@@ -363,6 +363,8 @@
 
     if (p31 && out.separation === 'mutual' && !out.mutual_initiator && /我(自己)?先(跟|和|向)?(公司|老板|领导)?[^，。]{0,2}提/.test(t)) out.mutual_initiator = 'employee';   // 同属 P31
     else if (p31 && out.separation === 'mutual' && !out.mutual_initiator && /(公司|老板|HR|hr|人事|领导)[^。]{0,16}(让我|要我|找我|叫我)[^，。]{0,4}(签|协商)/.test(t) && !/我(想|要)/.test(t)) out.mutual_initiator = 'company';   // 同属 P31：「被HR叫去说公司架构调整，让我签协商解除协议」中间隔了逗号
+    else if (p31 && out.separation === 'mutual' && !out.mutual_initiator && /(公司|老板|HR|hr|人事|领导)(主动)?(跟|和|找)我[^，。]{0,3}(协商|谈)/.test(t)) out.mutual_initiator = 'company';   // 第 183 轮：「公司跟我协商解除」
+    if (p31 && out.separation === 'mutual' && !out.signed_exit_doc && /我[^，。没未]{0,2}签了[^，。]{0,4}(协议|字)/.test(t) && !/还没签|没签/.test(t)) out.signed_exit_doc = 'yes';   // 第 183 轮：协商解除时「我签了协议」
 
     // 变量 P25：关键词版补识别「公司书面通知解除」「以…为由解除合同」「没有提前 30 天」「通知过我签合同我没签」（模型用不了时的兜底）
     const p25 = !(root.LA && root.LA.flags) || root.LA.flags.on('P25');
