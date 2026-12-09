@@ -573,3 +573,15 @@ test('P32 第 126 轮：年薪中文、各项相加、日薪乘天数', () => {
   assert.strictEqual(w('底薪3000，绩效1000，到手一共4500'), 4500);
   assert.strictEqual(w('每天200块，一个月干26天'), 5200);
 });
+
+test('P31 第 127 轮：上周五、11月底、下半年、年份+节日、整整五年', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('去年过完年入职的，上周五被辞退').end_date, '2026-12-04');
+  assert.strictEqual(k('23年5月8号进的厂，11月底走的').end_date, '2026-11-30');
+  assert.strictEqual(k('从2022年下半年开始干，干到今年8月').start_date, '2022-07-01');
+  const a = k('2021年国庆后入职，今年双十一被裁');
+  assert.strictEqual(a.start_date, '2021-10-01'); assert.strictEqual(a.end_date, '2026-11-11');
+  assert.strictEqual(k('我在这干了整整五年，上个月被辞退').start_date, '2021-11-01');
+  assert.strictEqual(k('国庆节值班三天，没给任何补贴').start_date, undefined);
+});

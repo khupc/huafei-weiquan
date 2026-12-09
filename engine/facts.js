@@ -429,6 +429,10 @@
     const yNow = +(today || new Date().toISOString()).slice(0, 4);
     // 同属 P31：「七月份」「3月份」「23年的3月」先规整成「7月」「3月」「23年3月」
     if (p31) t = t.replace(/(年)的(?=[\d一二三四五六七八九十]{1,3}月)/g, '$1').replace(/([一二三四五六七八九十]{1,3})月份?/g, (m, c) => { const n = cnNum(c); return n >= 1 && n <= 12 ? `${n}月` : m; }).replace(/(\d{1,2})月份/g, '$1月');
+    // 同属 P31（第 127 轮）：「11月底」「月初」「2022年下半年」「今年双十一」「2021年国庆」规整成具体日期（年份前缀才认节日，避免「国庆值班」被当成日期）
+    if (p31) t = t.replace(/(\d{1,2})月(底|末|初|中)(?![旬])/g, (m, mo, w) => +mo >= 1 && +mo <= 12 ? `${mo}月${w === '初' ? 1 : w === '中' ? 15 : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]}日` : m)
+      .replace(/(\d{2,4}年|今年|去年|前年)(上半年|年初|开年)/g, '$11月').replace(/(\d{2,4}年|今年|去年|前年)(下半年)/g, '$17月').replace(/(\d{2,4}年|今年|去年|前年)(年底|年末)/g, '$112月')
+      .replace(/(\d{2,4}年|今年|去年|前年)(国庆节?|十一假期)/g, '$110月1日').replace(/(\d{2,4}年|今年|去年|前年)(双十一|双11)/g, '$111月11日').replace(/(\d{2,4}年|今年|去年|前年)(元旦)/g, '$11月1日').replace(/(\d{2,4}年|今年|去年|前年)(五一|劳动节)/g, '$15月1日');
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/g, (m, w, mo) => `${yNow - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
     if (p31) t = t.replace(/(^|[^\d])(\d{2})年(\d{1,2})月/g, (m, pre, yy, mo) => +yy <= yNow % 100 + 1 ? `${pre}20${yy}年${mo}月` : m);
     // 同属 P31：「11月30日辞职」没说年份，按今年；比今天晚就按去年
@@ -471,13 +475,14 @@
       if (/上个月|上月/.test(t)) out.end_date = addMonths(ref, -1).slice(0, 8) + '01';
       else if (/今天|昨天|这周|本周|刚刚/.test(t)) out.end_date = ref;
       else if (p31 && /前天/.test(t)) out.end_date = addDays(ref, -2);
+      else if (p31 && /(上周|上星期|上礼拜)[一二三四五六日天1-7]/.test(t)) { const wd = '一二三四五六日天1234567'.indexOf(t.match(/(?:上周|上星期|上礼拜)([一二三四五六日天1-7])/)[1]); const x = wd >= 0 && wd <= 6 ? wd : wd === 7 ? 6 : wd - 8; const d = new Date(ref + 'T00:00:00Z').getUTCDay(); out.end_date = addDays(ref, -((d + 6) % 7) - 7 + x); }   // 第 127 轮：「上周五」按日历算
       else if (p31 && /上周|上星期|上礼拜/.test(t)) out.end_date = addDays(ref, -7);
       else if (p31 && new RegExp(`(?:离职|辞职|被辞退|被开|走了)[^，。\\d]{0,3}${N}(个月|年)(半)?了`).test(t)) {   // 「离职三个月了」按今天往前推
         const lm = t.match(new RegExp(`(?:离职|辞职|被辞退|被开|走了)[^，。\\d]{0,3}${N}(个月|年)(半)?了`)); const n = cnNum(lm[1]);
         if (!isNaN(n)) out.end_date = addMonths(ref, -Math.round(lm[2] === '年' ? n * 12 + (lm[3] ? 6 : 0) : n));
       }
     }
-    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${p31 ? '(?:快|近|将近|差不多)?' : ''}${N}${p31 ? '多?' : ''}年(?:${p31 ? '零?' : ''}${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}${p31 ? '个多?' : '个'}月`));
+    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${p31 ? '(?:整整|足足|快|近|将近|差不多)?' : ''}${N}${p31 ? '多?' : ''}年(?:${p31 ? '零?' : ''}${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}${p31 ? '个多?' : '个'}月`));
     if (dur && !out.start_date) {
       const isYear = dur[0].includes('年');
       const months = isYear ? Math.round(cnNum(dur[1]) * 12 + (dur[2] ? cnNum(dur[2]) : 0) + (p31 && !dur[2] && t.slice(dur.index + dur[0].length).startsWith('半') ? 6 : 0)) : cnNum(dur[1]);
