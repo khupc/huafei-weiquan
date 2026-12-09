@@ -1390,3 +1390,13 @@ test('P30/P31 第 246 轮：HR 约谈让我签 N+1 走、公司裁员给了 N、
   assert.strictEqual(k('公司说我绩效C要PIP 我拒绝签 第二天就把我系统权限关了').separation, 'company_terminated');
   assert.strictEqual(k('加盟商把站点转让了 新老板不要我').separation, 'company_terminated');
 });
+
+test('P30/P38 第 247 轮：按工龄一年补一个月记 N、不去的给 N+3、工资也说不发了、提成十二万一直没结', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('每个月工资六千左右，厂里说要转型，叫我们签协议，每人按工龄一年补一个月，我们觉得太少').company_offer_n_plus, 0);
+  assert.strictEqual(k('月薪一万八，公司说我们部门整体迁到大连，不去的给N+3').company_offer_n_plus, 3);
+  assert.strictEqual(k('每个月三千二，店长嫌我手脚慢叫我明天不用来了，这个月工资也说不发了').wages_owed, 'yes');
+  const d = k('底薪四千，提成按套算，去年卖了二十套提成十二万一直没结，我今年8月离职了');
+  assert.strictEqual(d.wages_owed, 'yes'); assert.strictEqual(d.wages_owed_amount, 120000);
+});
