@@ -1203,3 +1203,11 @@ test('P25/P31/P30 第 226 轮：公司以我…为由解除不是辞职、被公
   const e = k('说好一个月三千，结果老板只给了两千，说我经常迟到');
   assert.strictEqual(e.company_offer, undefined); assert.strictEqual(e.wages_owed, 'yes');
 });
+
+test('P31 第 227 轮：追问时答「工厂倒闭遣散了」「说我试用期不合格」', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('工厂倒闭遣散了').separation, 'company_terminated');
+  assert.strictEqual(k('说我试用期不合格').separation, 'company_terminated');
+  assert.strictEqual(k('听说要遣散了').separation, undefined);
+});
