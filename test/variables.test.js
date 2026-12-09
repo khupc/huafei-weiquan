@@ -1190,3 +1190,16 @@ test('P31/P32 第 225 轮：说我试用期不合格、就叫我走了、降工�
   assert.strictEqual(c.separation, 'still_employed'); assert.strictEqual(c.signed_contract, undefined);
   assert.strictEqual(k('公司让我调岗，我不同意就把我开了').separation, 'company_terminated');
 });
+
+test('P25/P31/P30 第 226 轮：公司以我…为由解除不是辞职、被公司裁员、遣散每人给、按1万算、说好只给', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司以我泄露商业秘密为由解除合同，我根本没有').separation, 'company_terminated');
+  assert.strictEqual(k('我以公司未缴社保为由解除劳动合同').separation, 'resigned');
+  assert.strictEqual(k('我被公司裁员了').separation, 'company_terminated');
+  assert.strictEqual(k('十月份开始就没发过工资了').wages_owed, 'yes');
+  assert.strictEqual(k('厂里说要倒闭了遣散我们，一人给五千').company_offer, 5000);
+  assert.strictEqual(k('我被公司裁员了，公司给了N，月薪1.5万，公司按1万算的').company_offer_base, 10000);
+  const e = k('说好一个月三千，结果老板只给了两千，说我经常迟到');
+  assert.strictEqual(e.company_offer, undefined); assert.strictEqual(e.wages_owed, 'yes');
+});
