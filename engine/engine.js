@@ -302,6 +302,8 @@
     for (const [id, def] of Object.entries(R.CLAIMS)) {
       if (!def.supported) continue;
       if (def.ruled_out_when && Object.entries(def.ruled_out_when).some(([k, vals]) => vals.includes(facts[k]))) continue;
+      // 同属 P46：孕期、产期、哺乳期不能依第 40 条解除，代通知金（合法解除才有）不再列出
+      if (id === 'notice_pay' && (!(root.LA && root.LA.flags) || root.LA.flags.on('P46')) && (facts.other_issues || []).includes('pregnancy')) continue;
       const elements = def.elements.map(e => ({ ...e, status: elementStatus(e.key, facts, evidence) }));
       if (elements.some(e => e.status === '不满足')) continue;
       const rule = R.TIER_RULES[id];

@@ -1050,6 +1050,109 @@
         }
       },
       "why": "只说了月份按 1 日算；11 个月 N=1；二倍工资 2024-04 至 2025-01 共 10 个整月，2 月 1 日是周六不计。这道主要考口语抽取（去年、今年、七千五）"
+    },
+    {
+      "id": "C36",
+      "group": "daily",
+      "title": "孕期被以不胜任辞退",
+      "today": "2026-04-10",
+      "narrative": "我在北京一家公司做运营，2023年3月1日入职，签了劳动合同，月薪10000，公司交社保。怀孕四个月时，公司发书面通知说我不胜任工作，2026年3月1日解除劳动合同，没有提前30天通知。",
+      "facts": {
+        "city": "北京",
+        "start_date": "2023-03-01",
+        "end_date": "2026-03-01",
+        "monthly_wage": 10000,
+        "signed_contract": "yes",
+        "separation": "company_terminated",
+        "termination_form": "written",
+        "termination_reason": "incompetence",
+        "notice_30days": "no",
+        "wages_owed": "no",
+        "labor_proof": "social",
+        "other_issues": [
+          "pregnancy"
+        ]
+      },
+      "expect": {
+        "claims": [
+          "illegal_termination",
+          "reinstatement"
+        ],
+        "severance": "2N",
+        "amounts": {
+          "illegal_termination": 60000
+        }
+      },
+      "why": "孕期不得依第 40 条解除（劳动合同法第 42 条第 4 项），按违法解除；3 年整 N=3；10000×3×2。代通知金只在合法解除时有，不列（变量 P46）"
+    },
+    {
+      "id": "C37",
+      "group": "daily",
+      "title": "公司没交社保，劳动者辞职",
+      "today": "2026-04-10",
+      "narrative": "北京一家装修公司，2022年3月1日入职，签了合同，月薪8000，工资银行代发。公司一直没给我交社保，2026年3月1日我写了辞职信，写明因为公司不交社保辞职。工资没有拖欠。",
+      "facts": {
+        "city": "北京",
+        "start_date": "2022-03-01",
+        "end_date": "2026-03-01",
+        "monthly_wage": 8000,
+        "signed_contract": "yes",
+        "separation": "resigned",
+        "wages_owed": "no",
+        "labor_proof": "payroll",
+        "other_issues": [
+          "social_insurance"
+        ]
+      },
+      "expect": {
+        "claims": [
+          "economic_compensation"
+        ],
+        "severance": "N",
+        "amounts": {
+          "economic_compensation": 32000
+        }
+      },
+      "why": "未依法缴纳社保，劳动者解除可要经济补偿（第 38 条第 1 款第 3 项、第 46 条第 1 项）；4 年 N=4；8000×4（变量 P48）"
+    },
+    {
+      "id": "C38",
+      "group": "daily",
+      "title": "退休返聘保安被辞退且欠薪",
+      "today": "2026-04-10",
+      "narrative": "我退休后在北京一个小区当保安，2025年8月1日开始干，没签合同，月薪3000，只有微信工作群。2026年3月1日物业经理当面说明天别来了，没给理由，还欠我两个月工资6000元。",
+      "facts": {
+        "city": "北京",
+        "start_date": "2025-08-01",
+        "end_date": "2026-03-01",
+        "monthly_wage": 3000,
+        "signed_contract": "no",
+        "separation": "company_terminated",
+        "termination_form": "oral",
+        "termination_reason": "none",
+        "wages_owed": "yes",
+        "wages_owed_amount": 6000,
+        "labor_proof": "chat",
+        "other_issues": [
+          "over_age"
+        ]
+      },
+      "expect": {
+        "claims": [
+          "illegal_termination",
+          "reinstatement",
+          "double_wage",
+          "unpaid_wages"
+        ],
+        "severance": "2N",
+        "amounts": {
+          "unpaid_wages": 6000
+        },
+        "routes": [
+          "over_age"
+        ]
+      },
+      "why": "超龄劳动者暂行规定第 19 条：欠薪走仲裁，其他争议向法院起诉；代码照常列出请求，分流卡提示（变量 P45），金额只核欠薪"
     }
   ]
 }
