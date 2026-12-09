@@ -735,6 +735,7 @@
             if (data && data.summary && !/元/.test(data.summary)) r.note = String(data.summary);
           }
           if (data && typeof data.doc_date === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(data.doc_date)) r.doc_date = data.doc_date;
+          else if (data && typeof data.doc_date === 'string' && flagOn('P39')) { const d = parseDate(data.doc_date); if (d) r.doc_date = d; }   // P39：「2025年3月1日」这类写法也收
           if (kind !== 'auto' && data && data.summary && !r.note && !/元/.test(data.summary)) r.note = String(data.summary);
           if (data && data.doc_ok === false) r.note = `这张看起来不像「${tag}」，请确认上传的文件。`;
           const before = Object.fromEntries(W.CALC_KEYS.map(k => [k, st.facts[k]]));

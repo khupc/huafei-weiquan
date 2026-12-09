@@ -99,7 +99,14 @@ ${k.fields.map(f => `${f}: ${FIELD_DESC[f]}`).join('\n')}
       } else if (!state.manual[key] && newRank > rank(sources[key])) { state.facts[key] = v; filled.push(label[key] || key); src(key); }
     };
     const d = data || {};
-    const date = s => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)) ? s : null;
+    const date = s => {
+      if (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      // 变量 P39：材料识别给「2024年3月1日」「2024-3-1」这类写法时换成标准日期，不存在的日期不收
+      if (typeof s !== 'string' || (root.LA && root.LA.flags && !root.LA.flags.on('P39'))) return null;
+      const m = s.match(/^\s*(\d{4})\s*[年\-./]\s*(\d{1,2})\s*[月\-./]\s*(\d{1,2})\s*日?\s*$/);
+      if (!m || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() !== +m[3] || +m[2] > 12) return null;
+      return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    };
     const num = s => { const n = +String(s == null ? '' : s).replace(/[,，元\s]/g, ''); return n > 0 ? n : null; };
     put(state.respondent, 'name', 'company_name', d.company_name);
     put(state.respondent, 'address', 'company_address', d.company_address);

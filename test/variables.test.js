@@ -259,3 +259,11 @@ test('P33 书面通知日到解除日满 30 天', () => {
   const b = k('公司说我不胜任，2025年6月20日书面通知我，2025年7月1日解除合同');
   assert.deepStrictEqual([b.notice_30days, b.start_date, b.end_date], ['no', undefined, '2025-07-01']);
 });
+
+test('P39 材料识别的日期写法换成标准日期，不存在的日期不收', () => {
+  const D = require('../engine/docs.js');
+  const st = { facts: {}, manual: {}, applicant: {}, respondent: {}, sources: {} };
+  D.apply('contract', { start_date: '2024年3月1日', end_date: '2026-2-30' }, st, '劳动合同照片');
+  assert.strictEqual(st.facts.start_date, '2024-03-01');
+  assert.strictEqual(st.facts.end_date, undefined);
+});
