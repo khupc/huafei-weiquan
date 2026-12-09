@@ -855,3 +855,11 @@ test('P31/P33/P38 第 188 轮：五段真实口吻描述', () => {
   const d = k('在成都一家餐馆当服务员，老板说好一个月四千，干了八个月，从来没签过合同，九月和十月的工资一直拖着不给，我实在没办法上周辞职了。');
   assert.strictEqual(d.wages_owed_months, 2); assert.strictEqual(d.separation, 'resigned');
 });
+
+test('P31 第 189 轮：「签了…合同」「没…理由」不跨句号', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我签了。合同到期没续').signed_contract, undefined);
+  assert.strictEqual(k('公司把我辞退了，没给理由').termination_reason, 'none');
+  assert.notStrictEqual(k('公司把我辞退了，没给补偿。理由是业绩不达标').termination_reason, 'none');
+});
