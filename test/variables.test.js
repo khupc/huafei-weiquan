@@ -267,3 +267,11 @@ test('P39 材料识别的日期写法换成标准日期，不存在的日期不�
   assert.strictEqual(st.facts.start_date, '2024-03-01');
   assert.strictEqual(st.facts.end_date, undefined);
 });
+
+test('P39 工资流水识别的月份、金额写法也收', () => {
+  const D = require('../engine/docs.js');
+  const st = { facts: {}, manual: {}, applicant: {}, respondent: {}, sources: {} };
+  const o = D.apply('wage', { months: [{ month: '2025年9月', gross: '8,000元' }, { month: '2025-10', gross: 9000 }, { month: '2025-11', gross: '1万' }] }, st, '工资流水照片');
+  assert.strictEqual(o.wage.months, 3);
+  assert.strictEqual(st.facts.monthly_wage, 9000);
+});

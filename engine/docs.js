@@ -52,8 +52,11 @@ ${k.fields.map(f => `${f}: ${FIELD_DESC[f]}`).join('\n')}
 
   // 月工资（经济补偿基数）= 最近 12 个月应发工资的平均数。模型只抄每月应发/实发，平均数由这里算
   function averageGross(months) {
-    const n = x => +String(x == null ? '' : x).replace(/[,，元\s]/g, '');
-    const ok = (Array.isArray(months) ? months : []).filter(m => m && /^\d{4}-\d{2}$/.test(m.month) && n(m.gross) > 0);
+    // 变量 P39：工资流水识别给「2025年3月」「2025-3」、金额给「1.2万」时也收
+    const p39 = !(root.LA && root.LA.flags) || root.LA.flags.on('P39');
+    const n = x => { const t = String(x == null ? '' : x).replace(/[,，元\s]/g, ''); return p39 && /^\d+(\.\d+)?万$/.test(t) ? parseFloat(t) * 10000 : +t; };
+    const mon = s => { if (!p39 || typeof s !== 'string') return s; const m = s.match(/^\s*(\d{4})\s*[年\-./]\s*(\d{1,2})\s*月?\s*$/); return m && +m[2] >= 1 && +m[2] <= 12 ? `${m[1]}-${m[2].padStart(2, '0')}` : s; };
+    const ok = (Array.isArray(months) ? months : []).map(m => m && ({ ...m, month: mon(m.month) })).filter(m => m && /^\d{4}-\d{2}$/.test(m.month) && n(m.gross) > 0);
     const last = [...new Map(ok.map(m => [m.month, n(m.gross)])).entries()].sort((a, b) => b[0] < a[0] ? -1 : 1).slice(0, 12);
     if (!last.length) return null;
     return { value: Math.round(last.reduce((s, m) => s + m[1], 0) / last.length * 100) / 100, months: last.length, from: last[last.length - 1][0], to: last[0][0] };
@@ -107,7 +110,7 @@ ${k.fields.map(f => `${f}: ${FIELD_DESC[f]}`).join('\n')}
       if (!m || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() !== +m[3] || +m[2] > 12) return null;
       return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
     };
-    const num = s => { const n = +String(s == null ? '' : s).replace(/[,，元\s]/g, ''); return n > 0 ? n : null; };
+    const num = s => { const t = String(s == null ? '' : s).replace(/[,，元\s]/g, ''); const n = (!(root.LA && root.LA.flags) || root.LA.flags.on('P39')) && /^\d+(\.\d+)?万$/.test(t) ? parseFloat(t) * 10000 : +t; return n > 0 ? n : null; };
     put(state.respondent, 'name', 'company_name', d.company_name);
     put(state.respondent, 'address', 'company_address', d.company_address);
     put(state.respondent, 'legal_rep', 'legal_rep', d.legal_rep);
