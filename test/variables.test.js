@@ -1233,3 +1233,16 @@ test('P31/P32 第 229 轮：万把块、开始停产的日子不是入职、合�
   assert.strictEqual(k('合同一直说要签结果到现在也没签，前两天公司把我辞了').signed_contract, 'no');
   assert.strictEqual(k('公司搬到南京了，我去不了，公司说那就算你自己离职').separation, 'company_terminated');
 });
+
+test('P31/P30/P38/P40 第 231 轮：一家叫…有限公司、每月九千上个月20号、没写主语的补偿、签了离职协议、想以欠薪为由辞职', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我在上海浦东一家叫上海明远信息技术有限公司的公司上班').company_name, '上海明远信息技术有限公司');
+  assert.strictEqual(k('干了三年两个月，每月九千，上个月20号老板说店要关了，让我们都回家，欠了两个月工资一万八').wages_owed_per_month, undefined);
+  const c = k('月薪一万一，公司让我签了一份离职协议，说给我三万块补偿，签完了钱一直没给');
+  assert.strictEqual(c.company_offer, 30000); assert.strictEqual(c.separation, 'mutual');
+  assert.strictEqual(k('月薪一万五，上周辞退我，给了一万五补偿让我签字，我没签').company_offer, 15000);
+  assert.strictEqual(k('我想要给我五万补偿').company_offer, undefined);
+  assert.strictEqual(k('我想以拖欠工资为由辞职，能拿到补偿吗').separation, undefined);
+  assert.strictEqual(k('我以拖欠工资为由辞职了').separation, 'resigned');
+});
