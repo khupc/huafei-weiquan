@@ -1339,3 +1339,13 @@ test('P38 第 241 轮：按月说欠薪——汉字月份和金额、「7月欠8
   assert.strictEqual(k('欠我7月8000，8月6000').wages_owed_amount, 14000);
   assert.strictEqual(k('7月工资欠了8000，8月欠了6000').wages_owed_amount, 14000);
 });
+
+test('P31/P38 第 242 轮：让我月底前离开、不去就当我主动辞职、包工头欠我两万八', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('经理找我谈话说公司要缩减开支，让我月底前离开，给了一个月工资的补偿');
+  assert.strictEqual(a.separation, 'company_terminated'); assert.strictEqual(a.company_offer_months, 1);
+  assert.strictEqual(k('公司说要搬到萧山，公司说不去就当我主动辞职').separation, 'company_terminated');
+  assert.strictEqual(k('包工头欠我两万八跑了').wages_owed_amount, 28000);
+  assert.strictEqual(k('朋友欠我两万块借款').wages_owed, undefined);
+});
