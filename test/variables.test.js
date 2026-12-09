@@ -1308,3 +1308,13 @@ test('P31/P32/P30/P38 第 237 轮：月薪加提成平均相加、一年大概�
   assert.strictEqual(k('月薪七千，新领导说不需要会计了，让我签协议走人，给了九个月工资').company_offer_months, 9);
   assert.strictEqual(k('月薪九千，老板跑路了，三个月工资两万七没发').wages_owed_amount, 27000);
 });
+
+test('P31/P38 第 238 轮：钉钉账号停了、工资也不发了、入职3个月、转岗到外包不算外包用工', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('上个月公司口头说要裁我，这个月公司直接把我的钉钉账号停了，工资也没发').separation, 'company_terminated');
+  const b = k('入职3个月，月薪4500，组长叫我明天不用来了，这个月工资也不发了');
+  assert.strictEqual(b.wages_owed, 'yes'); assert.strictEqual(b.start_date, '2026-09-09');
+  assert.ok(!(k('公司给我两个选择，要么转岗到外包，要么拿N+1走人').other_issues || []).includes('platform_work'));
+  assert.ok(k('我是银行外包的客服').other_issues.includes('platform_work'));
+});
