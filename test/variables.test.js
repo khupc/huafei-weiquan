@@ -333,3 +333,8 @@ test('P41 带空格、横线的手机号和身份证号也遮掉', () => {
   assert.strictEqual(W.maskPII('身份证 320500 19900101 1234'), '身份证 [身份证号略]');
   assert.strictEqual(W.maskPII('工资 8000 1200 3400'), '工资 8000 1200 3400');
 });
+
+test('P30 「公司说给N+1」没说补偿两个字也认', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司说给N+1我没同意', '2026-12-09').company_offer_n_plus, 1);
+});

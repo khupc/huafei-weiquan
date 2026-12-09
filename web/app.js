@@ -461,7 +461,7 @@
       function display(k, v) {
         if (v == null || v === '') return '未填';
         const s = F.SLOTS[k] || F.PARAM_SLOTS[k];
-        if (s && s.type === 'number') return E.yuan(+v) + ' 元';
+        if (s && s.type === 'number') return /months$/.test(k) ? `${+v} 个月` : E.yuan(+v) + ' 元';   // 欠薪月数不是金额（原来显示成「2 元」）
         return labelOf(k, v);
       }
 
@@ -770,7 +770,7 @@
         }
         const before = Object.fromEntries(chosen.value.map(c => [c.id, { tier: c.tier, amount: c.calc && c.calc.amount }]));
         const beforeIds = analysis.value.claims.map(c => c.id);
-        const options = ALL_EVIDENCE;
+        const options = ALL_EVIDENCE, asksBefore = st.asks.length;
         ui.supp = ''; ui.busy = true;
         const r = await extract(text, st.facts, null, options);
         if (st.facts.city) delete r.facts.city;
@@ -787,6 +787,8 @@
         for (const id of Object.keys(before)) if (!now.some(c => c.id === id)) diffs.push(`${R.CLAIMS[id].title}：按补充的事实已不成立`);
         if (claimDiff.value) diffs.push('请求清单的变化请在页面顶部确认');
         if (party.length) diffs.push(`申请书里的${party.join('、')}已帮你填上`);
+        // 变量 P42：补充的话和已确认的事实不一致时，原来只在页面顶部多一张选择卡，这条补充下面什么都不说
+        if (flagOn('P42') && st.asks.length > asksBefore) diffs.push(`${st.asks.slice(asksBefore).map(a => a.label).join('、')}和之前确认的不一致，请在页面顶部选以哪个为准`);
         st.supplements.push({ text, at: new Date().toISOString(), recap: recapOf(changed), ticked, diffs });
         st.evPurpose = {};   // 事实变了，证明内容要重新整理
         if (st.page === 'P5') askMissingEvidence();

@@ -279,7 +279,8 @@
     for (const clause of t.split(/[。，,；;！!？?]/)) {
       // 同属 P29：没说「补偿」两个字，但在说让你走（「给我一个月工资让我走」「两万块让我签字」），也算开价；「一个月时间考虑」不算
       const loose = (!(root.LA && root.LA.flags) || root.LA.flags.on('P29')) && /让我走|走人|签字|离职|辞退|别来|不用来|解除/.test(t) && /工资|薪|块|元|万|千/.test(clause) && !/时间|考虑|涨|欠|开工资|发工资|工资(是|有)?\d|月薪|每月|每个月/.test(clause);
-      if ((!/补偿|赔偿|协议|方案/.test(clause) && !loose) || /我(想|要)/.test(clause)) continue;
+      const nOffer = (!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && /(公司|老板|HR|hr|人事|领导)[^Nn\d]{0,12}[23]?[Nn](?![a-zA-Z])/.test(clause);   // 同属 P30：「公司说给N+1」本身就是补偿方案
+      if ((!/补偿|赔偿|协议|方案/.test(clause) && !loose && !nOffer) || /我(想|要)/.test(clause)) continue;
       // 变量 P30：「公司说给 N+1」「2N」只记 N 后面加几、N 乘几，按工龄算月数交给调用方
       const np = (!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && clause.match(/(?:公司|老板|HR|hr|人事|领导)[^\dNn]{0,10}?(?:给|出|开|赔|补|按|是)[^\dNn]{0,4}?([23２]?)[Nn](?:\s*[+＋加]\s*(\d|一|二|两|三))?(?![a-zA-Z])/);
       if (np) { out.company_offer_n_plus = np[2] ? ({ 一: 1, 二: 2, 两: 2, 三: 3 }[np[2]] || +np[2]) : 0; if (np[1]) out.company_offer_n_times = +np[1].replace('２', '2'); break; }
