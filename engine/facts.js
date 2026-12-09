@@ -546,7 +546,8 @@
     // 变量 P40：公司全称前面带的「我在」「一家叫」「入职」不算名字（原来「我在杭州星河科技有限公司」整段记成公司名，申请书被申请人一栏就错了）
     if (company && (!(root.LA && root.LA.flags) || root.LA.flags.on('P40'))) {
       const name = company[1].replace(/^.*?(?:我在|我们|在|叫做|叫|是|去|进了|进|就职于|入职|应聘到|跳槽到)(?=[一-龥A-Za-z0-9（）()]{4,}(?:有限责任公司|股份有限公司|有限公司|集团)(?:[一-龥]{0,8}分公司)?$)/, '').replace(/^.*?(?:名字是|名称是|全称是|名字叫|全称叫)/, '').replace(/^了/, '').replace(/^(一家|一个|家)/, '').replace(/^(叫做|名叫|叫)/, '');
-      if (name.length >= 6) out.company_name = name;
+      const name2 = name.replace(/^.*(?:叫做|名字是|名字叫|名叫|公司叫|单位叫)(?=[一-龥A-Za-z0-9（）()]{4,})/, '');   // 第 142 轮：「在杭州公司叫杭州星河科技有限公司」再去一层
+      if (name2.length >= 6) out.company_name = name2; else if (name.length >= 6) out.company_name = name;
     }
     // 同属 P31（第 129 轮）：「2024年3月入职，干了一年才签合同」补签日期由代码按入职日往后推
     if (p31 && out.signed_contract === 'later' && out.start_date && !out.contract_signed_date) {
