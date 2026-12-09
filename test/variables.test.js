@@ -490,3 +490,10 @@ test('P31/P32 补签只说月份、干了快十年、税前中文金额、口头
   assert.strictEqual(F.keywordExtract('月薪税后一万五，税前大概两万', '2026-12-09').monthly_wage, 20000);
   assert.strictEqual(F.keywordExtract('一直是口头约定，没有书面的东西', '2026-12-09').signed_contract, 'no');
 });
+
+test('P32 「1w2」「1.2w」、底薪加提成说「差不多六七千」', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('月薪1w2', '2026-12-09').monthly_wage, 12000);
+  assert.strictEqual(F.keywordExtract('一个月1.2w', '2026-12-09').monthly_wage, 12000);
+  assert.strictEqual(F.keywordExtract('底薪两千五，提成另算，一个月拿到手差不多六七千', '2026-12-09').monthly_wage, 6000);
+});
