@@ -875,3 +875,12 @@ test('P31/P33/P45 第 190 轮：骑手、派遣、孕期被威胁辞退、63岁�
   assert.ok(d.other_issues.includes('over_age')); assert.ok(d.other_issues.includes('social_insurance')); assert.strictEqual(d.labor_proof, undefined);
   assert.strictEqual(k('我去年做了手术，休了两个月病假，回来后公司说我岗位已经有人了，让我先待岗，待岗期间每月只发一千五，现在已经三个月了。我在武汉，月薪原来是六千。').monthly_wage, 6000);
 });
+
+test('P30/P31 第 191 轮：签了无固定期限合同、「那你走吧」、「要么拿N走人」', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('签了无固定期限合同').signed_contract, 'yes');
+  assert.strictEqual(k('上个月公司让我签一份新合同，把工资改成底薪四千加提成，我不签，他们就说那你走吧').separation, 'company_terminated');
+  assert.strictEqual(k('给我两个选择：要么接受调岗降薪，要么拿N走人').company_offer_n_plus, 0);
+  assert.strictEqual(k('我想拿N走人').company_offer_n_plus, undefined);
+});
