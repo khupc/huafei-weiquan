@@ -340,6 +340,8 @@
       else if (/违纪|违反.*制度/.test(t)) out.termination_reason = 'misconduct';
       else if (/不胜任|业绩不达标/.test(t) || (p25 && /不能胜任/.test(t))) out.termination_reason = 'incompetence';
       else if (/裁员|经营困难/.test(t)) out.termination_reason = 'layoff';
+      // 同属 P31：试用期「不符合录用条件」是公司给的理由（是否成立要公司举证），按「给了别的理由」
+      else if (p31 && /试用期[^，。]{0,6}(没过|不合格|不通过|没通过|考核不过)|不符合录用条件/.test(t)) out.termination_reason = 'other';
     }
 
     if (/没签.{0,3}合同|没有.{0,2}合同|未签.{0,3}合同|没订.{0,3}合同|合同[^，。]{0,3}没签/.test(t)) out.signed_contract = 'no';

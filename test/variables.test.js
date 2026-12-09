@@ -364,3 +364,9 @@ test('P45 退休返聘、领养老金的认出超龄；快退休、家人退休�
   const R = require('../rules/rules.js');
   assert.deepStrictEqual(R.ROUTES.over_age.when_issues, ['over_age']);
 });
+
+test('P31 试用期「没通过」「不符合录用条件」按公司给了别的理由', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司说我试用期没通过，让我走', '2026-12-09').termination_reason, 'other');
+  assert.strictEqual(F.keywordExtract('试用期被辞退了，没给理由', '2026-12-09').termination_reason, 'none');
+});
