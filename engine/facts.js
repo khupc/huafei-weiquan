@@ -306,7 +306,7 @@
       if (xm && !/我(想|要)/.test(xm[0])) { const n = { 半: 0.5, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; out.company_offer_months = (n[xm[1]] || parseFloat(xm[1])) + (xm[2] ? 0.5 : 0); }
     }
     // 变量 P28：「怕被辞退」「如果公司辞退我」「同事被辞退」「没有辞退我」不算被辞退：只看前面没有否定、假设、第三人的那一处
-    const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|不用(跑|干|做|上班)了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|一张|张|玩笑|会|药|单|罚)|把我开了|炒鱿鱼|我[^，。]{0,4}被[^，。]{0,4}优化|被(公司|单位|老板)优化|岗位被优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
+    const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|不用(跑|干|做|上班)了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|一张|张|玩笑|会|药|单|罚)|把我开了|把我辞了|炒鱿鱼|我[^，。]{0,4}被[^，。]{0,4}优化|被(公司|单位|老板)优化|岗位被优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
     const realTerm = s => !(root.LA && root.LA.flags) || root.LA.flags.on('P28')
       ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !(p31 && (/(领导|主管|经理|老板|组长|室友|老公|老婆|家人|亲戚|同学)(也|都)?被[^，。我]{0,4}$/.test(pre) || /听说|据说|网上说/.test(pre) || /^了?(一批|一些|很多|好多|几个|一部分|大批|不少)/.test(c.slice(m.index + m[0].length)) || /开玩笑|闹着玩/.test(s))) && !/(没有?|不|未|还没)被?$/.test(pre); })
       : TERM.test(s);
@@ -361,7 +361,7 @@
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
 
     // 同属 P28：「没有欠工资」「没拖欠」「按时发了」不算欠薪。逐句看：有一句真说欠了就算欠；只有否定说法时记成没欠
-    const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪|工资(?!条|单)[^，。]{0,8}还没(发|给)/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
+    const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪|工资(?!条|单)[^，。]{0,8}还没(发|给)|(个月|天)[^，。]{0,3}(工资)?(没结|没发)|工资没结/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
     const owedClauses = t.split(/[。，,；;！!？?]/).filter(c => OWED.test(c) && !(p28 && /(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, c.match(OWED).index))));
     const owedReal = !p28 ? owedClauses.length > 0 : owedClauses.some(c => { const m = c.match(OWED); if (/(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, m.index))) return false; return !/(没有?|不|未|从不|从没|从来没)$/.test(c.slice(0, m.index)) || /拖欠了|欠了/.test(c); });
     if (p28 && !owedReal && (owedClauses.length || /按时(发|足额)|工资都(按时)?发了|工资照发/.test(t))) out.wages_owed = 'no';
@@ -406,7 +406,12 @@
     const rangeHit = p31 && found.find((x, i) => i + 1 < found.length && /^[月日号]?\s*(到|至|—|－|~|～)\s*\d/.test(x.after));
     const startHit = rangeHit || found.find(x => (p31 ? /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after));
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
-    const startD = startHit || (found.length ? found[0] : null);
+    // 同属 P31：「2024年12月签的合同」是签合同的日子，不是入职；「2020年入职」只说了年份，不拿后面的日期顶替入职日
+    const signLike = x => p31 && /^[月日号]?[^，。]{0,2}签/.test(x.after);
+    const yearOnlyStart = p31 && /(^|[^\d])\d{4}年(?!\d)[^，。]{0,2}(入职|进的?(公司|厂|单位)|开始上班)/.test(t);
+    const cands = found.filter(x => !signLike(x));
+    const leaveAfter = x => /^[月日号]?[^，。]{0,4}(被|辞退|开除|离职|解除|把我|别来|不用来|辞职|裁)/.test(x.after);
+    const startD = startHit || (yearOnlyStart ? null : !p31 ? (found.length ? found[0] : null) : cands.length >= 2 ? cands[0] : cands.length === 1 && !leaveAfter(cands[0]) ? cands[0] : null);
     if (startD && (startHit || /入职/.test(t) || found.length >= 2)) out.start_date = startD.date;
     if (signHit && signHit !== startD) out.contract_signed_date = signHit.date;
     // 同属 P33：「6月1日书面通知我，7月1日解除合同」——通知日到解除日满 30 天算提前 30 天书面通知，不满算没有
@@ -416,12 +421,12 @@
       if (eHit) out.notice_30days = (Date.parse(eHit.date) - Date.parse(nHit.date)) / 864e5 >= 30 ? 'yes' : 'no';
       if (nHit && !startHit && out.start_date === nHit.date) delete out.start_date;   // 通知日不是入职日
     }
-    const rest = found.filter(x => x !== startD && x !== signHit && !/^[^，。]{0,2}(工资|的工资)/.test(x.after));
+    const rest = found.filter(x => x !== startD && x !== signHit && !signLike(x) && !/^[^，。]{0,2}(工资|的工资)/.test(x.after));
     if (startD && rest.length) out.end_date = rest[rest.length - 1].date;
     // 同属 P31：只有一个日期、且同一句里说的是辞退/离职（「被辞退那天是11月21号」），算离职日期
-    const LEAVE = /辞退|开除|离职|最后一天|解除|别来|不用来|走的|辞职|被开|裁员/;
-    if (p31 && !out.end_date && !out.start_date && found.length === 1 && !startHit && out.separation && out.separation !== 'still_employed') {
-      const x = found[0], near = x.before.split(/[，。,；;]/).pop() + x.after.split(/[，。,；;]/)[0];
+    const LEAVE = /辞退|开除|离职|最后一天|解除|别来|不用来|走的|辞职|被开|裁员|被裁|把我开了|把我辞了/;
+    if (p31 && !out.end_date && !out.start_date && cands.length === 1 && !startHit && out.separation && out.separation !== 'still_employed') {
+      const x = cands[0], near = x.before.split(/[，。,；;]/).pop() + x.after.split(/[，。,；;]/)[0];
       if (LEAVE.test(near) && !/入职|进(的)?(公司|厂)|开始上班/.test(near)) out.end_date = x.date;
     }
 
@@ -436,7 +441,7 @@
         if (!isNaN(n)) out.end_date = addMonths(ref, -Math.round(lm[2] === '年' ? n * 12 + (lm[3] ? 6 : 0) : n));
       }
     }
-    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${N}年(?:${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}个月`));
+    const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${N}${p31 ? '多?' : ''}年(?:${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}${p31 ? '个多?' : '个'}月`));
     if (dur && !out.start_date) {
       const isYear = dur[0].includes('年');
       const months = isYear ? Math.round(cnNum(dur[1]) * 12 + (dur[2] ? cnNum(dur[2]) : 0) + (p31 && !dur[2] && t.slice(dur.index + dur[0].length).startsWith('半') ? 6 : 0)) : cnNum(dur[1]);

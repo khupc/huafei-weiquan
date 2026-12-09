@@ -442,3 +442,13 @@ test('P31/P32/P38 区间日期、实际发的工资、半年欠薪、辞退N个�
   assert.strictEqual(F.keywordExtract('公司拖欠了半年工资，每个月5000', '2026-12-09').wages_owed_months, 6);
   assert.strictEqual(F.keywordExtract('被辞退两个月了', '2026-12-09').end_date, '2026-10-09');
 });
+
+test('P31 签合同的日子不当入职、只说年份的入职不拿别的日期顶替、干了四个多月、把我辞了', () => {
+  const F = require('../engine/facts.js');
+  const a = F.keywordExtract('入职两年，2024年12月签的合同，公司今年8月把我开了', '2026-12-09');
+  assert.deepStrictEqual([a.start_date, a.end_date], ['2024-08-01', '2026-08-01']);
+  const b = F.keywordExtract('2020年入职，今年10月被裁', '2026-12-09');
+  assert.deepStrictEqual([b.start_date, b.end_date], [undefined, '2026-10-01']);
+  assert.strictEqual(F.keywordExtract('干了四个多月，被辞退了', '2026-12-09').start_date, '2026-08-09');
+  assert.strictEqual(F.keywordExtract('上个月公司把我辞了', '2026-12-09').separation, 'company_terminated');
+});
