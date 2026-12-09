@@ -452,3 +452,10 @@ test('P31 签合同的日子不当入职、只说年份的入职不拿别的日�
   assert.strictEqual(F.keywordExtract('干了四个多月，被辞退了', '2026-12-09').start_date, '2026-08-09');
   assert.strictEqual(F.keywordExtract('上个月公司把我辞了', '2026-12-09').separation, 'company_terminated');
 });
+
+test('P31 HR 让签协商解除、我还没签：公司先提，不把「上周」当离职日', () => {
+  const F = require('../engine/facts.js');
+  const o = F.keywordExtract('上周五被HR叫去说公司架构调整，让我签协商解除协议，给N+1，我还没签', '2026-12-09');
+  assert.strictEqual(o.mutual_initiator, 'company');
+  assert.strictEqual(o.end_date, undefined);
+});

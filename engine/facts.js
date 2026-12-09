@@ -326,6 +326,7 @@
     }
 
     if (p31 && out.separation === 'mutual' && !out.mutual_initiator && /我(自己)?先(跟|和|向)?(公司|老板|领导)?[^，。]{0,2}提/.test(t)) out.mutual_initiator = 'employee';   // 同属 P31
+    else if (p31 && out.separation === 'mutual' && !out.mutual_initiator && /(公司|老板|HR|hr|人事|领导)[^。]{0,16}(让我|要我|找我|叫我)[^，。]{0,4}(签|协商)/.test(t) && !/我(想|要)/.test(t)) out.mutual_initiator = 'company';   // 同属 P31：「被HR叫去说公司架构调整，让我签协商解除协议」中间隔了逗号
 
     // 变量 P25：关键词版补识别「公司书面通知解除」「以…为由解除合同」「没有提前 30 天」「通知过我签合同我没签」（模型用不了时的兜底）
     const p25 = !(root.LA && root.LA.flags) || root.LA.flags.on('P25');
@@ -431,7 +432,7 @@
     }
 
     const ref = today || new Date().toISOString().slice(0, 10);
-    if (!out.end_date && out.separation && out.separation !== 'still_employed') {
+    if (!out.end_date && out.separation && out.separation !== 'still_employed' && !(p31 && out.separation === 'mutual' && /还没签|没签字|还没同意|没答应/.test(t))) {   // 同属 P31：协商解除还没签，「上周」是谈话的日子，不是离职日
       if (/上个月|上月/.test(t)) out.end_date = addMonths(ref, -1).slice(0, 8) + '01';
       else if (/今天|昨天|这周|本周|刚刚/.test(t)) out.end_date = ref;
       else if (p31 && /前天/.test(t)) out.end_date = addDays(ref, -2);
