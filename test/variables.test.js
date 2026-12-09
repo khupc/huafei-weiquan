@@ -737,3 +737,12 @@ test('P38 第 173 轮：「还欠我半个月工资1500」「还欠4000没发」
   assert.strictEqual(k('还欠我工资3个月').wages_owed_amount, undefined);
   assert.strictEqual(k('欠了我工资5000元，月薪8000').monthly_wage, 8000);
 });
+
+test('P38 第 174 轮：「公司不给工资」「老板一直不给我们发工资」认欠薪，假设句不认', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我是实习生，公司不给工资').wages_owed, 'yes');
+  assert.strictEqual(k('老板一直不给我们发工资').wages_owed, 'yes');
+  assert.strictEqual(k('如果公司不给工资怎么办').wages_owed, undefined);
+  assert.strictEqual(k('公司不给工资条').wages_owed, undefined);
+});
