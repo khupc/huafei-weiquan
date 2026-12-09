@@ -163,7 +163,7 @@ test('P31 常见口语说法', () => {
   const a = k('我22年10月进的公司，今年8月被开了');
   assert.deepStrictEqual([a.separation, a.start_date, a.end_date], ['company_terminated', '2022-10-01', '2026-08-01']);
   assert.strictEqual(k('干了两年半，老板让我明天别来了').start_date, '2024-06-09');
-  assert.strictEqual(k('合同到期了公司说不续了').separation, 'contract_expired');
+  assert.strictEqual(k('合同到期了公司说不续了').separation, undefined);   // 不认：rules.js 合同到期一律不给 N 的口径待律师定（见 P16 注释）
   assert.strictEqual(k('合同到期我不想续了').separation, undefined);
   assert.strictEqual(k('被公司优化了').separation, 'company_terminated');
   assert.strictEqual(k('我被开了个玩笑').separation, undefined);

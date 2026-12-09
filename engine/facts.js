@@ -245,7 +245,7 @@
 
   function keywordExtract(text, today) {
     let t = text.replace(/\s+/g, '');
-    const p31 = !(root.LA && root.LA.flags) || root.LA.flags.on('P31');   // 变量 P31：常见口语说法（被开了、两年半、22年10月、进的公司、合同到期没续）
+    const p31 = !(root.LA && root.LA.flags) || root.LA.flags.on('P31');   // 变量 P31：常见口语说法（被开了、两年半、22年10月、进的公司）；合同到期不续不认，原因见 P16 注释
     const out = {};
     const issues = [];
     const N = '(\\d+|[一二两三四五六七八九十半]+)';
@@ -302,7 +302,6 @@
     if (realTerm(t)) out.separation = 'company_terminated';
     else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职|为由辞职|提出辞职/.test(t) || (p31 && /辞的职|我不干了|自己走的/.test(t))) out.separation = 'resigned';
     else if (/协商离职|协商一致/.test(t)) out.separation = 'mutual';
-    else if (p31 && /合同[^，。]{0,12}(到期|期满)[^。]{0,12}(没|不|未)(再)?(续|续签)|(到期|期满)[^。]{0,6}不(再)?续/.test(t) && !/我[^，。]{0,4}(不想|不愿|没)续/.test(t)) out.separation = 'contract_expired';
     else if (/还在职|仍在职|现在还在/.test(t) || ((!(root.LA && root.LA.flags) || root.LA.flags.on('P28')) && /我?(还|仍然?|依然)在(上班|干|做|公司)/.test(t))) out.separation = 'still_employed';
 
     // 变量 P16：关键词版补识别协商解除、已签离职协议（正式环境由模型抽取，这里是模型用不了时的兜底）
