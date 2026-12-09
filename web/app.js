@@ -950,13 +950,14 @@
         // 只算用户说过的请求，互斥的只留前一个（12-08 第 8 轮：原来会把没提过的代通知金、二倍工资也算进粗估）
         const cs = [];
         const pt = flagOn('P49') && (st.facts.other_issues || []).includes('part_time');
+        const sc = flagOn('P52') && (st.facts.other_issues || []).includes('subcontract');   // 变量 P52：包工头、挂靠、转包的只算欠的工资
         if (flagOn('P50') && (st.facts.other_issues || []).includes('domestic')) return null;   // 变量 P50：家庭雇的保姆不能申请劳动仲裁，不给粗估，看提示卡   // 变量 P49：兼职、小时工只算欠的工资，辞退赔偿、二倍工资不进粗估
-        for (const c of analysis.value.claims) if (c.calc && c.calc.amount > 0 && heardClaim(c) && !(pt && c.id !== 'unpaid_wages') && !E.conflicts([...cs.map(x => x.id), c.id]).length) cs.push(c);
+        for (const c of analysis.value.claims) if (c.calc && c.calc.amount > 0 && heardClaim(c) && !((pt || sc) && c.id !== 'unpaid_wages') && !E.conflicts([...cs.map(x => x.id), c.id]).length) cs.push(c);
         if (!cs.length) return null;
         const heard = pendingKeys.value.map(k => (F.SLOTS[k] ? F.SLOTS[k].label.replace(/（元）/, '') : k) + ' ' + (/^\d+(\.\d+)?$/.test(String(st.facts[k])) ? E.yuan(+st.facts[k]) + ' 元' : st.facts[k])).join('、');
         // 变量 P26：月薪高、当地社平工资又没数时，提醒可能封顶（3 倍社平、最多 12 年），粗估可能偏高
         const capWarn = flagOn('P26') && +st.facts.monthly_wage >= 20000 && cs.some(c => (c.calc.notes || []).some(n => /未核对高收入封顶/.test(n)));
-        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard, capWarn, ptNote: pt,
+        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard, capWarn, ptNote: pt, scNote: sc && !pt,
           // 同属 P33（第 183 轮）：协商解除协议已经签了、公司也给了钱，粗估不是「还能再要」的数，写明
           signedNote: flagOn('P33') && st.facts.signed_exit_doc === 'yes' && +st.facts.company_offer > 0 ? { offer: +st.facts.company_offer, more: +st.facts.company_offer >= cs.reduce((a, c) => a + c.calc.amount, 0) } : null };
       });

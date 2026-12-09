@@ -234,6 +234,8 @@
   // 时效切点：预计申请仲裁日（默认今天）往前一年
   function cutoffOf(facts, today) { return addMonths(facts.filing_date || today, -12 * R.PARAMS.limitation.years); }
   const DISPUTE = {
+    // 变量 P52：包工头、挂靠、违法转包分包。发包方或被挂靠单位承担用工主体责任，不等于存在劳动关系（与 rules.js 分流卡口径一致）
+    subcontract: f => (!(root.LA && root.LA.flags) || root.LA.flags.on('P52')) && (f.other_issues || []).includes('subcontract') && '你说的是包工头、挂靠或转包：发包方或被挂靠单位要承担用工主体责任，但这不等于和你存在劳动关系，辞退赔偿、二倍工资这类请求能不能要、向谁要争议较大，建议咨询律师；欠的工资可以找包工头，也可以找总包单位。',
     // 变量 P49：非全日制用工，公司随时可以终止、不付经济补偿，可以口头约定（劳动合同法第 69、71 条）
     part_time: f => (!(root.LA && root.LA.flags) || root.LA.flags.on('P49')) && (f.other_issues || []).includes('part_time') && '你说的是兼职或按小时计的工作：如果属于非全日制用工（平均每天不超过 4 小时、每周不超过 24 小时），公司随时可以终止，不付经济补偿，也可以不签书面合同',
     company_claims_cause: f => ['misconduct', 'incompetence', 'layoff', 'other'].includes(f.termination_reason) && '公司给了解除理由，是否合法要看公司能否举证（规章制度是否经民主程序并告知等）',

@@ -198,12 +198,12 @@
   // 分档条件（校准文档 5.3）。顺序：命中 disputed_when → 有争议；缺 solid_requires → 需补证；否则基本稳。
   // 条件名在 engine/engine.js 的 DISPUTE / SOLID 里实现。
   const TIER_RULES = {
-    illegal_termination: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'pre2008_high_income', 'overtime_base_regional', 'part_time'], solid_requires: ['written_termination'], review: OK },
-    reinstatement: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'part_time'], solid_requires: [], review: OK },
-    double_wage: { disputed_when: ['hr_role', 'refused_to_sign', 'double_wage_beyond_limitation', 'overtime_base_regional', 'part_time'], solid_requires: [], review: OK },
+    illegal_termination: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'pre2008_high_income', 'overtime_base_regional', 'part_time', 'subcontract'], solid_requires: ['written_termination'], review: OK },
+    reinstatement: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'part_time', 'subcontract'], solid_requires: [], review: OK },
+    double_wage: { disputed_when: ['hr_role', 'refused_to_sign', 'double_wage_beyond_limitation', 'overtime_base_regional', 'part_time', 'subcontract'], solid_requires: [], review: OK },
     unpaid_wages: { disputed_when: ['unpaid_beyond_limitation'], solid_requires: [], review: OK },
-    economic_compensation: { disputed_when: ['constructive_resignation', 'pre2008_high_income', 'overtime_base_regional', 'part_time'], solid_requires: [], review: OK },
-    notice_pay: { disputed_when: ['part_time'], solid_requires: ['written_termination'], review: OK },
+    economic_compensation: { disputed_when: ['constructive_resignation', 'pre2008_high_income', 'overtime_base_regional', 'part_time', 'subcontract'], solid_requires: [], review: OK },
+    notice_pay: { disputed_when: ['part_time', 'subcontract'], solid_requires: ['written_termination'], review: OK },
   };
 
   // 证据模板（校准文档 5.1）：分组 → 证明目的 → 备选材料

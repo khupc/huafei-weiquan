@@ -1049,3 +1049,15 @@ test('P31/P32 第 209 轮：「业绩不行」认不胜任；「底薪加佣金�
   assert.strictEqual(k('劳务公司说没有岗位了让我回家').separation, 'company_terminated');
   assert.strictEqual(k('公司说没有岗位了让我回家等通知').separation, undefined);
 });
+
+test('P52 第 210 轮：包工头、挂靠、转包的辞退赔偿和二倍工资标有争议，欠薪不受影响', () => {
+  const F = require('../engine/facts.js');
+  const E = require('../engine/engine.js');
+  const f = F.keywordExtract('我在大连做电工，2025年4月1日开始干，日薪四百，一个月干二十五天，最后三个月的钱一直没给，一共三万，老板是包工头，上个月20号不让我干了，没签合同', '2026-12-09');
+  assert.deepStrictEqual(f.other_issues, ['subcontract']);
+  const a = E.analyze({ ...f, termination_reason: 'none' }, { min_wage: 2210 }, {}, '2026-12-09');
+  const tier = id => (a.claims.find(c => c.id === id) || {}).tier;
+  assert.strictEqual(tier('illegal_termination'), '有争议');
+  assert.strictEqual(tier('double_wage'), '有争议');
+  assert.notStrictEqual(tier('unpaid_wages'), '有争议');
+});
