@@ -1068,3 +1068,11 @@ test('P29/P30 第 211 轮：「矿上/厂里/经理…给…让签字/让我走�
   assert.strictEqual(k('矿上说要关停，给我们每人五万块买断工龄，让签字').company_offer, 50000);
   assert.strictEqual(k('厂里给了我两万块让我走').company_offer, 20000);
 });
+
+test('P31 第 212 轮：「说试用期过了再签合同，结果一直拖着没签」「公司从来不跟员工签合同」认没签', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('入职的时候说试用期过了再签合同，结果一直拖着没签，干了一年三个月').signed_contract, 'no');
+  assert.strictEqual(k('我们公司从来不跟员工签合同，我干了两年').signed_contract, 'no');
+  assert.strictEqual(k('说好签合同，后来签了').signed_contract, undefined);
+});
