@@ -1119,3 +1119,12 @@ test('P28/P30/P31/P38 第 217 轮：语音风格——「我想问一下…说�
   assert.strictEqual(f.signed_contract, 'no'); assert.strictEqual(f.wages_owed, 'yes'); assert.strictEqual(f.separation, 'company_terminated');
   assert.strictEqual(k('我不干他们就说我不服从管理要开除我还没正式开').separation, 'still_employed');
 });
+
+test('P31/P38 第 218 轮：被平台封号认辞退；扣底薪认少发；「公司说试用期考核没过要辞退我」是还没辞', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('在美团众包上跑了两年，前几天被平台封号了说我超时太多').separation, 'company_terminated');
+  assert.strictEqual(k('没完成就扣底薪，上个月底薪3000被扣到只剩800').wages_owed, 'yes');
+  assert.strictEqual(k('公司说试用期考核没过要辞退我，现在已经是第八个月了').separation, 'still_employed');
+  assert.strictEqual(k('公司说我旷工要开除我，昨天就把我开了').separation, 'company_terminated');
+});
