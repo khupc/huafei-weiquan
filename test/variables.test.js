@@ -1323,3 +1323,10 @@ test('P38 第 239 轮：「老板把我开了，还欠我钱」认欠薪', () =>
   const F = require('../engine/facts.js');
   assert.strictEqual(F.keywordExtract('老板把我开了，还欠我钱', '2026-12-09').wages_owed, 'yes');
 });
+
+test('P31/P38 第 240 轮：以我酒驾为由开除算违纪理由、欠了我们三个月工资我的是一万五', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司以我酒驾为由开除了我，可那天我根本没开车').termination_reason, 'misconduct');
+  assert.strictEqual(k('老板突然失联了，欠了我们老师三个月工资，我的是一万五').wages_owed_amount, 15000);
+});
