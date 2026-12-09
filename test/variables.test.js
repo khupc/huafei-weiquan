@@ -1427,3 +1427,13 @@ test('P31 第 250 轮：书面体「未与本人签订书面劳动合同」认�
   assert.strictEqual(k('老板把网吧转让了，新老板不用我们').separation, 'company_terminated');
   assert.strictEqual(k('新老板不用我们交社保了').separation, undefined);
 });
+
+test('P25/P31 第 251 轮：拖了两个月工资后发通知解除认公司解除、列进裁员名单给了N+3、让我两周内交接完离开', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('月薪一万四，2024年1月入职，公司拖了我两个月工资后发通知说因经营困难解除合同');
+  assert.strictEqual(a.separation, 'company_terminated'); assert.strictEqual(a.wages_owed, 'yes');
+  const b = k('年薪四十万，公司全球裁员把我列进名单，给了N+3');
+  assert.strictEqual(b.separation, 'company_terminated'); assert.strictEqual(b.company_offer_n_plus, 3);
+  assert.strictEqual(k('律所说我不适合这个岗位，让我两周内交接完离开').separation, 'company_terminated');
+});
