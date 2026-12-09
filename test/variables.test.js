@@ -884,3 +884,14 @@ test('P30/P31 第 191 轮：签了无固定期限合同、「那你走吧」、�
   assert.strictEqual(k('给我两个选择：要么接受调岗降薪，要么拿N走人').company_offer_n_plus, 0);
   assert.strictEqual(k('我想拿N走人').company_offer_n_plus, undefined);
 });
+
+test('P31/P38 第 192 轮：合同到期后继续上班的到期日不当离职日；「欠了我两个月工资一万六」是欠薪总数不是月薪', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我跟公司签了一年合同，今年8月到期了，公司没说续签也没说不续，我就继续上班，到现在也没签新的，上周突然说不用来了。在宁波，月薪六千八，2024年8月入职。').end_date, '2026-12-02');
+  assert.strictEqual(k('深圳，2022年4月1日入职，签了三年合同，月薪12000。合同2025年3月31日到期，公司提前通知不续签了。').end_date, '2025-03-31');
+  const f = k('机构关门了，老板说没钱，欠了我两个月工资一万六');
+  assert.strictEqual(f.wages_owed_amount, 16000); assert.strictEqual(f.monthly_wage, undefined);
+  assert.strictEqual(k('公司还欠我两个月工资，工资一万二').monthly_wage, 12000);
+  assert.strictEqual(k('公司说我离职就不发最后一个月工资了').wages_owed, 'yes');
+});
