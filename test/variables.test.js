@@ -832,3 +832,14 @@ test('P33 第 185 轮：「2007年入职」里的 007 不当加班', () => {
   assert.deepStrictEqual(k('天天007').other_issues, ['overtime']);
   assert.deepStrictEqual(k('公司是996，没加班费').other_issues, ['overtime']);
 });
+
+test('P31/P32 第 187 轮：一段真实口吻的长描述（转正后工资、岗位合并办交接、叫到办公室）', () => {
+  const F = require('../engine/facts.js');
+  const f = F.keywordExtract('我是去年三月份经朋友介绍进的这家公司，做仓库管理，一开始说好试用期三个月，转正后五千五，后来实际每个月到手也就四千八左右，因为扣了社保。干了快两年吧，上周四主管突然把我叫到办公室，说公司要降本增效，我这个岗位要合并，让我这周五之前办交接，我问有没有补偿，他说要等HR通知。到现在HR也没联系我，钉钉已经把我踢出群了，门禁卡也用不了。合同是签了的，一年一签，今年三月续签过。', '2026-12-09');
+  assert.strictEqual(f.monthly_wage, 5500);
+  assert.strictEqual(f.separation, 'company_terminated');
+  assert.strictEqual(f.termination_form, 'oral');
+  assert.strictEqual(f.termination_reason, 'layoff');
+  assert.strictEqual(f.start_date, '2025-03-01');
+  assert.strictEqual(F.keywordExtract('老板叫我去办公室，说明天别来了', '2026-12-09').termination_form, 'oral');
+});
