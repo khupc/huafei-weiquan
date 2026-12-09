@@ -609,3 +609,12 @@ test('P31 第 130 轮：按自动离职处理、末位淘汰、把我们都裁�
   assert.strictEqual(k('领导说我不适合这个岗位，让我走').termination_reason, 'incompetence');
   assert.strictEqual(k('我自动离职了，公司扣了我半个月工资').separation, 'resigned');
 });
+
+test('P28 第 132 轮：「也不说辞退」「没说辞退我」不算被辞退；工牌被收走不算有工牌', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司不让我上班但也不说辞退').separation, undefined);
+  assert.strictEqual(k('公司没说辞退我，就是不发工资').separation, undefined);
+  assert.strictEqual(k('他们没说原因就把我辞退了').separation, 'company_terminated');
+  assert.strictEqual(k('工牌被收走了，说明天不用来了').labor_proof, undefined);
+});
