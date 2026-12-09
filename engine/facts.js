@@ -381,6 +381,7 @@
 
     if (/没签.{0,3}合同|没有.{0,2}合同|未签.{0,3}合同|没订.{0,3}合同|合同[^，。]{0,3}没签/.test(t) || (p31 && /试用期不签|不签合同是|口头约定|没有(任何)?书面的?(东西|合同|协议)/.test(t))) out.signed_contract = 'no';
     else if (/补签/.test(t)) out.signed_contract = 'later';
+    else if (p31 && /(入职|进公司|进厂|上班|干了|做了)[^，。]{0,8}(后|以后|之后)才(补)?签|才(补)?签(的|了)?(劳动)?合同|过了[^，。]{0,6}才签/.test(t)) out.signed_contract = 'later';   // 第 129 轮：「入职半年后才签的合同」是补签
     else if (p25 && /(通知|让|要|叫)[^，。]{0,4}我?签[^，。]{0,2}合同/.test(t) && /我[^。]{0,10}(一直)?(没签|不签|没有签)/.test(t)) { out.signed_contract = 'no'; out.refused_to_sign = 'yes'; }
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
 
@@ -483,7 +484,7 @@
       }
     }
     const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了${p31 ? '|入职' : ''})${p31 ? '(?:整整|足足|快|近|将近|差不多)?' : ''}${N}${p31 ? '多?' : ''}年(?:${p31 ? '零?' : ''}${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}${p31 ? '个多?' : '个'}月`));
-    if (dur && !out.start_date) {
+    if (dur && !out.start_date && !(p31 && /^(后|以后|之后|才)/.test(t.slice(dur.index + dur[0].length)))) {   // 同属 P31：「入职半年后才签」不是入职半年
       const isYear = dur[0].includes('年');
       const months = isYear ? Math.round(cnNum(dur[1]) * 12 + (dur[2] ? cnNum(dur[2]) : 0) + (p31 && !dur[2] && t.slice(dur.index + dur[0].length).startsWith('半') ? 6 : 0)) : cnNum(dur[1]);
       const end = out.end_date || ref;
@@ -543,6 +544,12 @@
     if (company && (!(root.LA && root.LA.flags) || root.LA.flags.on('P40'))) {
       const name = company[1].replace(/^.*?(?:我在|我们|在|叫做|叫|是|去|进了|进|就职于|入职|应聘到|跳槽到)(?=[一-龥A-Za-z0-9（）()]{4,}(?:有限责任公司|股份有限公司|有限公司|集团)(?:[一-龥]{0,8}分公司)?$)/, '').replace(/^.*?(?:名字是|名称是|全称是|名字叫|全称叫)/, '').replace(/^了/, '').replace(/^(一家|一个|家)/, '').replace(/^(叫做|名叫|叫)/, '');
       if (name.length >= 6) out.company_name = name;
+    }
+    // 同属 P31（第 129 轮）：「2024年3月入职，干了一年才签合同」补签日期由代码按入职日往后推
+    if (p31 && out.signed_contract === 'later' && out.start_date && !out.contract_signed_date) {
+      const lm = t.match(/(?:入职|进公司|进厂|上班|干了|做了)(半|[\d一二两三四五六七八九十]+)(?:个)?(月|年)(半)?(?:后|以后|之后)?才(?:补)?签/);
+      const n = lm && (lm[1] === '半' ? 0.5 : cnNum(lm[1]));
+      if (lm && n > 0) { const mo = Math.round(lm[2] === '年' ? n * 12 + (lm[3] ? 6 : 0) : n); if (mo >= 1 && mo <= 120) out.contract_signed_date = addMonths(out.start_date, mo); }
     }
     return out;
   }

@@ -591,3 +591,11 @@ test('P27 第 128 轮：雄安、西二旗这类叫法认城市', () => {
   assert.strictEqual(F.cityAlias('我们是在雄安干活'), '雄安新区');
   assert.strictEqual(F.cityAlias('在西二旗上班'), '北京');
 });
+
+test('P31 第 129 轮：「入职半年后才签合同」是补签，不是入职半年；补签日期按入职日推', () => {
+  const F = require('../engine/facts.js');
+  const a = F.keywordExtract('入职半年后才签的合同', '2026-12-09');
+  assert.strictEqual(a.signed_contract, 'later'); assert.strictEqual(a.start_date, undefined);
+  const b = F.keywordExtract('2024年3月入职，干了一年才签合同', '2026-12-09');
+  assert.strictEqual(b.contract_signed_date, '2025-03-01');
+});
