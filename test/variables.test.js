@@ -824,3 +824,11 @@ test('P30 第 184 轮：「公司把我辞退了，赔了我两万块」记开�
   assert.strictEqual(k('公司把我辞退了，给了我3000元').company_offer, undefined);
   assert.strictEqual(k('公司把我辞退了，给了我一个月时间找工作').company_offer, undefined);
 });
+
+test('P33 第 185 轮：「2007年入职」里的 007 不当加班', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我是2007年入职的，月薪3万，被辞退了').other_issues, undefined);
+  assert.deepStrictEqual(k('天天007').other_issues, ['overtime']);
+  assert.deepStrictEqual(k('公司是996，没加班费').other_issues, ['overtime']);
+});
