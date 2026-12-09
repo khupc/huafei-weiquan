@@ -309,3 +309,12 @@ test('第 64 轮：期望工资、别人被辞退、听说、开玩笑不误认'
   assert.strictEqual(k('我们组长让我别来了，开玩笑的').separation, undefined);
   assert.strictEqual(k('今年2月被老板赶走了').separation, 'company_terminated');
 });
+
+test('P29 没说补偿两个字、但在说让你走时的开价', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司说给我一个月工资让我走').company_offer_months, 1);
+  assert.strictEqual(k('公司愿意给两万块让我签字').company_offer, 20000);
+  assert.strictEqual(k('公司说给我一个月时间考虑，签字离职').company_offer_months, undefined);
+  assert.strictEqual(k('公司给我开工资8000，上个月被辞退').company_offer, undefined);
+});
