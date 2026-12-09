@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const F = require('../engine/facts.js');
 let seed = 1, EXT = 0; const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed >>> 16) % n; };
 const START = [['2023年5月入职', { start_date: '2023-05-01' }], ['22年10月进的公司', { start_date: '2022-10-01' }], ['2021年3月15日入职', { start_date: '2021-03-15' }], ['前年7月开始上班', { start_date: '2024-07-01' }], ['去年2月入职', { start_date: '2025-02-01' }], ['2021年国庆后入职', { start_date: '2021-10-01' }], ['2022年下半年开始干', { start_date: '2022-07-01' }]];
-const END = [['上个月被辞退', { separation: 'company_terminated', end_date: '2026-11-01' }], ['11月20日被开了', { separation: 'company_terminated', end_date: '2026-11-20' }], ['上周五老板说明天别来了', { separation: 'company_terminated', end_date: '2026-12-04' }], ['今年10月我辞职了', { separation: 'resigned' }], ['还在职', { separation: 'still_employed' }], ['上周一被开了', { separation: 'company_terminated', end_date: '2026-11-30' }], ['说我旷工三天按自动离职处理', { separation: 'company_terminated', termination_reason: 'misconduct', noWhy: 1 }]];
+const END = [['上个月被辞退', { separation: 'company_terminated', end_date: '2026-11-01' }], ['11月20日被开了', { separation: 'company_terminated', end_date: '2026-11-20' }], ['上周五老板说明天别来了', { separation: 'company_terminated', end_date: '2026-12-04' }], ['今年10月我辞职了', { separation: 'resigned' }], ['还在职', { separation: 'still_employed' }], ['上周一被开了', { separation: 'company_terminated', end_date: '2026-11-30' }], ['说我旷工三天按自动离职处理', { separation: 'company_terminated', termination_reason: 'misconduct', noWhy: 1 }], ['公司让我签了协商解除协议', { separation: 'mutual', mutual_initiator: 'company', signed_exit_doc: 'yes' }], ['我写了辞职信因为公司没交社保', { separation: 'resigned', signed_exit_doc: 'yes', other: 'social_insurance' }]];
 const WAGE = [['月薪8000', { monthly_wage: 8000 }], ['工资6k', { monthly_wage: 6000 }], ['税前1.2万', { monthly_wage: 12000 }], ['每月到手七千左右', { monthly_wage: 7000 }], ['底薪3000，提成每月大概2000', { monthly_wage: 5000 }], ['基本工资5000，绩效1500', { monthly_wage: 6500 }]];
 const CON = [['没签合同', { signed_contract: 'no' }], ['签了劳动合同', { signed_contract: 'yes' }], ['入职三个月后才补签的合同', { signed_contract: 'later' }], ['', {}]];
 const OWE = [['公司还欠我两个月工资', { wages_owed: 'yes', wages_owed_months: 2 }], ['工资都按时发了', { wages_owed: 'no' }], ['', {}]];
@@ -20,12 +20,12 @@ for (let i = 0; i < n; i++) {
   const parts = [START, END, ext ? (rnd(2) ? WAGE : WAGE2) : WAGE, CON, OWE].map(a => a[rnd(a.length)]);
   if (ext && parts[1][1].separation === 'company_terminated' && !parts[1][1].noWhy) parts.push(WHY[rnd(WHY.length)], HOW[rnd(HOW.length)]);
   if (ext) parts.push(ISS[rnd(ISS.length)]);
-  if (ext >= 2) parts.push(EXTRA[rnd(EXTRA.length)]);
+  if (ext >= 2) { const x = EXTRA[rnd(EXTRA.length)]; if (!(x[1].noResign && /辞职信/.test(parts[1][0]))) parts.push(x); }
   // 打乱顺序（入职总在离职前面更自然，但也试反过来）
   const order = rnd(2) ? parts : [parts[1], parts[0], ...parts.slice(2)].sort(() => rnd(3) - 1);
   const text = CITY[rnd(3)][0] + order.map(p => p[0]).filter(Boolean).join('，');
   let text2 = text;
-  if (ext >= 4) text2 = text.replace(/[，。]/g, '').replace(/1w2(?=\d)/, '1w2，');   // 「1w211月」本身分不清，留一个逗号
+  if (ext >= 4) text2 = text.replace(/[，。]/g, '').replace(/1w2(?=\d)/, '1w2，').replace(/(\d)(22年10月进)/, '$1，$2');   // 「1w211月」本身分不清，留一个逗号
   else if (ext >= 3) { const sep = ['，', '。', '；', '、', '！', ',', ' ']; text2 = text.split('，').map(x => x + (rnd(3) ? '' : ' ')).join(sep[rnd(sep.length)]); if (rnd(3) === 0) text2 = text2.replace(/\d/g, d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0)); }
   const exp = Object.assign({}, ...parts.map(p => p[1])); const other = exp.other; delete exp.other; delete exp.noWhy; delete exp.noResign;
   if (exp.separation !== 'company_terminated' && exp.separation !== 'resigned') delete exp.end_date;
@@ -36,5 +36,5 @@ for (let i = 0; i < n; i++) {
   if (diff.length) { bad++; out.push(text2 + ' → ' + diff.map(k => `${k}: ${JSON.stringify(got[k])} ≠ ${JSON.stringify(exp[k])}`).join('; ')); }
 }
 return out; };
-for (const [e, name] of [[0, '入职、离职、工资、合同、欠薪任意顺序（第 140 轮）'], [1, '再加辞退理由、通知方式、中文金额、加班社保年假（第 141 轮）'], [2, '再加孕期、公司全称、被逼写辞职信、节日和半年日期（第 142 轮）'], [3, '再把逗号换成空格、顿号、感叹号，夹全角数字（第 152 轮）'], [4, '整段没有标点（语音输入常见，第 153 轮）']])
+for (const [e, name] of [[0, '入职、离职（含协商解除、辞职信）、工资、合同、欠薪任意顺序（第 140、158 轮）'], [1, '再加辞退理由、通知方式、中文金额、加班社保年假（第 141 轮）'], [2, '再加孕期、公司全称、被逼写辞职信、节日和半年日期（第 142 轮）'], [3, '再把逗号换成空格、顿号、感叹号，夹全角数字（第 152 轮）'], [4, '整段没有标点（语音输入常见，第 153 轮）']])
   test('组合拼接的描述每个字段都认对：' + name, () => { for (const s of [1, 2, 3, 4, 5]) assert.deepStrictEqual(run(s, 400, e).slice(0, 5), []); });
