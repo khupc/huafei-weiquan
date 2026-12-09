@@ -536,3 +536,10 @@ test('P33 交了公积金能证明劳动关系；什么证据都没有记成没�
   assert.strictEqual(F.keywordExtract('什么证据都没有', '2026-12-09').labor_proof, 'none');
   assert.strictEqual(F.keywordExtract('补偿什么都没有', '2026-12-09').labor_proof, undefined);
 });
+
+test('P40 公司名带字母、括号、分公司；「入职了一家叫做…」', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司名字是苏州XX物流有限公司苏州分公司', '2026-12-09').company_name, '苏州XX物流有限公司苏州分公司');
+  assert.strictEqual(F.keywordExtract('我在ABC（中国）有限公司做销售', '2026-12-09').company_name, 'ABC（中国）有限公司');
+  assert.strictEqual(F.keywordExtract('入职了一家叫做上海明天网络科技有限公司的公司', '2026-12-09').company_name, '上海明天网络科技有限公司');
+});
