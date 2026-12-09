@@ -961,3 +961,12 @@ test('P51 第 198 轮：押金、保证金、扣身份证提示（劳动合同�
   assert.strictEqual(k('公司没收押金').other_issues, undefined);
   assert.ok(require('../rules/rules.js').ROUTES.deposit);
 });
+
+test('P31 第 199 轮：「干了十个月辞职」「裸辞了」认自己辞职，假设语气不认', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我干了十个月辞职，公司不退押金').separation, 'resigned');
+  assert.strictEqual(k('我裸辞了').separation, 'resigned');
+  assert.strictEqual(k('如果我干了一年辞职能拿什么').separation, undefined);
+  assert.strictEqual(k('我干了三年，HR让我辞职').separation, undefined);
+});
