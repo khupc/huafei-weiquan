@@ -673,3 +673,11 @@ test('P31 第 164 轮：「我受不了就走了」是辞职，「让我就走�
   assert.strictEqual(k('老板让我走了').separation, 'company_terminated');
   assert.strictEqual(k('领导让我走个流程').separation, undefined);
 });
+
+test('P29 第 165 轮：「公司开价2万」「老板出价三万五」记成公司开价，自己开价不算', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司开价2万，我觉得太少').company_offer, 20000);
+  assert.strictEqual(k('老板出价三万五').company_offer, 35000);
+  assert.strictEqual(k('我开价5万公司不同意').company_offer, undefined);
+});

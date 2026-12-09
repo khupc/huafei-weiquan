@@ -315,7 +315,7 @@
       const loose = (!(root.LA && root.LA.flags) || root.LA.flags.on('P29')) && /让我走|走人|签字|离职|辞退|别来|不用来|解除/.test(t) && /工资|薪|块|元|万|千/.test(clause) && !/时间|考虑|涨|欠|开工资|发工资|工资(是|有)?\d|月薪|每月|每个月/.test(clause);
       const nOffer = (!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && /(公司|老板|HR|hr|人事|领导)[^Nn\d]{0,12}[23]?[Nn](?![a-zA-Z])/.test(clause);   // 同属 P30：「公司说给N+1」本身就是补偿方案
       const willing = p31 && /(公司|老板|HR|hr|人事|领导)[^，。]{0,6}(只肯|最多|只愿意|只给|愿意给|答应给|就给)(?!我?发)/.test(clause) && !/发了?\d|发工资|发了一半/.test(clause);   // 同属 P31：「公司只肯给我一万」「老板说最多给两个月」本身就是开价
-      if ((!/补偿|赔偿|协议|方案/.test(clause) && !loose && !nOffer && !willing) || /我(想|要)/.test(clause)) continue;
+      if ((!/补偿|赔偿|协议|方案/.test(clause) && !(p31 && /开价|出价|报价|开了?个价|谈好的?价/.test(clause)) && !loose && !nOffer && !willing) || /我(想|要)/.test(clause)) continue;
       // 变量 P30：「公司说给 N+1」「2N」只记 N 后面加几、N 乘几，按工龄算月数交给调用方
       const np = (!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && clause.match(/(?:公司|老板|HR|hr|人事|领导)[^\dNn]{0,10}?(?:给|出|开|赔|补|按|是)[^\dNn]{0,4}?([23２]?)[Nn](?:\s*[+＋加]\s*(\d|一|二|两|三))?(?![a-zA-Z])/);
       if (np) { out.company_offer_n_plus = np[2] ? ({ 一: 1, 二: 2, 两: 2, 三: 3 }[np[2]] || +np[2]) : 0; if (np[1]) out.company_offer_n_times = +np[1].replace('２', '2'); break; }
