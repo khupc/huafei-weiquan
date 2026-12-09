@@ -1165,3 +1165,17 @@ test('P31 第 223 轮：「合同到现在也没签」认没签', () => {
   const F = require('../engine/facts.js');
   assert.strictEqual(F.keywordExtract('补偿一分没有，合同到现在也没签', '2026-12-09').signed_contract, 'no');
 });
+
+test('P31/P32/P30 第 224 轮：这个月底走、提成区间、只说入职年份、不给结钱', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('2021年3月入职，月薪七千，经理说公司订单少了让我这个月底走，说给一个月工资，我没签字');
+  assert.strictEqual(a.separation, 'company_terminated'); assert.strictEqual(a.company_offer_months, 1);
+  assert.strictEqual(k('公司说我经常请假，要跟我协商解除，给我两个月工资，我不想走').company_offer_months, 2);
+  assert.strictEqual(k('底薪三千 提成大概每个月四五千').monthly_wage, 7000);
+  assert.strictEqual(k('底薪三千，加上提成大概七千').monthly_wage, 7000);
+  assert.strictEqual(k('基本工资2200，加上绩效和补贴一共五千三').monthly_wage, 5300);
+  assert.strictEqual(k('2017年进厂，月薪六千五，干了八年').start_date, undefined);
+  assert.strictEqual(k('站长不给我结最后一个月的钱').wages_owed, 'yes');
+  assert.strictEqual(k('厂里突然说搬去越南，让我们自己找出路').separation, 'company_terminated');
+});
