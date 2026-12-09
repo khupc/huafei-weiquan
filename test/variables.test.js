@@ -1128,3 +1128,10 @@ test('P31/P38 第 218 轮：被平台封号认辞退；扣底薪认少发；「�
   assert.strictEqual(k('公司说试用期考核没过要辞退我，现在已经是第八个月了').separation, 'still_employed');
   assert.strictEqual(k('公司说我旷工要开除我，昨天就把我开了').separation, 'company_terminated');
 });
+
+test('P32 第 219 轮：「旺季一万多淡季三四千」没说平均，不记月薪', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('计件工资，旺季一万多淡季三四千，干了六年').monthly_wage, undefined);
+  assert.strictEqual(k('工资是计件的，好的时候一个月七八千，差的时候四千多，平均六千吧').monthly_wage, 6000);
+});
