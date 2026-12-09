@@ -1418,3 +1418,12 @@ test('P31/P45 第 249 轮：替家人问时单独一句「六十三岁」算超�
   assert.strictEqual(k('我在工地看大门，五十岁，干了两年').other_issues, undefined);
   assert.strictEqual(k('我爸六十五岁了，我被辞退').other_issues, undefined);
 });
+
+test('P31 第 250 轮：书面体「未与本人签订书面劳动合同」认没签、撤销了整个部门给了N认辞退、新老板不用我们', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('本人于2024年4月10日入职某科技公司，月工资9500元，公司未与本人签订书面劳动合同').signed_contract, 'no');
+  assert.strictEqual(k('月薪八千，2021年1月入职，公司业务调整撤销了我们整个部门，给了N').separation, 'company_terminated');
+  assert.strictEqual(k('老板把网吧转让了，新老板不用我们').separation, 'company_terminated');
+  assert.strictEqual(k('新老板不用我们交社保了').separation, undefined);
+});
