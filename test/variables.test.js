@@ -298,3 +298,14 @@ test('第 63 轮：日子、涨幅、别人的事、保密协议不误认', () =
   assert.strictEqual(k('今年3月公司说要裁员，但没裁到我').end_date, undefined);
   assert.strictEqual(k('2025年6月1日领导说不要我了').separation, 'company_terminated');
 });
+
+test('第 64 轮：期望工资、别人被辞退、听说、开玩笑不误认', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我在找新工作，期望月薪1万').monthly_wage, undefined);
+  assert.strictEqual(k('去年公司辞退了一批人，我没事').separation, undefined);
+  assert.strictEqual(k('我老公被公司辞退了，我帮他问').separation, undefined);
+  assert.strictEqual(k('听说被辞退可以拿N+1').separation, undefined);
+  assert.strictEqual(k('我们组长让我别来了，开玩笑的').separation, undefined);
+  assert.strictEqual(k('今年2月被老板赶走了').separation, 'company_terminated');
+});

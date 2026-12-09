@@ -251,17 +251,18 @@
     const N = '(\\d+|[一二两三四五六七八九十半]+)';
 
     const p32 = !(root.LA && root.LA.flags) || root.LA.flags.on('P32');   // 变量 P32：工资口径（税前优先、底薪加提成取合计、年薪、月入）
+    const tw = p32 ? t.split(/[，,；;。]/).filter(c => !/期望|希望|想要|要求|offer|面试/.test(c)).join('，') : t;   // 同属 P32：「期望月薪1万」不是现在的工资
     const WK = p32 ? '月薪|工资|月工资|每月|一个月|月入|月收入' : '月薪|工资|月工资|每月|一个月';
-    const wage = t.match(new RegExp(`(?:${WK})[^\\d一二两三四五六七八九十万千]{0,4}(\\d+(?:\\.\\d+)?)(万|千|k|K)?`));   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
+    const wage = tw.match(new RegExp(`(?:${WK})[^\\d一二两三四五六七八九十万千]{0,4}(\\d+(?:\\.\\d+)?)(万|千|k|K)?`));   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
     if (wage) {
       let v = parseFloat(wage[1]);
       if (wage[2] === '万') v *= 10000; else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;
       // 同属 P32：「工资每个月15号发」的 15 是日子、「涨工资两千」是涨幅，都不是月工资
-      if (!(p32 && (v < 100 && !wage[2] || /^[号日点]/.test(t.slice(wage.index + wage[0].length)) || /涨|加薪|上调|调薪/.test(t.slice(Math.max(0, wage.index - 4), wage.index + wage[0].length))))) out.monthly_wage = v;
+      if (!(p32 && (v < 100 && !wage[2] || /^[号日点]/.test(tw.slice(wage.index + wage[0].length)) || /涨|加薪|上调|调薪/.test(tw.slice(Math.max(0, wage.index - 4), wage.index + wage[0].length))))) out.monthly_wage = v;
     } else {
       // 口语金额：「一个月七千五」「月薪八千」「工资一万二」；「七八千」这种范围取小的那个
-      const cw = t.match(new RegExp(`(?:${WK})[^一二两三四五六七八九十]{0,3}([一二两三四五六七八九])[一二两三四五六七八九]?(千|万)([一二两三四五六七八九])?`));
-      if (cw && !(p32 && /涨|加薪|上调|调薪/.test(t.slice(Math.max(0, cw.index - 4), cw.index + cw[0].length)))) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const unit = cw[2] === '万' ? 10000 : 1000; out.monthly_wage = n[cw[1]] * unit + (cw[3] ? n[cw[3]] * unit / 10 : 0); }
+      const cw = tw.match(new RegExp(`(?:${WK})[^一二两三四五六七八九十]{0,3}([一二两三四五六七八九])[一二两三四五六七八九]?(千|万)([一二两三四五六七八九])?`));
+      if (cw && !(p32 && /涨|加薪|上调|调薪/.test(tw.slice(Math.max(0, cw.index - 4), cw.index + cw[0].length)))) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const unit = cw[2] === '万' ? 10000 : 1000; out.monthly_wage = n[cw[1]] * unit + (cw[3] ? n[cw[3]] * unit / 10 : 0); }
     }
     if (p32) {
       const CN = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
@@ -293,7 +294,7 @@
     // 变量 P28：「怕被辞退」「如果公司辞退我」「同事被辞退」「没有辞退我」不算被辞退：只看前面没有否定、假设、第三人的那一处
     const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|不用(跑|干|做|上班)了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|一张|张|玩笑|会|药|单|罚)|把我开了|炒鱿鱼|我[^，。]{0,4}被[^，。]{0,4}优化|被(公司|单位|老板)优化|岗位被优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
     const realTerm = s => !(root.LA && root.LA.flags) || root.LA.flags.on('P28')
-      ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) && /(领导|主管|经理|老板|组长|室友|老公|老婆|家人|亲戚|同学)(也|都)?被$/.test(pre)) && !/(没有?|不|未|还没)被?$/.test(pre); })
+      ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !(p31 && (/(领导|主管|经理|老板|组长|室友|老公|老婆|家人|亲戚|同学)(也|都)?被[^，。我]{0,4}$/.test(pre) || /听说|据说|网上说/.test(pre) || /^了?(一批|一些|很多|好多|几个|一部分|大批|不少)/.test(c.slice(m.index + m[0].length)) || /开玩笑|闹着玩/.test(s))) && !/(没有?|不|未|还没)被?$/.test(pre); })
       : TERM.test(s);
     if (realTerm(t)) out.separation = 'company_terminated';
     else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职|为由辞职|提出辞职/.test(t) || (p31 && /辞的职|我不干了|自己走的/.test(t))) out.separation = 'resigned';
