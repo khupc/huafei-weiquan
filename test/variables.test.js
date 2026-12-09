@@ -403,3 +403,8 @@ test('P48 因公司没交社保辞职按被迫辞职 N', () => {
   assert.strictEqual(E.severance({ separation: 'resigned', other_issues: ['social_insurance'] }).type, 'N');
   assert.strictEqual(E.severance({ separation: 'resigned' }).type, '0');
 });
+
+test('P45–P47 否定说法不认（我没有怀孕、不是退休返聘、没生病）', () => {
+  const F = require('../engine/facts.js');
+  for (const t of ['我没有怀孕', '我不是退休返聘', '我没生病']) assert.ok(!(F.keywordExtract(t, '2026-12-09').other_issues || []).length, t);
+});

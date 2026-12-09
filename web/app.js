@@ -393,6 +393,14 @@
       // ---------- 信息链：所有来源（对话、补正、照片、点选、手改）都写进同一份案件数据，并记下来源 ----------
       const ALL_EVIDENCE = R.EVIDENCE.flatMap(g => g.options);
       const ISSUE_SAY = { over_age: '已过法定退休年龄', pregnancy: '在孕期、产期或哺乳期', medical_leave: '生病或受伤在治疗' };
+      // 同属 P45–P47：用户说「我没怀孕」「不是退休返聘」时，把之前认出的去掉（原来认错了只能清空记录重来）
+      const ISSUE_NEG = { over_age: ['P45', /(没|没有|不是|并不是|还没)[^，。]{0,3}(退休|超龄|返聘|到退休年龄|领养老金)/], pregnancy: ['P46', /(没|没有|不是|并没有?)[^，。]{0,3}(怀孕|怀孕的|在孕期|哺乳期|休产假)/], medical_leave: ['P47', /(没|没有|不是)[^，。]{0,3}(生病|住院|病假|做手术)/] };
+      function dropIssues(text) {
+        const had = st.facts.other_issues || [];
+        const drop = had.filter(x => ISSUE_NEG[x] && flagOn(ISSUE_NEG[x][0]) && ISSUE_NEG[x][1].test(text));
+        if (drop.length) st.facts.other_issues = had.filter(x => !drop.includes(x));
+        return drop.map(x => ISSUE_SAY[x]);
+      }
       function merge(found, source) {
         source = source || '你在对话里说的';
         const changed = [];
@@ -496,8 +504,9 @@
         // 已有城市时，只有在问城市这一步才改（避免公司名里的地名把城市覆盖掉）
         if (st.facts.city && !(slot && slot.key === 'city')) delete r.facts.city;
         const { changed, party, ticked, claims } = ingest(r, '你在对话里说的');
+        const dropped = dropIssues(text);
         ui.busy = false;
-        const extra = (party.length ? `申请书里的${party.join('、')}已帮你填上。` : '') + (ticked.length ? `证据清单已勾上：${ticked.join('、')}。` : '')
+        const extra = (dropped.length ? `已去掉「${dropped.join('、')}」。` : '') + (party.length ? `申请书里的${party.join('、')}已帮你填上。` : '') + (ticked.length ? `证据清单已勾上：${ticked.join('、')}。` : '')
           + (claims.length ? `你提到要主张：${claims.map(id => R.CLAIMS[id].title + (st.userClaims[id] != null ? `（你算的 ${E.yuan(st.userClaims[id])} 元）` : '')).join('、')}。我会按你的事实逐项核对能不能主张，金额按法定公式重算后和你的对照。` : '');
         const heard = first && F.restate(st.facts, changed);
         if (first) st.chat.push({ role: 'ai', text: heard ? `我听到的是：${heard}。说得不对的直接告诉我，我来改。${extra}` : extra || '好的，我们一个个来。' });
@@ -785,6 +794,7 @@
         const r = await extract(text, st.facts, null, options);
         if (st.facts.city) delete r.facts.city;
         const { changed, party, ticked } = ingest(r, '你补充的');
+        const dropped = dropIssues(text);
         ui.busy = false;
         const diffs = [];
         const now = analysis.value.claims;
@@ -796,6 +806,7 @@
         }
         for (const id of Object.keys(before)) if (!now.some(c => c.id === id)) diffs.push(`${R.CLAIMS[id].title}：按补充的事实已不成立`);
         if (claimDiff.value) diffs.push('请求清单的变化请在页面顶部确认');
+        if (dropped.length) diffs.push(`已去掉「${dropped.join('、')}」`);
         if (party.length) diffs.push(`申请书里的${party.join('、')}已帮你填上`);
         // 变量 P42：补充的话和已确认的事实不一致时，原来只在页面顶部多一张选择卡，这条补充下面什么都不说
         if (flagOn('P42') && st.asks.length > asksBefore) diffs.push(`${st.asks.slice(asksBefore).map(a => a.label).join('、')}和之前确认的不一致，请在页面顶部选以哪个为准`);
