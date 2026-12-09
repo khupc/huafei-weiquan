@@ -418,6 +418,9 @@
       const end = out.end_date || ref;
       if (!isNaN(months)) out.start_date = addMonths(end, -months);
     }
+    // 同属 P31：「三年前入职」「两年前进的公司」按今天往前推（不是按离职日）
+    const ago = p31 && !out.start_date && t.match(new RegExp(`${N}(年|个月)(半)?前(?:入职|进|来|开始)`));
+    if (ago) { const n = cnNum(ago[1]); if (!isNaN(n)) out.start_date = addMonths(ref, -Math.round(ago[2] === '年' ? n * 12 + (ago[3] ? 6 : 0) : n)); }
 
     const ot = t.match(/(?:其中|里面|含|包括)[^\d，。]{0,6}(\d+(?:\.\d+)?)[^，。\d]{0,4}加班费/) || t.match(/加班费(?:每月|一个月|大概|有|是)*(\d+(?:\.\d+)?)/);
     if (ot && out.monthly_wage && +ot[1] < out.monthly_wage) out.monthly_overtime = +ot[1];

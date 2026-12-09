@@ -129,6 +129,8 @@
     const cn = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12 };
     const now = today(), y = +now.slice(0, 4);
     const rel = (dm, day) => { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + dm); if (day === 'end') { d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); } const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; };
+    const ago = s.match(/(\d+|[一二两三四五六七八九十])\s*(年|个月)(半)?前/);   // 「三年前」「八个月前」按今天往前推
+    if (ago) { const n = +ago[1] || { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[ago[1]]; return rel(-Math.round(ago[2] === '年' ? n * 12 + (ago[3] ? 6 : 0) : n)); }
     if (/上个?月底/.test(s)) return rel(-1, 'end');
     if (/上个?月/.test(s)) return rel(-1);
     if (/(这个|本)月/.test(s)) return rel(0);

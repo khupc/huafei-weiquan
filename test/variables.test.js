@@ -346,3 +346,9 @@ test('P32 模型提示词带税前、含提成的工资口径', () => {
   const F = require('../engine/facts.js');
   assert.match(F.extractPrompt('x', {}, '2026-12-09', null, null), /monthly_wage 取税前/);
 });
+
+test('P31 「三年前入职」「两年半前入职」按今天往前推', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('三年前入职的，上个月被辞退', '2026-12-09').start_date, '2023-12-09');
+  assert.strictEqual(F.keywordExtract('两年半前入职', '2026-12-09').start_date, '2024-06-09');
+});
