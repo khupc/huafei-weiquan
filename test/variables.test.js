@@ -1144,3 +1144,10 @@ test('P29/P38 第 220 轮：「欠了我们二十几个人三个月工资，我�
   assert.strictEqual(k('公司让我签一份协商解除协议，说给我两个月工资，我还没签').company_offer_months, 2);
   assert.strictEqual(k('公司说给我两个月工资的奖金').company_offer_months, undefined);
 });
+
+test('P38 第 221 轮：「让我们轮流放假，放假期间一分钱不给」认欠薪；「一分钱补偿都不给」不算', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('厂里效益不好，让我们轮流放假，放假期间一分钱不给，已经放了两个月').wages_owed, 'yes');
+  assert.strictEqual(k('公司一分钱补偿都不给').wages_owed, undefined);
+});
