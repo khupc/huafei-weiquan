@@ -266,9 +266,9 @@
     const tw = p32 ? t.split(/[，,；;。]/).filter(c => !/期望|希望|想要|要求|offer|面试|先发了?|只发了?\d|才发了?\d|还差/.test(c) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P45')) && /退休金|养老金|退休工资/.test(c))).join('，') : t;   // 同属 P32：「期望月薪1万」不是现在的工资；同属 P45：「退休金每月2000」也不是
     const WK = p32 ? '月薪|工资|月工资|每月|一个月|(?<![\\d一二三四五六七八九十])月入(?!职)|月收入' :   // 「5月入职」不是「月入」（第 140 轮组合测试发现）
       '月薪|工资|月工资|每月|一个月';
-    const wageAll = [...tw.matchAll(new RegExp(`(?:${WK})[^\\d一二两三四五六七八九十万千]{0,4}(\\d+(?:\\.\\d+)?)(万|千|k|K${p32 ? '|w|W' : ''})?${p32 ? '(\\d)?' : ''}`, 'g'))];
+    const wageAll = [...tw.matchAll(new RegExp(`(?:${WK})[^\\d一二两三四五六七八九十万千${p32 ? '，。；' : ''}]{0,4}(\\d+(?:\\.\\d+)?)(万|千|k|K${p32 ? '|w|W' : ''})?${p32 ? '(\\d)?' : ''}`, 'g'))];
     // 同属 P32（第 140 轮组合测试）：「欠我两个月工资，2023年5月入职」的 2023 是年份、「工资，22年10月」的 22 也不是，跳过接着找；关掉 P32 时仍取第一个
-    const wage = !p32 ? wageAll[0] : wageAll.find(m => !/^\s*(年(?!假)|岁|个?月|天|号|日|点)/.test(tw.slice(m.index + m[0].length)) && !(parseFloat(m[1]) < 100 && !m[2])) || null;   /* 都不像月薪时交给下面的中文金额识别 */   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
+    const wage = !p32 ? wageAll[0] : wageAll.find(m => !/天|日薪/.test(m[0]) && !/^\s*(年(?!假)|岁|个?月|天|号|日|点)/.test(tw.slice(m.index + m[0].length)) && !(parseFloat(m[1]) < 100 && !m[2])) || null;   /* 都不像月薪时交给下面的中文金额识别 */   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
     if (wage) {
       let v = parseFloat(wage[1]);
       if (wage[2] === '万' || /w/i.test(wage[2] || '')) v = v * 10000 + (wage[3] ? +wage[3] * 1000 : 0); else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;   // 同属 P32：「1w2」「1.2w」
@@ -294,7 +294,7 @@
       else if (sum && num(sum) > (out.monthly_wage || 0)) out.monthly_wage = num(sum);
       else if (!out.monthly_wage && yr && num(yr) >= 12000) out.monthly_wage = Math.round(num(yr) / 12);
       // 第 126 轮：「年薪十二万」按 12 个月平均；「基本工资2500，绩效2000，餐补500」各项相加；「每天200块，一个月干26天」日薪乘天数
-      const yrCn = !yr && t.match(/年薪[^\d，。一二两三四五六七八九十]{0,4}([一二两三四五六七八九十][一二两三四五六七八九十百零]*万)([一二三四五六七八九])?/);
+      const yrCn = (!yr || num(yr) < 12000) && t.match(/年薪[^\d，。一二两三四五六七八九十]{0,4}([一二两三四五六七八九十][一二两三四五六七八九十百零]*万)([一二三四五六七八九])?/);
       if (!out.monthly_wage && yrCn && cnMoney(yrCn[1] + (yrCn[2] || '')) >= 12000) out.monthly_wage = Math.round(cnMoney(yrCn[1] + (yrCn[2] || '')) / 12);
       const parts = !pre && !act && /底薪|基本工资/.test(t) && [...t.matchAll(/(底薪|基本工资|岗位工资|绩效(?:工资|奖金)?|提成|奖金|全勤奖?|餐补|饭补|交通补贴?|房补|住房补贴|话补|补贴)[^\d，。、；]{0,6}(\d{2,6})(?![\d万千kKwW元]*(?:天|小时|个月|年(?!假)))/g)].filter(m => !/加上?$/.test(t.slice(Math.max(0, m.index - 2), m.index)));   // 「加上绩效一个月大概6000」后面的数是合计
       if (parts && parts.length >= 2 && (!sum || parts.some(m => +m[2] === num(sum)))) {   /* 「提成每月大概2000」里的「大概」不是总数 */ const tot = parts.reduce((a, m) => a + +m[2], 0); if (tot > (out.monthly_wage || 0)) out.monthly_wage = tot; }
@@ -448,7 +448,7 @@
     const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31)) && (!p31 || !m[3] || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() === +m[3])).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10), before: t.slice(Math.max(0, m.index - 10), m.index) }));
     // 同属 P31：「2023年5月到2025年11月在公司上班」——区间的前一个是入职，原来「上班」挨着后一个，被认成入职，前后颠倒
     const rangeHit = p31 && found.find((x, i) => i + 1 < found.length && /^[月日号]?\s*(到|至|—|－|~|～)\s*\d/.test(x.after));
-    const startHit = rangeHit || found.find(x => (p31 ? /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after));
+    const startHit = rangeHit || found.find(x => (p31 ? /^[^，。；;]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after) && !(p31 && /^[月日号]?[^，。；;]{0,2}(被|辞退|开除|离职|解除|把我|别来|不用来|辞职|裁)/.test(x.after)));   // 第 159 轮：「11月20日被开了入职三个月后才补签」的日期是离职
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
     // 同属 P31：「2024年12月签的合同」是签合同的日子，不是入职；「2020年入职」只说了年份，不拿后面的日期顶替入职日
     const signLike = x => p31 && /^[月日号]?[^，。]{0,2}签/.test(x.after);
