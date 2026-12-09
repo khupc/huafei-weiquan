@@ -139,3 +139,12 @@ test('P28 没欠工资不当成欠薪', () => {
   assert.strictEqual(owed('以前按时发，最近两个月工资没发'), 'yes');
   assert.strictEqual(owed('老板欠薪'), 'yes');
 });
+
+test('P29 中文数字的开价', () => {
+  const F = require('../engine/facts.js');
+  const offer = t => F.keywordExtract(t, '2026-12-09').company_offer;
+  assert.strictEqual(offer('公司说补偿两万五'), 25000);
+  assert.strictEqual(offer('HR说给一万补偿'), 10000);
+  assert.strictEqual(offer('我想要公司赔偿五万'), undefined);
+  assert.strictEqual(offer('公司欠我两万工资，没给补偿'), undefined);
+});
