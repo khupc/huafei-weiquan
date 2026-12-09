@@ -698,3 +698,14 @@ test('P31 第 168 轮：「嫌我年纪大」「看我不顺眼」按给了别�
   assert.strictEqual(k('领导看我不顺眼就把我辞退了').termination_reason, 'other');
   assert.strictEqual(k('说我上班玩手机把我开除了').termination_reason, 'misconduct');
 });
+
+test('P31/P34 第 169 轮：「上个月10号」记到 10 日；没标点的问句结尾当分句', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('上个月10号被公司辞退了').end_date, '2026-11-10');
+  assert.strictEqual(k('这个月三号被开了').end_date, '2026-12-03');
+  assert.strictEqual(k('上个月31号被辞退').end_date, '2026-11-30');
+  assert.strictEqual(k('上个月被辞退').end_date, '2026-11-01');
+  assert.strictEqual(k('如果公司不给钱怎么办上周一被开了').separation, 'company_terminated');
+  assert.strictEqual(k('如果公司辞退我怎么办').separation, undefined);
+});

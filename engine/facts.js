@@ -254,6 +254,8 @@
   function keywordExtract(text, today) {
     // 第 152 轮：汉字之间的空格、顿号当作分句（「老板说明天别来了 我怀孕了」原来连成一句，后半句被前面的「老板」挡掉）
     let t = (!(root.LA && root.LA.flags) || root.LA.flags.on('P31') ? String(text).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[！!]+/g, '。').replace(/(\d)((?:19|20)\d{2}年)/g, '$1，$2').replace(/([\u4e00-\u9fa5])\s+(?=[\u4e00-\u9fa5])/g, '$1，').replace(/(\d)\s+(?=\d)/g, '$1，').replace(/([了的职司厂班干活作退开走辞吧呢啊过签发休保费假由知书孕岗场店])\s+(?=\d)/g, '$1，').replace(/(?<!\d),|,(?!\d)/g, '，').replace(/([\dkKwW])\s+(?=[\u4e00-\u9fa5])(?!元|块|万|千|年(?!假)|月(?!薪)|日|号|个|岁|天|多|左右|周)/g, '$1，').replace(/、(?=[^、，。]{4,})/g, '，') : text).replace(/\s+/g, '');
+    // 同属 P31（第 169 轮）：没标点时问句结尾当分句（「如果公司不给钱怎么办上周一被开了」原来「如果」把后面的辞退挡掉）
+    if (!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) t = t.replace(/(怎么办|吗|呢|多久|多少钱|什么材料|反过来告[我他她]|请律师)(?=[\u4e00-\u9fa5\d])/g, '$1，');
     // 同属 P28（第 163 轮）：替家人朋友问的（「帮我老公问一下，他被辞退了」），说的那个人就是劳动者：把「他/她」「我老公」换成「我」再认，不当第三人排除
     if (!(root.LA && root.LA.flags) || root.LA.flags.on('P28')) {
       const REL = '老公|老婆|丈夫|妻子|爱人|媳妇|对象|男朋友|女朋友|妈妈|妈|爸爸|爸|母亲|父亲|儿子|女儿|孩子|哥哥|哥|姐姐|姐|弟弟|弟|妹妹|妹|朋友|同事|亲戚|家人|表[哥姐弟妹]|堂[哥姐弟妹]|舅舅|叔叔|阿姨|姑姑|小姨';
@@ -490,7 +492,10 @@
 
     const ref = today || new Date().toISOString().slice(0, 10);
     if (!out.end_date && out.separation && out.separation !== 'still_employed' && !(p31 && out.separation === 'mutual' && /还没签|没签字|还没同意|没答应/.test(t))) {   // 同属 P31：协商解除还没签，「上周」是谈话的日子，不是离职日
-      if (/上个月|上月/.test(t)) out.end_date = addMonths(ref, -1).slice(0, 8) + '01';
+      const lmd = p31 && t.match(/(?:上个?月|这个月|本月)([0-9]{1,2}|[一二三四五六七八九十]{1,3})[号日]/);   // 第 169 轮：「上个月10号被辞退」原来只记到 11 月 1 日
+      const lmdN = lmd ? cnNum(lmd[1]) : NaN;
+      if (lmd && lmdN >= 1 && lmdN <= 31) { const base = /上/.test(lmd[0]) ? addMonths(ref, -1) : ref; const [by, bm] = base.split('-').map(Number); const dim = new Date(Date.UTC(by, bm, 0)).getUTCDate(); out.end_date = iso(by, bm, Math.min(lmdN, dim)); }
+      else if (/上个月|上月/.test(t)) out.end_date = addMonths(ref, -1).slice(0, 8) + '01';
       else if (/今天|昨天|这周|本周|刚刚/.test(t)) out.end_date = ref;
       else if (p31 && /大前天/.test(t)) out.end_date = addDays(ref, -3);   // 第 143 轮
       else if (p31 && /上上(周|星期|礼拜)/.test(t)) out.end_date = addDays(ref, -14);

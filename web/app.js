@@ -140,6 +140,8 @@
     const ago = s.match(/(\d+|[一二两三四五六七八九十])\s*(年|个月)(半)?前/);   // 「三年前」「八个月前」按今天往前推
     if (ago) { const n = +ago[1] || { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[ago[1]]; return rel(-Math.round(ago[2] === '年' ? n * 12 + (ago[3] ? 6 : 0) : n)); }
     if (/上个?月底/.test(s)) return rel(-1, 'end');
+    const lmd = (!window.LA.flags || window.LA.flags.on('P34')) && s.match(/(上个?|这个|本)月([0-9]{1,2}|[一二三四五六七八九十]{1,3})[号日]/);   // 第 169 轮：「上个月10号」原来只记到 1 日
+    if (lmd) { const c = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const n = /^\d+$/.test(lmd[2]) ? +lmd[2] : lmd[2].includes('十') ? (c[lmd[2].split('十')[0]] || 1) * 10 + (c[lmd[2].split('十')[1]] || 0) : c[lmd[2]]; const r = rel(/上/.test(lmd[1]) ? -1 : 0), e = rel(/上/.test(lmd[1]) ? -1 : 0, 'end'); if (n >= 1 && n <= +e.match(/(\d+)日$/)[1]) return r.replace(/1日$/, n + '日'); }
     if (/上个?月/.test(s)) return rel(-1);
     if (/(这个|本)月/.test(s)) return rel(0);
     const back = { 今天: 0, 昨天: 1, 前天: 2, 大前天: 3, 上上周: 14, 上上星期: 14 }[(s.match((!window.LA.flags || window.LA.flags.on('P34')) ? /今天|昨天|大前天|前天|上上周|上上星期/ : /今天|昨天|前天/) || [])[0]];   // P34（第 143 轮）：「大前天」原来被当成前天
