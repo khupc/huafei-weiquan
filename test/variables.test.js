@@ -1090,3 +1090,11 @@ test('P31 第 214 轮：「说我顶撞领导」「跟客人吵架」是公司�
   assert.strictEqual(k('老板说我顶撞领导，把我开了').termination_reason, 'misconduct');
   assert.strictEqual(k('说我跟客人吵架了，把我辞退了').termination_reason, 'misconduct');
 });
+
+test('P31/P38 第 215 轮：「老板经常无故扣钱」认少发工资；「按规定自动离职」认公司解除', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('老板经常无故扣钱，迟到一分钟扣50，上个月扣了800').wages_owed, 'yes');
+  assert.strictEqual(k('公司说我三个月没开单，按规定自动离职，我不服').separation, 'company_terminated');
+  assert.strictEqual(k('迟到扣钱合法吗').wages_owed, undefined);
+});
