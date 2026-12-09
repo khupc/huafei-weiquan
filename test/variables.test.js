@@ -408,3 +408,11 @@ test('P45–P47 否定说法不认（我没有怀孕、不是退休返聘、没�
   const F = require('../engine/facts.js');
   for (const t of ['我没有怀孕', '我不是退休返聘', '我没生病']) assert.ok(!(F.keywordExtract(t, '2026-12-09').other_issues || []).length, t);
 });
+
+test('P45 「退休金每月2000」不当工资，也认超龄', () => {
+  const F = require('../engine/facts.js');
+  const o = F.keywordExtract('退休金每月2000，又在超市打工，月薪3000，老板欠我一个月工资', '2026-12-09');
+  assert.strictEqual(o.monthly_wage, 3000);
+  assert.ok(!o.wages_owed_per_month);
+  assert.ok(o.other_issues.includes('over_age'));
+});
