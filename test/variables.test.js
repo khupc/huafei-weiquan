@@ -1031,3 +1031,12 @@ test('P31/P38 第 207 轮：「今年8月我怀孕了」不是离职日；「新
   assert.strictEqual(f.separation, 'company_terminated'); assert.strictEqual(f.wages_owed_amount, 9000);
   assert.strictEqual(k('2022年6月入职，2025年3月被辞退').end_date, '2025-03-01');
 });
+
+test('P28/P31 第 208 轮：开头讲家人、后面用「她」的按代问；「听说自己辞职拿不到补偿」不是已辞职', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('我妈在一家工厂做清洁工，干了十年，工厂说她年纪大了不要她了，月薪两千六').separation, 'company_terminated');
+  assert.strictEqual(k('我老婆在家带孩子，我被辞退了').separation, 'company_terminated');
+  assert.strictEqual(k('最近三个月工资都只发了一半，我想走，但听说自己辞职拿不到补偿').separation, undefined);
+  assert.strictEqual(k('我辞职了，公司不给结工资').separation, 'resigned');
+});
