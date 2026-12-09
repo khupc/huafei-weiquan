@@ -1,4 +1,4 @@
-// 组合生成：随机拼接各片段（各自已知正确答案），看拼在一起会不会互相干扰。第 140–142、152 轮由此发现「5月入职」被当成「月入」、「工资，2023年」被当成月薪 2023、有年份时「八千五」认不出、空格分句时后半句被前面的词挡掉
+// 组合生成：随机拼接各片段（各自已知正确答案），看拼在一起会不会互相干扰。第 140–142、152–153 轮由此发现多处会算错钱或漏认的问题（「5月入职」当成「月入」、「工资，2023年」当成月薪、空格分句时后半句被挡掉、没标点时「没加班费11月」的 11 当成加班费）
 const test = require('node:test');
 const assert = require('node:assert');
 const F = require('../engine/facts.js');
@@ -25,7 +25,8 @@ for (let i = 0; i < n; i++) {
   const order = rnd(2) ? parts : [parts[1], parts[0], ...parts.slice(2)].sort(() => rnd(3) - 1);
   const text = CITY[rnd(3)][0] + order.map(p => p[0]).filter(Boolean).join('，');
   let text2 = text;
-  if (ext >= 3) { const sep = ['，', '。', '；', '、', '！', ',', ' ']; text2 = text.split('，').map(x => x + (rnd(3) ? '' : ' ')).join(sep[rnd(sep.length)]); if (rnd(3) === 0) text2 = text2.replace(/\d/g, d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0)); }
+  if (ext >= 4) text2 = text.replace(/[，。]/g, '').replace(/1w2(?=\d)/, '1w2，');   // 「1w211月」本身分不清，留一个逗号
+  else if (ext >= 3) { const sep = ['，', '。', '；', '、', '！', ',', ' ']; text2 = text.split('，').map(x => x + (rnd(3) ? '' : ' ')).join(sep[rnd(sep.length)]); if (rnd(3) === 0) text2 = text2.replace(/\d/g, d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0)); }
   const exp = Object.assign({}, ...parts.map(p => p[1])); const other = exp.other; delete exp.other; delete exp.noWhy; delete exp.noResign;
   if (exp.separation !== 'company_terminated' && exp.separation !== 'resigned') delete exp.end_date;
   if (exp.separation === 'still_employed') delete exp.end_date;
@@ -35,5 +36,5 @@ for (let i = 0; i < n; i++) {
   if (diff.length) { bad++; out.push(text2 + ' → ' + diff.map(k => `${k}: ${JSON.stringify(got[k])} ≠ ${JSON.stringify(exp[k])}`).join('; ')); }
 }
 return out; };
-for (const [e, name] of [[0, '入职、离职、工资、合同、欠薪任意顺序（第 140 轮）'], [1, '再加辞退理由、通知方式、中文金额、加班社保年假（第 141 轮）'], [2, '再加孕期、公司全称、被逼写辞职信、节日和半年日期（第 142 轮）'], [3, '再把逗号换成空格、顿号、感叹号，夹全角数字（第 152 轮）']])
+for (const [e, name] of [[0, '入职、离职、工资、合同、欠薪任意顺序（第 140 轮）'], [1, '再加辞退理由、通知方式、中文金额、加班社保年假（第 141 轮）'], [2, '再加孕期、公司全称、被逼写辞职信、节日和半年日期（第 142 轮）'], [3, '再把逗号换成空格、顿号、感叹号，夹全角数字（第 152 轮）'], [4, '整段没有标点（语音输入常见，第 153 轮）']])
   test('组合拼接的描述每个字段都认对：' + name, () => { for (const s of [1, 2, 3, 4, 5]) assert.deepStrictEqual(run(s, 400, e).slice(0, 5), []); });
