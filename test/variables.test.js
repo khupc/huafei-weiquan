@@ -232,3 +232,12 @@ test('P37 知识库有「离职多久内要申请仲裁」', () => {
   const A = require('../engine/assist.js');
   assert.ok(A.kb(null).some(e => e.id === 'FAQ-limit' && /1 年/.test(e.text)));
 });
+
+test('P31 「站长说不用跑了」「什么理由也没说」「我先跟公司提的」', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('2025年4月30日站长说我不用跑了，没理由');
+  assert.deepStrictEqual([a.separation, a.termination_form, a.termination_reason], ['company_terminated', 'oral', 'none']);
+  assert.strictEqual(k('老板微信通知我不用来了，什么理由也没说').termination_reason, 'none');
+  assert.strictEqual(k('是我自己先跟公司提想走的，最后签了协商一致解除协议').mutual_initiator, 'employee');
+});

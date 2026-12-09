@@ -290,7 +290,7 @@
     }
 
     // 变量 P28：「怕被辞退」「如果公司辞退我」「同事被辞退」「没有辞退我」不算被辞退：只看前面没有否定、假设、第三人的那一处
-    const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|玩笑|会|药|单)|把我开了|炒鱿鱼|被[^，。]{0,4}优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
+    const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|不用(跑|干|做|上班)了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|玩笑|会|药|单)|把我开了|炒鱿鱼|被[^，。]{0,4}优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
     const realTerm = s => !(root.LA && root.LA.flags) || root.LA.flags.on('P28')
       ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !/(没有?|不|未|还没)被?$/.test(pre); })
       : TERM.test(s);
@@ -310,6 +310,8 @@
       if (/(已经|已)签了?|签过了|签了字/.test(t) && /协议|离职申请|协商解除/.test(t) && !/还没签|没签/.test(t)) out.signed_exit_doc = 'yes';
     }
 
+    if (p31 && out.separation === 'mutual' && !out.mutual_initiator && /我(自己)?先(跟|和|向)?(公司|老板|领导)?[^，。]{0,2}提/.test(t)) out.mutual_initiator = 'employee';   // 同属 P31
+
     // 变量 P25：关键词版补识别「公司书面通知解除」「以…为由解除合同」「没有提前 30 天」「通知过我签合同我没签」（模型用不了时的兜底）
     const p25 = !(root.LA && root.LA.flags) || root.LA.flags.on('P25');
     if (p25 && !out.separation && /(公司|单位|老板|领导)[^。]{0,40}(解除|解聘|开除)|解除通知|发了?解除|通知解除/.test(t) && !/(?<!通知|告诉|让|叫|跟|说)我[^，。]{0,16}解除/.test(t)) out.separation = 'company_terminated';
@@ -328,7 +330,9 @@
       if (/口头|当面|电话/.test(t)) out.termination_form = 'oral';
       else if ((p33 ? /微信|短信|消息|钉钉|企业微信|飞书|工作群/ : /微信|短信|消息/).test(t) && /通知|说/.test(t)) out.termination_form = 'chat';
       else if (/书面|通知书|解除通知/.test(t)) out.termination_form = 'written';
-      if (/没.{0,4}理由|无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t)) out.termination_reason = 'none';
+      // 同属 P31：没提微信、书面，只说「主管说/站长说/厂里说…不用来了」的，按口头
+      else if (p31 && /(主管|经理|老板|领导|站长|店长|组长|厂里|公司|HR|hr|人事)[^，。]{0,4}(说|讲|告诉我|通知我)/.test(t)) out.termination_form = 'oral';
+      if (/没.{0,4}理由|无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t) || (p31 && /什么理由[也都]?没|任何理由/.test(t))) out.termination_reason = 'none';
       else if (/违纪|违反.*制度/.test(t)) out.termination_reason = 'misconduct';
       else if (/不胜任|业绩不达标/.test(t) || (p25 && /不能胜任/.test(t))) out.termination_reason = 'incompetence';
       else if (/裁员|经营困难/.test(t)) out.termination_reason = 'layoff';
