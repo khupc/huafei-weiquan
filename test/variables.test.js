@@ -188,3 +188,17 @@ test('P31 前天、上周、入职半年', () => {
   assert.strictEqual(k('前天被辞退了，2025年1月入职').end_date, '2026-12-07');
   assert.strictEqual(k('入职半年，被辞退').start_date, '2026-06-09');
 });
+
+test('P33 解除通知书、离职申请、人事岗位、钉钉通知、劳动关系材料', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司给我发了解除劳动合同通知书').separation, 'company_terminated');
+  assert.strictEqual(k('公司让我签离职协议我没签').signed_exit_doc, 'no');
+  assert.strictEqual(k('我签了离职申请，写的个人原因').signed_exit_doc, 'yes');
+  assert.strictEqual(k('我是公司的人事，负责签合同').hr_role, 'yes');
+  assert.strictEqual(k('2024年3月入职，在钉钉上通知我不用来了').termination_form, 'chat');
+  assert.strictEqual(k('工资是公司账户转的').labor_proof, 'payroll');
+  assert.strictEqual(k('有工牌和打卡记录').labor_proof, 'badge');
+  assert.strictEqual(k('没有工牌，也没打卡').labor_proof, undefined);
+  assert.strictEqual(k('工资是老板微信转的').labor_proof, undefined);
+});

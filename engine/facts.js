@@ -313,11 +313,19 @@
     const p25 = !(root.LA && root.LA.flags) || root.LA.flags.on('P25');
     if (p25 && !out.separation && /(公司|单位|老板|领导)[^。]{0,40}(解除|解聘|开除)|解除通知|发了?解除|通知解除/.test(t) && !/(?<!通知|告诉|让|叫|跟|说)我[^，。]{0,16}解除/.test(t)) out.separation = 'company_terminated';
     if (p25 && !out.separation && /我[^。]{0,16}为由[^。]{0,4}解除/.test(t)) out.separation = 'resigned';   // 「我以公司欠薪为由解除」是劳动者解除
+    // 变量 P33：其他常见说法（解除通知书、离职申请签没签、人事岗位、钉钉通知、工牌打卡这类材料）
+    const p33 = !(root.LA && root.LA.flags) || root.LA.flags.on('P33');
+    if (p33 && !out.separation && /(公司|单位|老板|领导|HR|hr|人事)[^。]{0,10}(发|给)[^。]{0,6}解除[^。]{0,6}通知/.test(t)) out.separation = 'company_terminated';
+    if (p33 && !out.signed_exit_doc) {
+      if (/(让|要|叫|逼)我?签[^，。]{0,6}(离职|协议|申请)[^。]{0,6}(我)?(没签|不签|没有签|拒绝)/.test(t)) out.signed_exit_doc = 'no';
+      else if (/我?签了[^，。]{0,4}(离职申请|离职协议|解除协议|协商解除|离职单|辞职信)/.test(t)) out.signed_exit_doc = 'yes';
+    }
+    if (p33 && /我是[^，。]{0,6}(人事|HR|hr|人力)|我(负责|管)[^，。]{0,6}(签合同|劳动合同|人事|招聘)/.test(t)) out.hr_role = 'yes';
     if (out.separation === 'company_terminated') {
       if (p25 && /没有?提前\s*(30|三十)\s*天|没提前\s*(30|三十)\s*天/.test(t)) out.notice_30days = 'no';
       else if (p25 && /提前\s*(30|三十)\s*天[^，。]{0,6}(书面)?通知/.test(t)) out.notice_30days = 'yes';
       if (/口头|当面|电话/.test(t)) out.termination_form = 'oral';
-      else if (/微信|短信|消息/.test(t) && /通知|说/.test(t)) out.termination_form = 'chat';
+      else if ((p33 ? /微信|短信|消息|钉钉|企业微信|飞书|工作群/ : /微信|短信|消息/).test(t) && /通知|说/.test(t)) out.termination_form = 'chat';
       else if (/书面|通知书|解除通知/.test(t)) out.termination_form = 'written';
       if (/没.{0,4}理由|无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t)) out.termination_reason = 'none';
       else if (/违纪|违反.*制度/.test(t)) out.termination_reason = 'misconduct';
@@ -386,6 +394,10 @@
     // 社保：说没交才算一个问题；说交了的，是证明劳动关系的材料
     if (/(没|没有|未|不|少|断)(给我)?(交|缴|买)(过)?(社保|五险)|(社保|五险)[^，。]{0,4}(没|没有|未|不)(交|缴|买)|没有?(社保|五险)/.test(t)) issues.push('social_insurance');
     else if (/(有|交了|缴了|交过|买了)(社保|五险)|(有|给|帮)(我)?(交|缴|买)(了)?(社保|五险)|(社保|五险)[^，。]{0,3}(有交|交了|有缴|一直交)/.test(t)) out.labor_proof = 'social';
+    // 同属 P33：没提社保时，按工资流水 > 工牌考勤 > 只有工作群的顺序认能证明劳动关系的材料
+    else if (p33 && /公司(账户|账号|对公)?[^，。]{0,4}(转|发|打)[^，。]{0,4}工资|工资[^，。]{0,3}公司(账户|账号|对公)[^，。]{0,4}(转|发|打)|银行代发|工资流水|工资条/.test(t) && !/没有?[^，。]{0,4}(工资流水|工资条)/.test(t)) out.labor_proof = 'payroll';
+    else if (p33 && /工牌|工作证|考勤|打卡/.test(t) && !/没有?[^，。]{0,4}(工牌|工作证|考勤|打卡)/.test(t)) out.labor_proof = 'badge';
+    else if (p33 && /只有[^，。]{0,6}(工作群|群聊|聊天)/.test(t)) out.labor_proof = 'chat';
     if (/受伤|工伤|摔伤|砸伤|骨折|职业病/.test(t)) issues.push('work_injury');
     if (/外卖|骑手|网约车|跑腿|平台派单|平台接单|外包/.test(t)) issues.push('platform_work');
     if (/劳务派遣|派遣/.test(t)) issues.push('dispatch');
