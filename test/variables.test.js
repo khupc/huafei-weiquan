@@ -1160,3 +1160,8 @@ test('P31/P33 第 222 轮：欠薪总数不当底薪加提成的合计；「从�
   assert.strictEqual(k('公司从来不给开工资条，都是老板微信转账，现在把我辞退了').labor_proof, undefined);
   assert.strictEqual(k('底薪4500，提成每月两千左右，一共六千五').monthly_wage, 6500);
 });
+
+test('P31 第 223 轮：「合同到现在也没签」认没签', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('补偿一分没有，合同到现在也没签', '2026-12-09').signed_contract, 'no');
+});
