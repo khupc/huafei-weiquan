@@ -979,3 +979,13 @@ test('P31/P32/P37 第 201 轮：签了自愿放弃社保仍算没交社保；每
   assert.strictEqual(k('每月300餐补').monthly_wage, undefined);
   assert.strictEqual(k('月薪6000，每月交通补贴200').monthly_wage, 6000);
 });
+
+test('P25/P31 第 202 轮：「公司…与我解除劳动合同」、昨天/前天、偷公司东西', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const f = k('本人2018年进入某汽车零部件厂，月工资约6800元，今年11月30日公司以严重违反规章制度为由与我解除劳动合同');
+  assert.strictEqual(f.separation, 'company_terminated'); assert.strictEqual(f.end_date, '2026-11-30'); assert.strictEqual(f.termination_reason, 'misconduct');
+  assert.strictEqual(k('昨天领导微信说我不用来了').end_date, '2026-12-08');
+  assert.strictEqual(k('前天被开了').end_date, '2026-12-07');
+  assert.strictEqual(k('老板说我偷公司东西把我开了').termination_reason, 'misconduct');
+});

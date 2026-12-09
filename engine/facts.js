@@ -384,7 +384,7 @@
 
     // 变量 P25：关键词版补识别「公司书面通知解除」「以…为由解除合同」「没有提前 30 天」「通知过我签合同我没签」（模型用不了时的兜底）
     const p25 = !(root.LA && root.LA.flags) || root.LA.flags.on('P25');
-    if (p25 && !out.separation && /(公司|单位|老板|领导)[^。]{0,40}(解除|解聘|开除)|解除通知|发了?解除|通知解除/.test(t) && !/(?<!通知|告诉|让|叫|跟|说)我[^，。]{0,16}解除/.test(t) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) && /(领导|主管|经理|老板|同事|朋友)[^，。]{0,2}被(开除|解聘|辞退|解除)/.test(t))) out.separation = 'company_terminated';
+    if (p25 && !out.separation && /(公司|单位|老板|领导)[^。]{0,40}(解除|解聘|开除)|解除通知|发了?解除|通知解除/.test(t) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) ? /(?<!通知|告诉|让|叫|跟|说|与|和|同)我[^，。]{0,16}解除/ : /(?<!通知|告诉|让|叫|跟|说)我[^，。]{0,16}解除/).test(t) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) && /(领导|主管|经理|老板|同事|朋友)[^，。]{0,2}被(开除|解聘|辞退|解除)/.test(t))) out.separation = 'company_terminated';
     if (p25 && !out.separation && /我[^。]{0,16}为由[^。]{0,4}解除/.test(t)) out.separation = 'resigned';
     // 变量 P33：其他常见说法（解除通知书、离职申请签没签、人事岗位、钉钉通知、工牌打卡这类材料）
     const p33 = !(root.LA && root.LA.flags) || root.LA.flags.on('P33');
@@ -408,7 +408,7 @@
       // 同属 P31：没提微信、书面，只说「主管说/站长说/厂里说…不用来了」的，按口头
       else if (p31 && /(主管|经理|老板|领导|站长|店长|组长|厂里|公司|HR|hr|人事|雇主|东家|老板娘)[^，。]{0,4}(说|讲|告诉我|通知我)/.test(t)) out.termination_form = 'oral';
       if ((p31 ? /没[^，。；]{0,4}理由/ : /没.{0,4}理由/).test(t) || /无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t) || (p31 && /什么理由[也都]?没|任何理由/.test(t))) out.termination_reason = 'none';
-      else if (/违纪|违反.*制度/.test(t) || (p31 && /旷工|违规|违反[^，。]{0,4}(规定|纪律|规章)|严重失职|睡岗|打架|偷东西|盗窃|迟到|早退|不服从|泄露|泄密|上班玩手机|上班睡觉|吃回扣|收回扣/.test(t))) out.termination_reason = 'misconduct';
+      else if (/违纪|违反.*制度/.test(t) || (p31 && /旷工|违规|违反[^，。]{0,4}(规定|纪律|规章)|严重失职|睡岗|打架|偷东西|偷[^，。]{0,4}(东西|货|钱)|盗窃|迟到|早退|不服从|泄露|泄密|上班玩手机|上班睡觉|吃回扣|收回扣/.test(t))) out.termination_reason = 'misconduct';
       else if (/不胜任|业绩不达标/.test(t) || (p25 && /不能胜任/.test(t)) || (p31 && /不适合(这个|这份|现在的)?(岗位|工作)|干不好|能力(不行|不足|不够)|末位淘汰|考核不(合格|达标|通过)|绩效(考核)?(不合格|垫底|倒数|最后)|业绩(不好|太差|差)/.test(t))) out.termination_reason = 'incompetence';   // 同属 P31（第 130 轮）：不适合岗位、末位淘汰、考核不合格
       else if (/裁员|经营困难/.test(t) || (p31 && /layoff|lay off|效益不好|经营不善|亏损|部门撤销|岗位撤销|撤岗|业务收缩|降本增效|订单少|没(有)?订单|没活(干)?了|岗位[^，。]{0,2}合并|岗位[^，。]{0,2}取消|把我们[都全]?裁了/.test(t))) out.termination_reason = 'layoff';
       // 同属 P31：试用期「不符合录用条件」是公司给的理由（是否成立要公司举证），按「给了别的理由」
@@ -482,7 +482,7 @@
     if (p31) t = t.replace(/(^|[^\d])(\d{2})年(\d{1,2})月/g, (m, pre, yy, mo) => +yy <= yNow % 100 + 1 ? `${pre}20${yy}年${mo}月` : m);
     // 同属 P31：「11月30日辞职」没说年份，按今年；比今天晚就按去年
     if (p31) t = t.replace(/(^|[^\d年.\/\-])(\d{1,2})月(\d{1,2})[日号](?![^，。]{0,2}发(?!了|出|来))/g, (m, pre, mo, d, off, all) => { const iso0 = `${yNow}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`, td = (today || new Date().toISOString()).slice(0, 10); const soon = iso0 > td && (Date.parse(iso0) - Date.parse(td)) / 864e5 <= 62 && /^[^，。]{0,4}(解除|终止|离职|到期|生效|走人|最后一天)/.test(all.slice(off + m.length)) && /通知|说|要|将|定/.test(all.slice(Math.max(0, off - 12), off)); const y = iso0 > td && !soon ? yNow - 1 : yNow; return `${pre}${y}年${mo}月${d}日`; });   // 第 193 轮：「11月20日发了书面通知说12月20日解除」后一个是今年即将到来的日子，不往前推一年
-    const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31)) && (!p31 || !m[3] || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() === +m[3])).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10), before: t.slice(Math.max(0, m.index - 10), m.index) }));
+    const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31)) && (!p31 || !m[3] || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() === +m[3])).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10), before: t.slice(Math.max(0, m.index - 10), m.index), at: m.index + m[0].length }));
     // 同属 P31：「2023年5月到2025年11月在公司上班」——区间的前一个是入职，原来「上班」挨着后一个，被认成入职，前后颠倒
     const rangeHit = p31 && found.find((x, i) => i + 1 < found.length && /^[月日号]?\s*(到|至|—|－|~|～)\s*\d/.test(x.after));
     const startHit = rangeHit || found.find(x => (p31 ? /^[^，。；;]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位)|进去的?|进来的?)/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after) && !(p31 && /^[月日号]?[^，。；;]{0,2}(被|辞退|开除|离职|解除|把我|别来|不用来|辞职|裁)/.test(x.after)));   // 第 159 轮：「11月20日被开了入职三个月后才补签」的日期是离职
@@ -511,7 +511,7 @@
     // 同属 P31：只有一个日期、且同一句里说的是辞退/离职（「被辞退那天是11月21号」），算离职日期
     const LEAVE = /辞退|开除|离职|最后一天|解除|别来|不用来|走的|辞职|被开|裁员|被裁|把我开了|把我辞了/;
     if (p31 && !out.end_date && !out.start_date && cands.length === 1 && !startHit && out.separation && out.separation !== 'still_employed') {
-      const x = cands[0], near = x.before.split(/[，。,；;]/).pop() + x.after.split(/[，。,；;]/)[0];
+      const x = cands[0], near = x.before.split(/[，。,；;]/).pop() + (p31 && x.at != null ? t.slice(x.at, x.at + 30) : x.after).split(/[，。,；;]/)[0];   // 第 202 轮：「11月30日公司以严重违反规章制度为由与我解除劳动合同」解除在 10 个字以外
       if (LEAVE.test(near) && (leaveAfter(x) || !/入职|进(的)?(公司|厂)|开始上班/.test(near))) out.end_date = x.date;   // 第 162 轮：日期后面紧跟「被开了」就是离职日，后面再说「入职三个月后才补签」不影响
     }
 
@@ -522,6 +522,9 @@
       if (lmd && lmdN >= 1 && lmdN <= 31) { const base = /上/.test(lmd[0]) ? addMonths(ref, -1) : ref; const [by, bm] = base.split('-').map(Number); const dim = new Date(Date.UTC(by, bm, 0)).getUTCDate(); out.end_date = iso(by, bm, Math.min(lmdN, dim)); }
       else if (p31 && /上个?月(月)?(底|末)/.test(t)) { const [by, bm] = addMonths(ref, -1).split('-').map(Number); out.end_date = iso(by, bm, new Date(Date.UTC(by, bm, 0)).getUTCDate()); }   // 第 188 轮：「上个月月底」
       else if (/上个月|上月/.test(t)) out.end_date = addMonths(ref, -1).slice(0, 8) + '01';
+      else if (p31 && /大前天/.test(t)) out.end_date = addDays(ref, -3);
+      else if (p31 && /前天/.test(t)) out.end_date = addDays(ref, -2);   // 第 202 轮：「昨天」「前天」原来都记成今天
+      else if (p31 && /昨天/.test(t) && !/今天|刚刚/.test(t)) out.end_date = addDays(ref, -1);
       else if (/今天|昨天|这周|本周|刚刚/.test(t)) out.end_date = ref;
       else if (p31 && /大前天/.test(t)) out.end_date = addDays(ref, -3);   // 第 143 轮
       else if (p31 && /上上(周|星期|礼拜)/.test(t)) out.end_date = addDays(ref, -14);
