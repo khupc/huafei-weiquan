@@ -863,3 +863,15 @@ test('P31 第 189 轮：「签了…合同」「没…理由」不跨句号', ()
   assert.strictEqual(k('公司把我辞退了，没给理由').termination_reason, 'none');
   assert.notStrictEqual(k('公司把我辞退了，没给补偿。理由是业绩不达标').termination_reason, 'none');
 });
+
+test('P31/P33/P45 第 190 轮：骑手、派遣、孕期被威胁辞退、63岁保安、病后待岗五段描述', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('我是美团外卖骑手，在广州跑了两年，站长上周说我差评多不让我跑了，账号也被封了，每个月能挣七八千，没签过合同，社保也没有。');
+  assert.strictEqual(a.separation, 'company_terminated'); assert.ok(a.other_issues.includes('social_insurance'));
+  const c = k('我怀孕五个月了，在南京一家贸易公司做会计，2020年入职，月薪七千，上周公司说我经常请假产检，影响工作，让我主动辞职，我没同意，他们就说要辞退我，还没正式通知。');
+  assert.strictEqual(c.separation, undefined);
+  const d = k('我今年63了，在小区当保安，物业公司没给交社保，一个月三千二，干了四年，上个月物业换了，新物业不要我了。');
+  assert.ok(d.other_issues.includes('over_age')); assert.ok(d.other_issues.includes('social_insurance')); assert.strictEqual(d.labor_proof, undefined);
+  assert.strictEqual(k('我去年做了手术，休了两个月病假，回来后公司说我岗位已经有人了，让我先待岗，待岗期间每月只发一千五，现在已经三个月了。我在武汉，月薪原来是六千。').monthly_wage, 6000);
+});
