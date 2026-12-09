@@ -252,7 +252,8 @@
   }
 
   function keywordExtract(text, today) {
-    let t = text.replace(/\s+/g, '');
+    // 第 152 轮：汉字之间的空格、顿号当作分句（「老板说明天别来了 我怀孕了」原来连成一句，后半句被前面的「老板」挡掉）
+    let t = (!(root.LA && root.LA.flags) || root.LA.flags.on('P31') ? String(text).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[！!]+/g, '。').replace(/([\u4e00-\u9fa5])\s+(?=[\u4e00-\u9fa5])/g, '$1，').replace(/(\d)\s+(?=\d)/g, '$1，').replace(/([\dkKwW])\s+(?=[\u4e00-\u9fa5])(?!元|块|万|千|年(?!假)|月(?!薪)|日|号|个|岁|天|多|左右|周)/g, '$1，').replace(/、(?=[^、，。]{4,})/g, '，') : text).replace(/\s+/g, '');
     const origT = t;
     const p31 = !(root.LA && root.LA.flags) || root.LA.flags.on('P31');   // 变量 P31：常见口语说法（被开了、两年半、22年10月、进的公司）；合同到期不续不认，原因见 P16 注释
     const out = {};
