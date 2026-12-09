@@ -117,3 +117,14 @@ test('P27 区县名认城市，会撞名的不收', () => {
   assert.doesNotMatch(F.cityText('在阿里上班'), /阿里/);
   assert.match(F.cityText('西藏阿里地区'), /阿里/);
 });
+
+test('P28 怕被辞退、同事被辞退、假设和否定都不算已被辞退', () => {
+  const F = require('../engine/facts.js');
+  const sep = t => F.keywordExtract(t, '2026-12-09').separation;
+  assert.strictEqual(sep('公司欠我两个月工资，我怕被辞退，还在职'), 'still_employed');
+  assert.strictEqual(sep('我同事被辞退了，我还在上班'), 'still_employed');
+  assert.strictEqual(sep('如果公司辞退我能拿多少'), undefined);
+  assert.strictEqual(sep('公司没有辞退我，是我自己辞职的'), 'resigned');
+  assert.strictEqual(sep('他们没说原因就把我辞退了'), 'company_terminated');
+  assert.strictEqual(sep('上个月被口头通知明天别来了，没给理由'), 'company_terminated');
+});

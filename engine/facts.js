@@ -265,10 +265,15 @@
       if (mm) { const n = { 半: 0.5, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; out.company_offer_months = (n[mm[1]] || parseFloat(mm[1])) + (/个半月/.test(mm[0]) ? 0.5 : 0); break; }
     }
 
-    if (/辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/.test(t)) out.separation = 'company_terminated';
+    // 变量 P28：「怕被辞退」「如果公司辞退我」「同事被辞退」「没有辞退我」不算被辞退：只看前面没有否定、假设、第三人的那一处
+    const TERM = /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
+    const realTerm = s => !(root.LA && root.LA.flags) || root.LA.flags.on('P28')
+      ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !/(没有?|不|未|还没)被?$/.test(pre); })
+      : TERM.test(s);
+    if (realTerm(t)) out.separation = 'company_terminated';
     else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职|为由辞职|提出辞职/.test(t)) out.separation = 'resigned';
     else if (/协商离职|协商一致/.test(t)) out.separation = 'mutual';
-    else if (/还在职|仍在职|现在还在/.test(t)) out.separation = 'still_employed';
+    else if (/还在职|仍在职|现在还在/.test(t) || ((!(root.LA && root.LA.flags) || root.LA.flags.on('P28')) && /我?(还|仍然?|依然)在(上班|干|做|公司)/.test(t))) out.separation = 'still_employed';
 
     // 变量 P16：关键词版补识别协商解除、已签离职协议（正式环境由模型抽取，这里是模型用不了时的兜底）
     // 合同到期不续没加：rules.js 把这种情形排除了经济补偿，和劳动合同法第 46 条第 5 项不一致，留给律师定
