@@ -1286,3 +1286,15 @@ test('P31/P32 第 235 轮：欠薪月份列表不当入职日、书面提出解�
   assert.strictEqual(k('老板说用不了这么多人，把我们十几个人都辞了').separation, 'company_terminated');
   assert.strictEqual(k('月薪是底薪两千五加提成，提成大概每月三千到五千，公司要求我签降薪协议，底薪降到一千八，我拒绝了').monthly_wage, 5500);
 });
+
+test('P31/P49/P30 第 236 轮：一天八个小时的兼职按全日制、不需要兼职了、要我赔不是开价、扣着工资、提前回家、岗位取消给N+1今天就走', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('我在咖啡店做店员，兼职的，一周上五天，一天八个小时，时薪二十五，干了一年，店长说不需要兼职了');
+  assert.strictEqual(a.separation, 'company_terminated'); assert.ok(!(a.other_issues || []).includes('part_time'));
+  const b = k('月薪七千五，公司说我开车撞了货要我赔一万，我没同意就把我开了，还扣着两个月工资');
+  assert.strictEqual(b.company_offer, undefined); assert.strictEqual(b.wages_owed, 'yes');
+  assert.strictEqual(k('厂里说我快到退休年龄了让我提前回家').separation, 'company_terminated');
+  assert.strictEqual(k('月薪八千，人事说公司架构调整我的岗位取消了，给我N+1，今天就走').separation, 'company_terminated');
+  assert.strictEqual(k('现在公司说要裁员给N').separation, undefined);
+});
