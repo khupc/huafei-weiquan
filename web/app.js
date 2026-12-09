@@ -77,6 +77,13 @@
     const city = findCity(text);
     if (city) kw.city = city;
     if (currentSlot && !kw[currentSlot.key]) Object.assign(kw, directAnswer(currentSlot, text));
+    // 变量 P34（第 131 轮）：补签合同答「入职三个月后才签的」「半年后」，按已知的入职日往后推，不再追问具体日期
+    if ((!window.LA.flags || window.LA.flags.on('P34')) && facts && facts.start_date && !kw.contract_signed_date && ((currentSlot && currentSlot.key === 'contract_signed_date') || (kw.signed_contract || facts.signed_contract) === 'later')) {
+      const lm = text.match(/(半|\d+|十[一二]?|[一二两三四五六七八九十])\s*(?:个)?(月|年)(半)?(?:后|以后|之后|才)/);
+      const n = lm && (lm[1] === '半' ? 0.5 : +lm[1] || { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12 }[lm[1]]);
+      const mo = n && Math.round(lm[2] === '年' ? n * 12 + (lm[3] ? 6 : 0) : n);
+      if (mo >= 1 && mo <= 120) kw.contract_signed_date = F.addMonths(facts.start_date, mo);
+    }
     offerFromMonths(kw, facts);
     const has = o => { const i = text.indexOf(o); return i >= 0 && !/[没未无不]/.test(text.slice(Math.max(0, i - 4), i)); };
     const evidence = (evidenceOptions || []).filter(o => has(o) || (o === '通话录音' && /录音/.test(text)) || (o === '辞退聊天记录' && /聊天|截图/.test(text) && /辞|别来/.test(text)));
@@ -139,7 +146,8 @@
     const lw = s.match(/(?:上周|上星期|上礼拜)([一二三四五六日天1-7])/);   // 第 127 轮：「上周五」按日历算
     if (lw) { const i = '一二三四五六日天1234567'.indexOf(lw[1]); const x = i <= 6 ? i : i === 7 ? 6 : i - 8; const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 + x); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
     s = s.replace(/(\d{1,2}|十[一二]|[一二三四五六七八九十])月(底|末|初|中)(?!旬)/g, (m, mo, w) => { const n = +mo || cn[mo]; return n >= 1 && n <= 12 ? `${n}月${w === '初' ? 1 : w === '中' ? 15 : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][n - 1]}日` : m; })
-      .replace(/(上半年|年初)/g, '1月').replace(/下半年/g, '7月').replace(/(年底|年末)/g, '12月');
+      .replace(/(上半年|年初)/g, '1月').replace(/下半年/g, '7月').replace(/(年底|年末)/g, '12月')
+      .replace(/(国庆节?|十一假期)/g, '10月1日').replace(/(双十一|双11)/g, '11月11日').replace(/元旦/g, '1月1日').replace(/(五一|劳动节)/g, '5月1日');   // 「前年国庆后」
     let t = s.replace(/\s+/g, '').replace(/年的/g, '年').replace(/(十[一二]|[一二三四五六七八九十])月/g, (m, c) => cn[c] + '月').replace(/月份/g, '月');   // 「23年的12月」
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/, (m, w, mo) => `${y - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
     t = t.replace(/^(\d{2})年/, (m, yy) => +yy <= y % 100 + 1 ? `20${yy}年` : m);
