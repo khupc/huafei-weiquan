@@ -253,6 +253,7 @@
 
   function keywordExtract(text, today) {
     let t = text.replace(/\s+/g, '');
+    const origT = t;
     const p31 = !(root.LA && root.LA.flags) || root.LA.flags.on('P31');   // 变量 P31：常见口语说法（被开了、两年半、22年10月、进的公司）；合同到期不续不认，原因见 P16 注释
     const out = {};
     const issues = [];
@@ -414,6 +415,8 @@
     // 入职日期：紧挨着「入职、开始上班」的日期，没有就取第一个；补签日期：紧挨着「补签」的；离职日期：剩下的最后一个
     // 「去年3月」「今年2月」换成具体年份再找日期
     const yNow = +(today || new Date().toISOString()).slice(0, 4);
+    // 同属 P31：「七月份」「3月份」「23年的3月」先规整成「7月」「3月」「23年3月」
+    if (p31) t = t.replace(/(年)的(?=[\d一二三四五六七八九十]{1,3}月)/g, '$1').replace(/([一二三四五六七八九十]{1,3})月份?/g, (m, c) => { const n = cnNum(c); return n >= 1 && n <= 12 ? `${n}月` : m; }).replace(/(\d{1,2})月份/g, '$1月');
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/g, (m, w, mo) => `${yNow - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
     if (p31) t = t.replace(/(^|[^\d])(\d{2})年(\d{1,2})月/g, (m, pre, yy, mo) => +yy <= yNow % 100 + 1 ? `${pre}20${yy}年${mo}月` : m);
     // 同属 P31：「11月30日辞职」没说年份，按今年；比今天晚就按去年
@@ -442,6 +445,8 @@
     }
     const rest = found.filter(x => x !== startD && x !== signHit && !signLike(x) && !/^[^，。]{0,2}(工资|的工资)/.test(x.after));
     if (startD && rest.length) out.end_date = rest[rest.length - 1].date;
+    // 同属 P31：「12月1号开始上班，干到今年5月20号」——没说年份的入职日按今年算出来晚于离职日，往前推一年
+    if (p31 && out.start_date && out.end_date && out.start_date > out.end_date && startD && !/\d{4}年$/.test(startD.before) && !new RegExp(out.start_date.slice(0, 4) + '年' + (+out.start_date.slice(5, 7)) + '月').test(origT)) out.start_date = (+out.start_date.slice(0, 4) - 1) + out.start_date.slice(4);
     // 同属 P31：只有一个日期、且同一句里说的是辞退/离职（「被辞退那天是11月21号」），算离职日期
     const LEAVE = /辞退|开除|离职|最后一天|解除|别来|不用来|走的|辞职|被开|裁员|被裁|把我开了|把我辞了/;
     if (p31 && !out.end_date && !out.start_date && cands.length === 1 && !startHit && out.separation && out.separation !== 'still_employed') {
