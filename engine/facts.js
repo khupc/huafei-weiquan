@@ -268,7 +268,7 @@
       const pre = t.match(/税前[^\d，。]{0,4}(\d+(?:\.\d+)?)(万|千|k|K)?/);
       const sum = /底薪|基本工资/.test(t) && /提成|绩效|奖金|补贴|加班/.test(t) && t.match(/(?:加起来|合计|总共|一共|平均|大概|大约|差不多|到手)[^\d，。一二两三四五六七八九十]{0,6}(?:(\d+(?:\.\d+)?)(万|千|k|K)?|([一二两三四五六七八九十])(千|万)([一二三四五六七八九])?)/);
       const yr = t.match(/年薪[^\d，。]{0,4}(\d+(?:\.\d+)?)(万|w|W)?/);
-      if (pre) out.monthly_wage = num(pre);
+      if (pre && num(pre) > 0) out.monthly_wage = num(pre);
       else if (sum && num(sum) > (out.monthly_wage || 0)) out.monthly_wage = num(sum);
       else if (!out.monthly_wage && yr && num(yr) >= 12000) out.monthly_wage = Math.round(num(yr) / 12);
     }
@@ -364,7 +364,7 @@
     if (p31) t = t.replace(/(^|[^\d])(\d{2})年(\d{1,2})月/g, (m, pre, yy, mo) => +yy <= yNow % 100 + 1 ? `${pre}20${yy}年${mo}月` : m);
     // 同属 P31：「11月30日辞职」没说年份，按今年；比今天晚就按去年
     if (p31) t = t.replace(/(^|[^\d年.\/\-])(\d{1,2})月(\d{1,2})[日号](?![^，。]{0,2}发)/g, (m, pre, mo, d) => { const y = `${yNow}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` > (today || new Date().toISOString()).slice(0, 10) ? yNow - 1 : yNow; return `${pre}${y}年${mo}月${d}日`; });
-    const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31))).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10), before: t.slice(Math.max(0, m.index - 10), m.index) }));
+    const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31)) && (!p31 || !m[3] || new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() === +m[3])).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10), before: t.slice(Math.max(0, m.index - 10), m.index) }));
     const startHit = found.find(x => (p31 ? /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after));
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
     const startD = startHit || (found.length ? found[0] : null);

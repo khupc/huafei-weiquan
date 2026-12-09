@@ -154,6 +154,7 @@
   function parseDate(s) {
     const m = s.match(/(\d{4})\s*[年\-./]\s*(\d{1,2})(?:\s*[月\-./]\s*(\d{1,2}))?/);
     if (!m || +m[2] < 1 || +m[2] > 12 || (m[3] && (+m[3] < 1 || +m[3] > 31))) return null;   // 模型或用户给出 13 月、32 日这类日期时不收
+    if (m[3] && (!window.LA.flags || window.LA.flags.on('P34')) && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() !== +m[3]) return null;   // P34：2 月 30 日这类不存在的日期不收
     const p = n => String(n).padStart(2, '0');
     return `${m[1]}-${p(m[2])}-${p(m[3] || 1)}`;
   }
