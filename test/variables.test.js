@@ -397,3 +397,9 @@ test('P47 本人生病住院出医疗期提醒；家人住院、工伤不算', (
   assert.ok(!iss('在工地摔伤骨折住院').includes('medical_leave'));
   assert.match(A.codeRisks({ facts: { other_issues: ['medical_leave'] } })[0].text, /3 到 24 个月/);
 });
+
+test('P48 因公司没交社保辞职按被迫辞职 N', () => {
+  const E = require('../engine/engine.js');
+  assert.strictEqual(E.severance({ separation: 'resigned', other_issues: ['social_insurance'] }).type, 'N');
+  assert.strictEqual(E.severance({ separation: 'resigned' }).type, '0');
+});

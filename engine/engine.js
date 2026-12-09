@@ -277,6 +277,8 @@
     }
     if (f.separation === 'resigned') {
       if (f.wages_owed === 'yes') return { type: 'N', why: '公司欠薪时你辞职属于被迫辞职，可以要 N（辞职通知要写明理由）' };
+      // 变量 P48：公司没依法交社保时辞职，也属于被迫辞职（劳动合同法第 38 条第 1 款第 3 项、第 46 条第 1 项）
+      if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P48')) && (f.other_issues || []).includes('social_insurance')) return { type: 'N', why: '公司没依法给你交社保，你因此辞职属于被迫辞职，可以要 N（辞职通知要写明这个理由）；只是少交、按低基数交的，各地是否支持不一样' };
       return { type: '0', why: '主动辞职一般没有经济补偿' };
     }
     return { type: null, why: '' };
