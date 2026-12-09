@@ -1318,3 +1318,8 @@ test('P31/P38 第 238 轮：钉钉账号停了、工资也不发了、入职3个
   assert.ok(!(k('公司给我两个选择，要么转岗到外包，要么拿N+1走人').other_issues || []).includes('platform_work'));
   assert.ok(k('我是银行外包的客服').other_issues.includes('platform_work'));
 });
+
+test('P38 第 239 轮：「老板把我开了，还欠我钱」认欠薪', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('老板把我开了，还欠我钱', '2026-12-09').wages_owed, 'yes');
+});
