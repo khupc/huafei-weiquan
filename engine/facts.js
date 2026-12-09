@@ -384,6 +384,13 @@
     const startD = startHit || (found.length ? found[0] : null);
     if (startD && (startHit || /入职/.test(t) || found.length >= 2)) out.start_date = startD.date;
     if (signHit && signHit !== startD) out.contract_signed_date = signHit.date;
+    // 同属 P33：「6月1日书面通知我，7月1日解除合同」——通知日到解除日满 30 天算提前 30 天书面通知，不满算没有
+    if (p33 && !out.notice_30days && out.separation === 'company_terminated') {
+      const nHit = found.find(x => /^[^，。]{0,3}书面通知/.test(x.after) || (/书面/.test(x.before.split(/[，。]/).pop()) && /^[^，。]{0,3}通知/.test(x.after)));
+      const eHit = nHit && found.find(x => x.date > nHit.date && /^[^，。]{0,3}(解除|离职|正式离职|最后一天)/.test(x.after));
+      if (eHit) out.notice_30days = (Date.parse(eHit.date) - Date.parse(nHit.date)) / 864e5 >= 30 ? 'yes' : 'no';
+      if (nHit && !startHit && out.start_date === nHit.date) delete out.start_date;   // 通知日不是入职日
+    }
     const rest = found.filter(x => x !== startD && x !== signHit && !/^[^，。]{0,2}(工资|的工资)/.test(x.after));
     if (startD && rest.length) out.end_date = rest[rest.length - 1].date;
     // 同属 P31：只有一个日期、且同一句里说的是辞退/离职（「被辞退那天是11月21号」），算离职日期

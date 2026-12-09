@@ -251,3 +251,11 @@ test('P38 按月说的欠薪相加', () => {
   assert.deepStrictEqual([b.wages_owed, b.wages_owed_amount], ['yes', 6000]);
   assert.strictEqual(k('公司欠了3个月工资，每月7000').wages_owed_per_month, 7000);
 });
+
+test('P33 书面通知日到解除日满 30 天', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('2022年7月1日入职。公司说我不能胜任工作，2025年6月1日书面通知我，2025年7月1日解除合同。').notice_30days, 'yes');
+  const b = k('公司说我不胜任，2025年6月20日书面通知我，2025年7月1日解除合同');
+  assert.deepStrictEqual([b.notice_30days, b.start_date, b.end_date], ['no', undefined, '2025-07-01']);
+});
