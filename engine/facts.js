@@ -265,7 +265,7 @@
       '月薪|工资|月工资|每月|一个月';
     const wageAll = [...tw.matchAll(new RegExp(`(?:${WK})[^\\d一二两三四五六七八九十万千]{0,4}(\\d+(?:\\.\\d+)?)(万|千|k|K${p32 ? '|w|W' : ''})?${p32 ? '(\\d)?' : ''}`, 'g'))];
     // 同属 P32（第 140 轮组合测试）：「欠我两个月工资，2023年5月入职」的 2023 是年份、「工资，22年10月」的 22 也不是，跳过接着找；关掉 P32 时仍取第一个
-    const wage = !p32 ? wageAll[0] : wageAll.find(m => !/^\s*(年|岁|个?月|天|号|日|点)/.test(tw.slice(m.index + m[0].length)) && !(parseFloat(m[1]) < 100 && !m[2])) || wageAll[0];   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
+    const wage = !p32 ? wageAll[0] : wageAll.find(m => !/^\s*(年|岁|个?月|天|号|日|点)/.test(tw.slice(m.index + m[0].length)) && !(parseFloat(m[1]) < 100 && !m[2])) || null;   /* 都不像月薪时交给下面的中文金额识别 */   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
     if (wage) {
       let v = parseFloat(wage[1]);
       if (wage[2] === '万' || /w/i.test(wage[2] || '')) v = v * 10000 + (wage[3] ? +wage[3] * 1000 : 0); else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;   // 同属 P32：「1w2」「1.2w」
