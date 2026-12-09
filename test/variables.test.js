@@ -1083,3 +1083,10 @@ test('P31 第 213 轮：「下个月离职」是还在职；「让我下个月�
   assert.strictEqual(k('年假一天都没让休，月薪九千，下个月离职').separation, 'still_employed');
   assert.strictEqual(k('公司让我下个月走').separation, 'company_terminated');
 });
+
+test('P31 第 214 轮：「说我顶撞领导」「跟客人吵架」是公司给的违纪理由', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('老板说我顶撞领导，把我开了').termination_reason, 'misconduct');
+  assert.strictEqual(k('说我跟客人吵架了，把我辞退了').termination_reason, 'misconduct');
+});
