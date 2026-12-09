@@ -529,3 +529,10 @@ test('P31 「公司只肯给我一万」「老板说最多给两个月」是开�
   assert.strictEqual(F.keywordExtract('老板说最多给两个月，再多没有', '2026-12-09').company_offer_months, 2);
   assert.strictEqual(F.keywordExtract('老板只给发了3000工资', '2026-12-09').company_offer, undefined);
 });
+
+test('P33 交了公积金能证明劳动关系；什么证据都没有记成没有材料；补偿什么都没有不算', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司给我交了公积金', '2026-12-09').labor_proof, 'social');
+  assert.strictEqual(F.keywordExtract('什么证据都没有', '2026-12-09').labor_proof, 'none');
+  assert.strictEqual(F.keywordExtract('补偿什么都没有', '2026-12-09').labor_proof, undefined);
+});
