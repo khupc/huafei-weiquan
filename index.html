@@ -664,12 +664,13 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         </section>
       </details>
       <!-- 求助摘要：带去法律援助、工会、律师，不用重讲 -->
-      <section class="card stack" id="help">
-        <h2>想找人帮你看看？</h2>
+      <component :is="flag('P44') ? 'details' : 'section'" class="card stack" id="help">
+        <summary v-if="flag('P44')"><b>想找人帮你看看？</b> <span class="sub">法律援助、工会、律师，带一页摘要去</span></summary>
+        <h2 v-else>想找人帮你看看？</h2>
         <p class="sub">把事实、请求、金额、证据整理成一页，带去咨询时不用从头讲。不含身份证号、手机号和住址。</p>
         <ul class="stack" style="margin:0;padding-left:1.2em"><li v-for="t in HELP_CHANNELS" :key="t" class="sub">{{ t }}</li></ul>
         <div class="row"><button id="help-save" class="btn grow" @click="saveHelp">下载案情摘要（Word）</button><button id="help-copy" class="btn ghost" @click="copyHelp">复制文字</button></div>
-      </section>
+      </component>
       <p class="sub promise">有依据：每笔金额都列出公式和规则版本。可撤回：记录随时能删。不越界：不预测输赢，不代替律师和仲裁委。</p>
       <button class="btn block" @click="go('P5')">去准备提交材料 →</button>
     </template>
