@@ -1377,3 +1377,16 @@ test('P31 第 245 轮：拖欠半年受不了自己走了认辞职、一个月�
   assert.strictEqual(k('老板说店里生意不好，让我放假一个月，结果一个月后说不用回来了').separation, 'company_terminated');
   assert.strictEqual(k('没底薪，靠带团提成，旺季一个月一万多，淡季没收入，一年下来大概八万').monthly_wage, 6667);
 });
+
+test('P30/P31 第 246 轮：HR 约谈让我签 N+1 走、公司裁员给了 N、开头写在职、权限被关、新老板不要我', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('被hr约谈了 让我签n+1走 我月薪1w2 干了3年半 还没签');
+  assert.strictEqual(a.company_offer_n_plus, 1); assert.strictEqual(a.separation, undefined);
+  const b = k('公司裁员 给了n 但是没算年终奖');
+  assert.strictEqual(b.separation, 'company_terminated'); assert.strictEqual(b.termination_reason, 'layoff');
+  assert.strictEqual(k('在职 公司三个月没发工资了 每月八千').separation, 'still_employed');
+  assert.strictEqual(k('我在职期间公司没交社保').separation, undefined);
+  assert.strictEqual(k('公司说我绩效C要PIP 我拒绝签 第二天就把我系统权限关了').separation, 'company_terminated');
+  assert.strictEqual(k('加盟商把站点转让了 新老板不要我').separation, 'company_terminated');
+});
