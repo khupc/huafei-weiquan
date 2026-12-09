@@ -428,3 +428,8 @@ test('P38/P31 中文数字欠薪总数、旷工按违纪', () => {
   assert.strictEqual(F.keywordExtract('老板拖了我三个月工资没发，一共一万二', '2026-12-09').wages_owed_amount, 12000);
   assert.strictEqual(F.keywordExtract('HR说我旷工三天要开除我', '2026-12-09').termination_reason, 'misconduct');
 });
+
+test('P30 「公司说我不能胜任，给了一个月工资就让我走了」按月数记开价', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司说我不能胜任，给了一个月工资就让我走了', '2026-12-09').company_offer_months, 1);
+});
