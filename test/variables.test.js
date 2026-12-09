@@ -989,3 +989,11 @@ test('P25/P31 第 202 轮：「公司…与我解除劳动合同」、昨天/前
   assert.strictEqual(k('前天被开了').end_date, '2026-12-07');
   assert.strictEqual(k('老板说我偷公司东西把我开了').termination_reason, 'misconduct');
 });
+
+test('P30 第 203 轮：「补偿按N给，但只按基本工资四千算」记下公司用的基数', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const f = k('月薪一万一，公司说补偿按N给，但只按基本工资四千算');
+  assert.strictEqual(f.company_offer_n_plus, 0); assert.strictEqual(f.company_offer_base, 4000);
+  assert.strictEqual(k('公司说给N+1').company_offer_base, undefined);
+});

@@ -351,6 +351,8 @@
       if (xm && !/我(想|要)/.test(xm[0])) { const n = { 半: 0.5, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; out.company_offer_months = (n[xm[1]] || parseFloat(xm[1])) + (xm[2] ? 0.5 : 0); }
     }
     // 同属 P30（第 191 轮）：「要么接受调岗降薪，要么拿N走人」
+    // 同属 P30（第 203 轮）：「补偿按N给，但只按基本工资四千算」——公司用的基数单独记下，代码按这个基数算公司开价，并提示法定基数是离职前 12 个月平均工资（劳动合同法第 47 条）
+    if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && out.company_offer_n_plus != null) { const bm = t.match(/按(?:照)?(?:基本工资|底薪|基础工资|合同工资|最低工资)[^\d，。一二两三四五六七八九十]{0,3}(?:(\d{3,6})|([一二两三四五六七八九][千万][一二三四五六七八九]?))/); const bv = bm && (bm[1] ? +bm[1] : cnMoney(bm[2])); if (bv >= 500) out.company_offer_base = bv; }
     if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && out.company_offer_n_plus == null && out.company_offer == null) { const nz = t.match(/拿[^\dNn，。]{0,2}([23２]?)[Nn](?:\s*[+＋加]\s*(\d|一|二|两|三))?(?![a-zA-Z])[^，。]{0,3}(走人|走|离开|离职)/); if (nz && !/我(想|要)/.test(t.slice(Math.max(0, nz.index - 6), nz.index))) { out.company_offer_n_plus = nz[2] ? ({ 一: 1, 二: 2, 两: 2, 三: 3 }[nz[2]] || +nz[2]) : 0; if (nz[1]) out.company_offer_n_times = +nz[1].replace('２', '2'); } }
     // 同属 P30（第 184 轮）：「公司把我辞退了，赔了我两万块」——金额那半句没写主语，前一句是公司
     if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && out.company_offer == null && out.company_offer_months == null && out.company_offer_n_plus == null) {

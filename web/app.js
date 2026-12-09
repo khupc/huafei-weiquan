@@ -99,9 +99,11 @@
     const k = +f.company_offer_n_plus, start = f.start_date || (facts && facts.start_date), end = f.end_date || (facts && facts.end_date);
     if (f.company_offer_n_plus !== undefined && k >= 0 && k <= 3 && !f.company_offer && wage && start && end && (!window.LA.flags || window.LA.flags.on('P30'))) {
       const N = E.serviceYears(start, end).n, x = [2, 3].includes(+f.company_offer_n_times) ? +f.company_offer_n_times : 1;
-      if (N > 0) { f.company_offer = Math.round((x * N + k) * wage); f.company_offer_note = `公司说的 ${x > 1 ? x : ''}N${k ? '+' + k : ''}：按你的工作年限 N = ${N}，${x * N + k} 个月 × 月工资 ${wage} 元算`; }
+      const base = +f.company_offer_base > 0 && +f.company_offer_base < wage ? +f.company_offer_base : 0;   // 同属 P30（第 203 轮）：公司按基本工资算
+      if (N > 0 && base) { f.company_offer = Math.round((x * N + k) * base); f.company_offer_note = `公司说的 ${x > 1 ? x : ''}N${k ? '+' + k : ''}，但按基本工资 ${base} 元算：${x * N + k} 个月 × ${base} 元。法律规定按离职前 12 个月的平均工资算（劳动合同法第 47 条），奖金、提成、补贴都算在内，按你的月工资 ${wage} 元应是 ${Math.round((x * N + k) * wage)} 元`; }
+      else if (N > 0) { f.company_offer = Math.round((x * N + k) * wage); f.company_offer_note = `公司说的 ${x > 1 ? x : ''}N${k ? '+' + k : ''}：按你的工作年限 N = ${N}，${x * N + k} 个月 × 月工资 ${wage} 元算`; }
     }
-    delete f.company_offer_months; delete f.company_offer_n_plus; delete f.company_offer_n_times;
+    delete f.company_offer_months; delete f.company_offer_n_plus; delete f.company_offer_n_times; delete f.company_offer_base;
     return f;
   }
 
