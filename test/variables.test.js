@@ -1265,3 +1265,14 @@ test('P31/P32/P38 第 233 轮：不要来了、上个礼拜三、工资加加班
   assert.strictEqual(b.wages_owed, 'yes'); assert.strictEqual(b.separation, 'resigned');
   assert.strictEqual(k('一天五百，老板一直拖着没结，一共欠了四万多').wages_owed, 'yes');
 });
+
+test('P31/P30 第 234 轮：给我们发了解除通知、否则解除合同是威胁、不能用了、厂里说不要了、关厂给了每人一万', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('厂里说订单转去越南了，给我们发了解除通知，按N给').separation, 'company_terminated');
+  const b = k('2024年1月入职，月薪3万，今年11月公司通知我绩效不达标，要求我进入绩效改进计划，否则解除合同');
+  assert.strictEqual(b.separation, 'still_employed'); assert.strictEqual(b.end_date, undefined);
+  assert.strictEqual(k('我妈在小区当保洁，干了六年，物业说她超过五十五岁了不能用了').separation, 'company_terminated');
+  assert.strictEqual(k('一个小时20块，干了半年，厂里说不要了，中介也不管').separation, 'company_terminated');
+  assert.strictEqual(k('老板年纪大了说不做了把厂关了，就给了每人一万块').company_offer, 10000);
+});
