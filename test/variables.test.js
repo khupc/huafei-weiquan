@@ -1400,3 +1400,12 @@ test('P30/P38 第 247 轮：按工龄一年补一个月记 N、不去的给 N+3�
   const d = k('底薪四千，提成按套算，去年卖了二十套提成十二万一直没结，我今年8月离职了');
   assert.strictEqual(d.wages_owed, 'yes'); assert.strictEqual(d.wages_owed_amount, 120000);
 });
+
+test('P25/P30/P31 第 248 轮：28号发邮件通知解除算离职日、说按N+1赔、公司说我自动离职算公司解除', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('月薪三万，2022年3月入职，公司11月28号发邮件通知我因组织架构调整解除劳动合同，说按N+1赔');
+  assert.strictEqual(a.end_date, '2026-11-28'); assert.strictEqual(a.company_offer_n_plus, 1);
+  assert.strictEqual(k('每月15号发工资，公司把我开了').end_date, undefined);
+  assert.strictEqual(k('公司让我从司机调去做保洁，工资降到三千，我不干，公司说我自动离职').separation, 'company_terminated');
+});
