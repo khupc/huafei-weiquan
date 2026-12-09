@@ -156,3 +156,15 @@ test('P30 公司说 N+1、2N 只记加几、乘几', () => {
   assert.deepStrictEqual(k('公司说给2N补偿'), [undefined, 0, 2]);
   assert.deepStrictEqual(k('我要求N+1补偿'), [undefined, undefined, undefined]);
 });
+
+test('P31 常见口语说法', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('我22年10月进的公司，今年8月被开了');
+  assert.deepStrictEqual([a.separation, a.start_date, a.end_date], ['company_terminated', '2022-10-01', '2026-08-01']);
+  assert.strictEqual(k('干了两年半，老板让我明天别来了').start_date, '2024-06-09');
+  assert.strictEqual(k('合同到期了公司说不续了').separation, 'contract_expired');
+  assert.strictEqual(k('合同到期我不想续了').separation, undefined);
+  assert.strictEqual(k('被公司优化了').separation, 'company_terminated');
+  assert.strictEqual(k('我被开了个玩笑').separation, undefined);
+});

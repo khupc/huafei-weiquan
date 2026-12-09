@@ -240,6 +240,7 @@
 
   function keywordExtract(text, today) {
     let t = text.replace(/\s+/g, '');
+    const p31 = !(root.LA && root.LA.flags) || root.LA.flags.on('P31');   // 变量 P31：常见口语说法（被开了、两年半、22年10月、进的公司、合同到期没续）
     const out = {};
     const issues = [];
     const N = '(\\d+|[一二两三四五六七八九十半]+)';
@@ -272,13 +273,14 @@
     }
 
     // 变量 P28：「怕被辞退」「如果公司辞退我」「同事被辞退」「没有辞退我」不算被辞退：只看前面没有否定、假设、第三人的那一处
-    const TERM = /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
+    const TERM = p31 ? /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了|被开了(?!个|一个|玩笑|会|药|单)|把我开了|炒鱿鱼|被[^，。]{0,4}优化|把我优化|优化掉/ : /辞退|开除|炒了|别来了|不用来了|解雇|被裁|让我走|劝退|被辞职|赶走|不要我了/;
     const realTerm = s => !(root.LA && root.LA.flags) || root.LA.flags.on('P28')
       ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !/(没有?|不|未|还没)被?$/.test(pre); })
       : TERM.test(s);
     if (realTerm(t)) out.separation = 'company_terminated';
     else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职|为由辞职|提出辞职/.test(t)) out.separation = 'resigned';
     else if (/协商离职|协商一致/.test(t)) out.separation = 'mutual';
+    else if (p31 && /合同[^，。]{0,12}(到期|期满)[^。]{0,12}(没|不|未)(再)?(续|续签)|(到期|期满)[^。]{0,6}不(再)?续/.test(t) && !/我[^，。]{0,4}(不想|不愿|没)续/.test(t)) out.separation = 'contract_expired';
     else if (/还在职|仍在职|现在还在/.test(t) || ((!(root.LA && root.LA.flags) || root.LA.flags.on('P28')) && /我?(还|仍然?|依然)在(上班|干|做|公司)/.test(t))) out.separation = 'still_employed';
 
     // 变量 P16：关键词版补识别协商解除、已签离职协议（正式环境由模型抽取，这里是模型用不了时的兜底）
@@ -334,8 +336,9 @@
     // 「去年3月」「今年2月」换成具体年份再找日期
     const yNow = +(today || new Date().toISOString()).slice(0, 4);
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/g, (m, w, mo) => `${yNow - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
+    if (p31) t = t.replace(/(^|[^\d])(\d{2})年(\d{1,2})月/g, (m, pre, yy, mo) => +yy <= yNow % 100 + 1 ? `${pre}20${yy}年${mo}月` : m);
     const found = [...t.matchAll(/(\d{4})[年\-./](\d{1,2})(?:[月\-./](\d{1,2})日?)?/g)].filter(m => +m[1] >= 1970 && +m[1] <= yNow + 1 && +m[2] >= 1 && +m[2] <= 12 && (!m[3] || (+m[3] >= 1 && +m[3] <= 31))).map(m => ({ date: iso(+m[1], +m[2], m[3] ? +m[3] : 1), after: t.slice(m.index + m[0].length, m.index + m[0].length + 10) }));
-    const startHit = found.find(x => /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/.test(x.after));
+    const startHit = found.find(x => (p31 ? /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的|进的(公司|厂|单位))/ : /^[^，。]{0,4}(入职|开始|进厂|进公司|上班|来的)/).test(x.after));
     const signHit = found.find(x => /^[^，。]{0,6}补签/.test(x.after));
     const startD = startHit || (found.length ? found[0] : null);
     if (startD && (startHit || /入职/.test(t) || found.length >= 2)) out.start_date = startD.date;
@@ -351,7 +354,7 @@
     const dur = t.match(new RegExp(`(?:做了|干了|工作了|上了)${N}年(?:${N}个?月)?`)) || t.match(new RegExp(`(?:做了|干了|工作了)${N}个月`));
     if (dur && !out.start_date) {
       const isYear = dur[0].includes('年');
-      const months = isYear ? Math.round(cnNum(dur[1]) * 12 + (dur[2] ? cnNum(dur[2]) : 0)) : cnNum(dur[1]);
+      const months = isYear ? Math.round(cnNum(dur[1]) * 12 + (dur[2] ? cnNum(dur[2]) : 0) + (p31 && !dur[2] && t.slice(dur.index + dur[0].length).startsWith('半') ? 6 : 0)) : cnNum(dur[1]);
       const end = out.end_date || ref;
       if (!isNaN(months)) out.start_date = addMonths(end, -months);
     }
