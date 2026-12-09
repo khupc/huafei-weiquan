@@ -630,5 +630,5 @@ test('P31/P38 第 136 轮：仍在岗、我没走、准备离职算在职；工�
 test('P37 第 138 轮：离职证明、没签合同、去哪申请三问有现成回答', () => {
   const A = require('../engine/assist.js');
   const ids = A.kb ? A.kb(null).map(e => e.id) : [];
-  for (const id of ['FAQ-cert', 'FAQ-nocontract', 'FAQ-venue']) assert.ok(ids.includes(id), id);
+  for (const id of ['FAQ-cert', 'FAQ-nocontract', 'FAQ-venue', 'FAQ-reject', 'FAQ-absent', 'FAQ-overdue']) assert.ok(ids.includes(id), id);
 });
