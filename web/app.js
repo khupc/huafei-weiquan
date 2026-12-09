@@ -413,6 +413,10 @@
       // ---------- 信息链：所有来源（对话、补正、照片、点选、手改）都写进同一份案件数据，并记下来源 ----------
       const ALL_EVIDENCE = R.EVIDENCE.flatMap(g => g.options);
       const ISSUE_SAY = { over_age: '已过法定退休年龄', pregnancy: '在孕期、产期或哺乳期', medical_leave: '生病或受伤在治疗' };
+      // 变量 P34（第 133 轮）：补充时说了加班、社保、工伤这类新情况，也在补充记录里复述一句（原来没反应，像没听见）
+      const ISSUE_MORE = { overtime: '提到加班', annual_leave: '提到年假', social_insurance: '提到社保', work_injury: '提到工伤', platform_work: '提到平台接单或外包', dispatch: '提到劳务派遣', subcontract: '提到挂靠或包工头' };
+      const sayIssue = x => ISSUE_SAY[x] || (flagOn('P34') && ISSUE_MORE[x]);
+      let newIssues = [];   // 同属 P34：补充记录只复述这次新提到的
       // 同属 P45–P47：用户说「我没怀孕」「不是退休返聘」时，把之前认出的去掉（原来认错了只能清空记录重来）
       const ISSUE_NEG = { over_age: ['P45', /(没|没有|不是|并不是|还没)[^，。]{0,3}(退休|超龄|返聘|到退休年龄|领养老金)/], pregnancy: ['P46', /(没|没有|不是|并没有?)[^，。]{0,3}(怀孕|怀孕的|在孕期|哺乳期|休产假)/], medical_leave: ['P47', /(没|没有|不是)[^，。]{0,3}(生病|住院|病假|做手术)/] };
       function dropIssues(text) {
@@ -429,7 +433,8 @@
           if (k === 'other_issues') {
             const had = st.facts.other_issues || [];
             st.facts.other_issues = [...new Set([...had, ...v])];
-            if (v.some(x => !had.includes(x) && ISSUE_SAY[x])) changed.push('other_issues');   // 变量 P45–P47 认出的身份情形要复述给用户
+            newIssues = v.filter(x => !had.includes(x));
+            if (v.some(x => !had.includes(x) && sayIssue(x))) changed.push('other_issues');   // 变量 P45–P47 认出的身份情形要复述给用户
             continue;
           }
           if (st.facts[k] === v) continue;
@@ -493,7 +498,7 @@
       }, { immediate: true });
 
       function recapOf(keys) {
-        return keys.filter(k => F.SLOTS[k] || F.PARAM_SLOTS[k] || k === 'other_issues').map(k => k === 'other_issues' ? (st.facts.other_issues || []).filter(x => ISSUE_SAY[x]).map(x => ISSUE_SAY[x]).join('；') : `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).filter(Boolean).join('；');
+        return keys.filter(k => F.SLOTS[k] || F.PARAM_SLOTS[k] || k === 'other_issues').map(k => k === 'other_issues' ? (flagOn('P34') ? newIssues : st.facts.other_issues || []).filter(x => sayIssue(x)).map(x => sayIssue(x)).join('；') : `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).filter(Boolean).join('；');
       }
       function display(k, v) {
         if (v == null || v === '') return '未填';
