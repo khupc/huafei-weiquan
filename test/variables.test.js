@@ -422,3 +422,9 @@ test('P30 开价半句没写主语时往前一句找公司（「公司说岗位�
   assert.strictEqual(F.keywordExtract('公司说岗位取消了，给N+1', '2026-12-09').company_offer_n_plus, 1);
   assert.strictEqual(F.keywordExtract('公司要裁员，我想要N+1', '2026-12-09').company_offer_n_plus, undefined);
 });
+
+test('P38/P31 中文数字欠薪总数、旷工按违纪', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('老板拖了我三个月工资没发，一共一万二', '2026-12-09').wages_owed_amount, 12000);
+  assert.strictEqual(F.keywordExtract('HR说我旷工三天要开除我', '2026-12-09').termination_reason, 'misconduct');
+});

@@ -342,7 +342,7 @@
       // 同属 P31：没提微信、书面，只说「主管说/站长说/厂里说…不用来了」的，按口头
       else if (p31 && /(主管|经理|老板|领导|站长|店长|组长|厂里|公司|HR|hr|人事)[^，。]{0,4}(说|讲|告诉我|通知我)/.test(t)) out.termination_form = 'oral';
       if (/没.{0,4}理由|无理由|没说为什么|没说为啥|没说原因|也没说为/.test(t) || (p31 && /什么理由[也都]?没|任何理由/.test(t))) out.termination_reason = 'none';
-      else if (/违纪|违反.*制度/.test(t)) out.termination_reason = 'misconduct';
+      else if (/违纪|违反.*制度/.test(t) || (p31 && /旷工|违规|严重失职/.test(t))) out.termination_reason = 'misconduct';
       else if (/不胜任|业绩不达标/.test(t) || (p25 && /不能胜任/.test(t))) out.termination_reason = 'incompetence';
       else if (/裁员|经营困难/.test(t)) out.termination_reason = 'layoff';
       // 同属 P31：试用期「不符合录用条件」是公司给的理由（是否成立要公司举证），按「给了别的理由」
@@ -369,6 +369,11 @@
       if (per && out.wages_owed_months) out.wages_owed_per_month = parseFloat(per[1]) * (per[2] ? 10000 : 1);
       const owed = t.match(/(?:一共|总共|合计|共)?欠[^\d个]{0,6}(\d+(?:\.\d+)?)\s*(万)?\s*(?:元|块)/) || t.match(/(?:一共|总共|合计|共)欠[^\d]{0,4}(\d+(?:\.\d+)?)\s*(万)?(?!\s*个月)/);
       if (owed) out.wages_owed_amount = parseFloat(owed[1]) * (owed[2] ? 10000 : 1);
+      // 同属 P38：「一共一万二」「总共欠了两万五」这种中文数字的欠薪总数
+      else if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38'))) {
+        const co = t.match(/(?:一共|总共|合计|共计)(?:欠了?|是|有)?[^\d，。]{0,2}?([一二两三四五六七八九十])(万|千)([一二两三四五六七八九])?(?![个月天年])/);
+        if (co) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; const unit = co[2] === '万' ? 10000 : 1000; out.wages_owed_amount = n[co[1]] * unit + (co[3] ? n[co[3]] * unit / 10 : 0); }
+      }
       // 变量 P38：按月说的欠薪（「7月工资欠了8000，8月欠了6000」「4月工资6000还没发」），各月相加
       if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && !out.wages_owed_amount) {
         const byMonth = {};
