@@ -1330,3 +1330,12 @@ test('P31/P38 第 240 轮：以我酒驾为由开除算违纪理由、欠了我�
   assert.strictEqual(k('公司以我酒驾为由开除了我，可那天我根本没开车').termination_reason, 'misconduct');
   assert.strictEqual(k('老板突然失联了，欠了我们老师三个月工资，我的是一万五').wages_owed_amount, 15000);
 });
+
+test('P38 第 241 轮：按月说欠薪——汉字月份和金额、「7月欠8000，8月欠6000」', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司欠我工资，十月份八千十一月份四千').wages_owed_amount, 12000);
+  assert.strictEqual(k('7月欠8000，8月欠6000').wages_owed_amount, 14000);
+  assert.strictEqual(k('欠我7月8000，8月6000').wages_owed_amount, 14000);
+  assert.strictEqual(k('7月工资欠了8000，8月欠了6000').wages_owed_amount, 14000);
+});
