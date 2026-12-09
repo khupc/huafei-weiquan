@@ -641,3 +641,12 @@ test('P31 第 143 轮：2022年底、去年底、大前天、上上周', () => {
   assert.strictEqual(k('大前天被辞退了').end_date, '2026-12-06');
   assert.strictEqual(k('上上周被开了').end_date, '2026-11-25');
 });
+
+test('P32 第 151 轮：全角数字、千分位、8千5', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('月薪８０００，２０２３年５月入职').monthly_wage, 8000);
+  assert.strictEqual(k('月薪8,000元').monthly_wage, 8000);
+  assert.strictEqual(k('月薪8千5').monthly_wage, 8500);
+  assert.strictEqual(k('公司一共欠了我12,000元工资').wages_owed_amount, 12000);
+});

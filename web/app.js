@@ -61,6 +61,7 @@
     return out;
   }
   async function extract(text, facts, currentSlot, evidenceOptions) {
+    if (!window.LA.flags || window.LA.flags.on('P34')) text = String(text).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));   // P34（第 151 轮）：全角数字「８０００」先换成半角
     const sample = await samplePromise;
     if (sample) {
       const prompt = F.extractPrompt(W.maskPII(text), facts, today(), currentSlot, evidenceOptions);
