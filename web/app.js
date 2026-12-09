@@ -189,15 +189,19 @@
       // 变量 P34：问欠多少时答「欠了两个月」，记月数，金额由 derive 用月工资乘（原来会把「2个月」当成 2 元）
       const mo = slot.key === 'wages_owed_amount' && (!window.LA.flags || window.LA.flags.on('P34')) && !/元|块|万|千|\d{3,}/.test(text) && text.match(/(\d+|[一两二三四五六七八九十])\s*个(?:半)?月/);
       if (mo) return { wages_owed_months: ({ 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[mo[1]] || +mo[1]) + (/个半月/.test(mo[0]) ? 0.5 : 0) };
-      const m = text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(万)?/);
-      if (m) return { [slot.key]: parseFloat(m[1]) * (m[2] ? 10000 : 1) };
+      const m = text.replace(/,/g, '').match((!window.LA.flags || window.LA.flags.on('P34')) ? /(\d+(?:\.\d+)?)\s*(万|千|k|K|w|W)?/ : /(\d+(?:\.\d+)?)\s*(万)?/);   // P34：「6k」「1.2w」不再认成 6 元、1.2 元
+      if (m) return { [slot.key]: parseFloat(m[1]) * (/万|w/i.test(m[2] || '') ? 10000 : /千|k/i.test(m[2] || '') ? 1000 : 1) };
       const cn = F.keywordExtract('每月' + text).monthly_wage;   // 「八千左右」「七八千」这类口语金额
       return cn ? { [slot.key]: cn } : {};
     }
     const p34 = !window.LA.flags || window.LA.flags.on('P34');
     if (slot.type === 'date') { const d = parseDate(text) || (p34 ? parseDate(spokenDate(text)) : null); return d ? { [slot.key]: d } : {}; }
     if (slot.type === 'text') return { [slot.key]: text.trim() };
-    if (p34 && slot.type === 'choice' && slot.options) { const v = spokenChoice(slot, text); return v ? { [slot.key]: v } : {}; }
+    if (p34 && slot.type === 'choice' && slot.options) {
+      const v = spokenChoice(slot, text); if (!v) return {};
+      const mo = slot.key === 'wages_owed' && v === 'yes' && text.match(/(\d+|[一两二三四五六七八九十])\s*个月/);   // 「欠了三个月」顺带记月数，金额由 derive 用月工资乘
+      return mo ? { wages_owed: 'yes', wages_owed_months: { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[mo[1]] || +mo[1] } : { [slot.key]: v };
+    }
     if (slot.type === 'multi' && /^(都)?(没有|没|无|不是|都不是)[。！!.]?$/.test(text.trim())) return Object.fromEntries(slot.keys.map(k => [k, 'no']));
     return {};
   }
