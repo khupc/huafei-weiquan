@@ -287,6 +287,13 @@
       else if (act && num(act) >= 100) out.monthly_wage = num(act);
       else if (sum && num(sum) > (out.monthly_wage || 0)) out.monthly_wage = num(sum);
       else if (!out.monthly_wage && yr && num(yr) >= 12000) out.monthly_wage = Math.round(num(yr) / 12);
+      // 第 126 轮：「年薪十二万」按 12 个月平均；「基本工资2500，绩效2000，餐补500」各项相加；「每天200块，一个月干26天」日薪乘天数
+      const yrCn = !yr && t.match(/年薪[^\d，。一二两三四五六七八九十]{0,4}([一二两三四五六七八九十][一二两三四五六七八九十百零]*万)([一二三四五六七八九])?/);
+      if (!out.monthly_wage && yrCn && cnMoney(yrCn[1] + (yrCn[2] || '')) >= 12000) out.monthly_wage = Math.round(cnMoney(yrCn[1] + (yrCn[2] || '')) / 12);
+      const parts = !pre && !act && /底薪|基本工资/.test(t) && [...t.matchAll(/(底薪|基本工资|岗位工资|绩效(?:工资|奖金)?|提成|奖金|全勤奖?|餐补|饭补|交通补贴?|房补|住房补贴|话补|补贴)[^\d，。、；]{0,6}(\d{2,6})(?![\d万千kKwW元]*(?:天|小时|个月|年))/g)].filter(m => !/加上?$/.test(t.slice(Math.max(0, m.index - 2), m.index)));   // 「加上绩效一个月大概6000」后面的数是合计
+      if (parts && parts.length >= 2 && (!sum || parts.some(m => +m[2] === num(sum)))) {   /* 「提成每月大概2000」里的「大概」不是总数 */ const tot = parts.reduce((a, m) => a + +m[2], 0); if (tot > (out.monthly_wage || 0)) out.monthly_wage = tot; }
+      const day = !out.monthly_wage && t.match(/(?:每天|一天|日薪|一日)[^\d，。]{0,3}(\d{2,4})(?:块|元)?[^。]{0,10}?(?:一个月|每月|每个月|月)[^\d，。]{0,4}(\d{1,2})天/);
+      if (day && +day[2] <= 31) out.monthly_wage = +day[1] * +day[2];
     }
 
     // 公司开价：「公司/老板/HR…给/出/开…5万」且同一句里提到补偿、赔偿、协议或方案

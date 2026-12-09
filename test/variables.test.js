@@ -563,3 +563,13 @@ test('P33 第 125 轮：周末上班没调休、996 算加班；按最低档交�
   assert.ok(!oi('我从来不加班，公司还说我效率低把我开了').includes('overtime'));
   assert.ok(oi('社保是按最低档交的').includes('social_insurance'));
 });
+
+test('P32 第 126 轮：年薪中文、各项相加、日薪乘天数', () => {
+  const F = require('../engine/facts.js');
+  const w = t => F.keywordExtract(t, '2026-12-09').monthly_wage;
+  assert.strictEqual(w('年薪十二万'), 10000);
+  assert.strictEqual(w('基本工资2500，绩效2000，餐补500'), 5000);
+  assert.strictEqual(w('底薪3000，提成每月大概2000'), 5000);
+  assert.strictEqual(w('底薪3000，绩效1000，到手一共4500'), 4500);
+  assert.strictEqual(w('每天200块，一个月干26天'), 5200);
+});
