@@ -147,6 +147,7 @@ test('P29 中文数字的开价', () => {
   assert.strictEqual(offer('HR说给一万补偿'), 10000);
   assert.strictEqual(offer('我想要公司赔偿五万'), undefined);
   assert.strictEqual(offer('公司欠我两万工资，没给补偿'), undefined);
+  assert.strictEqual(offer('公司说补偿0元'), undefined);
 });
 
 test('P30 公司说 N+1、2N 只记加几、乘几', () => {

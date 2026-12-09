@@ -285,7 +285,7 @@
       const np = (!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && clause.match(/(?:公司|老板|HR|hr|人事|领导)[^\dNn]{0,10}?(?:给|出|开|赔|补|按|是)[^\dNn]{0,4}?([23２]?)[Nn](?:\s*[+＋加]\s*(\d|一|二|两|三))?(?![a-zA-Z])/);
       if (np) { out.company_offer_n_plus = np[2] ? ({ 一: 1, 二: 2, 两: 2, 三: 3 }[np[2]] || +np[2]) : 0; if (np[1]) out.company_offer_n_times = +np[1].replace('２', '2'); break; }
       const m = clause.match(/(?:公司|老板|HR|hr|人事|领导)[^\d]{0,10}?(?:给|出|开|赔|补)[^\d]{0,8}?(\d+(?:\.\d+)?)(万|千)?/);
-      if (m) { out.company_offer = parseFloat(m[1]) * (m[2] === '万' ? 10000 : m[2] === '千' ? 1000 : 1); break; }
+      if (m && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P29')) && !(parseFloat(m[1]) > 0))) { out.company_offer = parseFloat(m[1]) * (m[2] === '万' ? 10000 : m[2] === '千' ? 1000 : 1); break; }   // P29：「给我0个月补偿」不记成开价 0 元
       // 变量 P29：「补偿两万五」「给一万补偿」这种中文数字的开价
       const cm = (!(root.LA && root.LA.flags) || root.LA.flags.on('P29')) && clause.match(/(?:公司|老板|HR|hr|人事|领导)[^\d]{0,10}?(?:给|出|开|赔|补|是)[^\d]{0,8}?([一二两三四五六七八九十])(万|千)([一二两三四五六七八九])?/);
       if (cm) { const n = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; const unit = cm[2] === '万' ? 10000 : 1000; out.company_offer = n[cm[1]] * unit + (cm[3] ? n[cm[3]] * unit / 10 : 0); break; }
