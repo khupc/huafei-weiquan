@@ -306,7 +306,12 @@
     else if (p25 && /(通知|让|要|叫)[^，。]{0,4}我?签[^，。]{0,2}合同/.test(t) && /我[^。]{0,10}(一直)?(没签|不签|没有签)/.test(t)) { out.signed_contract = 'no'; out.refused_to_sign = 'yes'; }
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
 
-    if (/欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/.test(t)) {
+    // 同属 P28：「没有欠工资」「没拖欠」「按时发了」不算欠薪。逐句看：有一句真说欠了就算欠；只有否定说法时记成没欠
+    const OWED = /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
+    const owedClauses = t.split(/[。，,；;！!？?]/).filter(c => OWED.test(c));
+    const owedReal = !p28 ? owedClauses.length > 0 : owedClauses.some(c => { const m = c.match(OWED); return !/(没有?|不|未|从不|从没|从来没)$/.test(c.slice(0, m.index)) || /拖欠了|欠了/.test(c); });
+    if (p28 && !owedReal && (owedClauses.length || /按时(发|足额)|工资都(按时)?发了|工资照发/.test(t))) out.wages_owed = 'no';
+    if (owedReal) {
       out.wages_owed = 'yes';
       const cn = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
       // 先找挨着「欠」「没发」的月数，避免把「工资 7000 一个月」当成欠了一个月

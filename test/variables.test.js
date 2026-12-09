@@ -128,3 +128,14 @@ test('P28 怕被辞退、同事被辞退、假设和否定都不算已被辞退'
   assert.strictEqual(sep('他们没说原因就把我辞退了'), 'company_terminated');
   assert.strictEqual(sep('上个月被口头通知明天别来了，没给理由'), 'company_terminated');
 });
+
+test('P28 没欠工资不当成欠薪', () => {
+  const F = require('../engine/facts.js');
+  const owed = t => F.keywordExtract(t, '2026-12-09').wages_owed;
+  assert.strictEqual(owed('公司没有欠我工资'), 'no');
+  assert.strictEqual(owed('工资都按时发了，没拖欠'), 'no');
+  assert.strictEqual(owed('公司不欠工资，就是把我辞退了'), 'no');
+  assert.strictEqual(owed('公司拖欠工资三个月'), 'yes');
+  assert.strictEqual(owed('以前按时发，最近两个月工资没发'), 'yes');
+  assert.strictEqual(owed('老板欠薪'), 'yes');
+});
