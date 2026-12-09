@@ -599,3 +599,13 @@ test('P31 第 129 轮：「入职半年后才签合同」是补签，不是入�
   const b = F.keywordExtract('2024年3月入职，干了一年才签合同', '2026-12-09');
   assert.strictEqual(b.contract_signed_date, '2025-03-01');
 });
+
+test('P31 第 130 轮：按自动离职处理、末位淘汰、把我们都裁了、不适合岗位', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.deepStrictEqual([k('说我旷工三天，按自动离职处理').separation, k('说我旷工三天，按自动离职处理').termination_reason], ['company_terminated', 'misconduct']);
+  assert.strictEqual(k('HR说是末位淘汰').termination_reason, 'incompetence');
+  assert.strictEqual(k('疫情期间公司效益不好，把我们都裁了').termination_reason, 'layoff');
+  assert.strictEqual(k('领导说我不适合这个岗位，让我走').termination_reason, 'incompetence');
+  assert.strictEqual(k('我自动离职了，公司扣了我半个月工资').separation, 'resigned');
+});
