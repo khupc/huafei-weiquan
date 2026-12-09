@@ -1409,3 +1409,12 @@ test('P25/P30/P31 第 248 轮：28号发邮件通知解除算离职日、说按N
   assert.strictEqual(k('每月15号发工资，公司把我开了').end_date, undefined);
   assert.strictEqual(k('公司让我从司机调去做保洁，工资降到三千，我不干，公司说我自动离职').separation, 'company_terminated');
 });
+
+test('P31/P45 第 249 轮：替家人问时单独一句「六十三岁」算超龄、年纪大了不用了认辞退', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('我爸在工地看大门，六十三岁，干了两年，一个月三千，老板说年纪大了不用了');
+  assert.deepStrictEqual(a.other_issues, ['over_age']); assert.strictEqual(a.separation, 'company_terminated');
+  assert.strictEqual(k('我在工地看大门，五十岁，干了两年').other_issues, undefined);
+  assert.strictEqual(k('我爸六十五岁了，我被辞退').other_issues, undefined);
+});
