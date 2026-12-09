@@ -196,6 +196,8 @@ test('P33 解除通知书、离职申请、人事岗位、钉钉通知、劳动�
   assert.strictEqual(k('公司让我签离职协议我没签').signed_exit_doc, 'no');
   assert.strictEqual(k('我签了离职申请，写的个人原因').signed_exit_doc, 'yes');
   assert.strictEqual(k('我是公司的人事，负责签合同').hr_role, 'yes');
+  assert.strictEqual(k('我就是做人事的').hr_role, 'yes');
+  assert.strictEqual(k('我是做销售的，人事说我不合格').hr_role, undefined);
   assert.strictEqual(k('2024年3月入职，在钉钉上通知我不用来了').termination_form, 'chat');
   assert.strictEqual(k('工资是公司账户转的').labor_proof, 'payroll');
   assert.strictEqual(k('有工牌和打卡记录').labor_proof, 'badge');

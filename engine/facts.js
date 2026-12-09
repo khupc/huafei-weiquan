@@ -327,7 +327,7 @@
       if (/(让|要|叫|逼)我?签[^，。]{0,6}(离职|解除|辞职|协商)[^，。]{0,4}(协议|申请|书|单)?[^。]{0,6}(我)?(没签|不签|没有签|拒绝)/.test(t)) out.signed_exit_doc = 'no';
       else if (/我?签了[^，。]{0,4}(离职申请|离职协议|解除协议|协商解除|离职单|辞职信)/.test(t)) out.signed_exit_doc = 'yes';
     }
-    if (p33 && /我是[^，。]{0,6}(人事|HR|hr|人力)|我(负责|管)[^，。]{0,6}(签合同|劳动合同|人事|招聘)/.test(t)) out.hr_role = 'yes';
+    if (p33 && /我(就|也|本身)?是[^，。]{0,6}(人事|HR|hr|人力)|我(负责|管)[^，。]{0,6}(签合同|劳动合同|人事|招聘)/.test(t)) out.hr_role = 'yes';
     if (out.separation === 'company_terminated') {
       if (p25 && /没有?提前\s*(30|三十)\s*天|没提前\s*(30|三十)\s*天/.test(t)) out.notice_30days = 'no';
       else if (p25 && /提前\s*(30|三十)\s*天[^，。]{0,6}(书面)?通知/.test(t)) out.notice_30days = 'yes';
