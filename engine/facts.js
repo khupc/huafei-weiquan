@@ -350,7 +350,7 @@
       if (/(让|要|叫|逼)我?签[^，。]{0,6}(离职|解除|辞职|协商)[^，。]{0,4}(协议|申请|书|单)?[^。]{0,6}(我)?(没签|不签|没有签|拒绝)/.test(t)) out.signed_exit_doc = 'no';
       else if (/我?签了[^，。]{0,4}(离职申请|离职协议|解除协议|协商解除|离职单|辞职信)/.test(t)) out.signed_exit_doc = 'yes';
     }
-    if (p33 && /我(就|也|本身)?是[^，。]{0,6}(人事|HR|hr|人力)|我(负责|管)[^，。]{0,6}(签合同|劳动合同|人事|招聘)/.test(t)) out.hr_role = 'yes';
+    if (p33 && /我(就|也|本身)?是(?!通过|被|由|从)[^，。]{0,6}(人事|HR|hr|人力)(?!公司|派|中介|外包)|我(负责|管)[^，。]{0,6}(签合同|劳动合同|人事|招聘)/.test(t)) out.hr_role = 'yes';
     if (out.separation === 'company_terminated') {
       if (p25 && /没有?提前\s*(30|三十)\s*天|没提前\s*(30|三十)\s*天/.test(t)) out.notice_30days = 'no';
       else if (p25 && /提前\s*(30|三十)\s*天[^，。]{0,6}(书面)?通知/.test(t)) out.notice_30days = 'yes';
@@ -489,7 +489,7 @@
     else if (p33 && /只有[^，。]{0,6}(工作群|群聊|聊天)/.test(t)) out.labor_proof = 'chat';
     if (/受伤|工伤|摔伤|砸伤|骨折|职业病/.test(t)) issues.push('work_injury');
     if (/外卖|骑手|网约车|跑腿|平台派单|平台接单|外包/.test(t)) issues.push('platform_work');
-    if (/劳务派遣|派遣/.test(t)) issues.push('dispatch');
+    if (/劳务派遣|派遣/.test(t) || (p31 && /(人力|劳务|中介)公司[^，。]{0,4}派|派到[^，。]{0,4}(工厂|厂里|公司)/.test(t))) issues.push('dispatch');   // 同属 P31：「通过人力公司派到工厂」
     if (/挂靠|包工头|转包|分包/.test(t)) issues.push('subcontract');
     // 变量 P45：超过法定退休年龄还在干活（退休返聘、领着养老金、超龄）。快退休、还没到退休年龄、家人退休的不算
     if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P45')) && t.split(/[，,；;。！!？?]/).some(c => {

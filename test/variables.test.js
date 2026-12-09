@@ -515,3 +515,10 @@ test('P31 被解除了、别去了、邮件终止劳动关系、明天不用来�
   assert.strictEqual(k('合同到期终止劳动关系').separation, undefined);
   assert.strictEqual(k('老板让我明天别来晚了').separation, undefined);
 });
+
+test('P33/P31 「我是通过人力公司派到工厂的」不是人事岗位，是派遣', () => {
+  const F = require('../engine/facts.js');
+  const o = F.keywordExtract('我是通过人力公司派到工厂的，工厂说不要我了', '2026-12-09');
+  assert.strictEqual(o.hr_role, undefined); assert.ok(o.other_issues.includes('dispatch'));
+  assert.strictEqual(F.keywordExtract('我就是公司的人事，负责签合同', '2026-12-09').hr_role, 'yes');
+});
