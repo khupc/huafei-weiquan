@@ -1254,3 +1254,14 @@ test('P37 第 232 轮：N 怎么算、调岗降薪、工伤生病期间、辞职
   assert.ok(/第 47 条/.test(src.slice(src.indexOf("id: 'FAQ-ncalc'"), src.indexOf("id: 'FAQ-change'"))));
   assert.ok(A);
 });
+
+test('P31/P32/P38 第 233 轮：不要来了、上个礼拜三、工资加加班合计、每年十二万、不给我发工资、辞职是提前写了申请、拖着没结', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('上个礼拜三拉长说我顶撞他 让我第二天不要来了 我在厂里做了三年零两个月 每个月工资加加班差不多六千');
+  assert.strictEqual(a.separation, 'company_terminated'); assert.strictEqual(a.end_date, '2026-12-02'); assert.strictEqual(a.monthly_wage, 6000);
+  assert.strictEqual(k('底薪3500加提成，每年大概能拿十二万').monthly_wage, 10000);
+  const b = k('公司不给我发最后一个月工资，月薪四千二，辞职是提前一个月写了申请的');
+  assert.strictEqual(b.wages_owed, 'yes'); assert.strictEqual(b.separation, 'resigned');
+  assert.strictEqual(k('一天五百，老板一直拖着没结，一共欠了四万多').wages_owed, 'yes');
+});
