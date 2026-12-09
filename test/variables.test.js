@@ -1179,3 +1179,14 @@ test('P31/P32/P30 第 224 轮：这个月底走、提成区间、只说入职年
   assert.strictEqual(k('站长不给我结最后一个月的钱').wages_owed, 'yes');
   assert.strictEqual(k('厂里突然说搬去越南，让我们自己找出路').separation, 'company_terminated');
 });
+
+test('P31/P32 第 225 轮：说我试用期不合格、就叫我走了、降工资不是月薪、重签合同不是没签、不签就辞退是威胁', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('上周HR发邮件说我试用期不合格，可是我早就转正了').separation, 'company_terminated');
+  const b = k('一个月七千 干了快两年 老板说生意不好 降工资到五千 我不同意 他就叫我走了');
+  assert.strictEqual(b.monthly_wage, 7000); assert.strictEqual(b.separation, 'company_terminated');
+  const c = k('2020年6月入职，月薪六千五，新公司让我重新签合同，工龄从头算，我不签就辞退我');
+  assert.strictEqual(c.separation, 'still_employed'); assert.strictEqual(c.signed_contract, undefined);
+  assert.strictEqual(k('公司让我调岗，我不同意就把我开了').separation, 'company_terminated');
+});
