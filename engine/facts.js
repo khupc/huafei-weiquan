@@ -365,6 +365,7 @@
       else if (/(还)?没(有)?签(过)?任何(东西|文件|字)|什么(都|也)没签/.test(t)) out.signed_exit_doc = 'no';
     }
     if (p33 && !out.separation && /我(?:就|自己|主动)?(写|交|递)了[^，。]{0,4}(辞职信|辞职报告|辞职申请)/.test(t) && !/被逼|被迫|逼我|让我|叫我|要我/.test(t)) out.separation = 'resigned';
+    if (p33 && /我(就|也|只)?是(个|一个|一名)?(普通|一线|基层)(的)?(员工|职员|工人|文员|销售|店员)/.test(t)) out.hr_role = 'no';   // 第 145 轮
     if (p33 && /我(就|也|本身)?是(?!通过|被|由|从)[^，。]{0,6}(人事|HR|hr|人力)(?!公司|派|中介|外包)|我(负责|管)[^，。]{0,6}(签合同|劳动合同|人事|招聘)/.test(t)) out.hr_role = 'yes';
     if (out.separation === 'company_terminated') {
       if (p25 && /没有?提前\s*(30|三十)\s*天|没提前\s*(30|三十)\s*天/.test(t)) out.notice_30days = 'no';
