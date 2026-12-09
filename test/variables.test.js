@@ -1276,3 +1276,13 @@ test('P31/P30 第 234 轮：给我们发了解除通知、否则解除合同是�
   assert.strictEqual(k('一个小时20块，干了半年，厂里说不要了，中介也不管').separation, 'company_terminated');
   assert.strictEqual(k('老板年纪大了说不做了把厂关了，就给了每人一万块').company_offer, 10000);
 });
+
+test('P31/P32 第 235 轮：欠薪月份列表不当入职日、书面提出解除算辞职和离职日、把我们都辞了、降到的底薪不加进工资', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('公司拖欠我2026年8月、9月、10月三个月的工资，每月7500元，合计22500元，我于11月5日以书面形式提出解除劳动合同');
+  assert.strictEqual(a.start_date, undefined); assert.strictEqual(a.end_date, '2026-11-05'); assert.strictEqual(a.separation, 'resigned');
+  assert.strictEqual(k('2023年5月入职，9月工资没发').start_date, '2023-05-01');
+  assert.strictEqual(k('老板说用不了这么多人，把我们十几个人都辞了').separation, 'company_terminated');
+  assert.strictEqual(k('月薪是底薪两千五加提成，提成大概每月三千到五千，公司要求我签降薪协议，底薪降到一千八，我拒绝了').monthly_wage, 5500);
+});
