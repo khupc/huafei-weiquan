@@ -300,7 +300,7 @@
       ? s.split(/[。，,；;！!？?]/).some(c => { const m = c.match(TERM); if (!m) return false; const pre = c.slice(0, m.index); return !/怕|担心|如果|要是|假如|万一|会不会|想|打算|准备|同事|朋友|别人|他们把|她被|他被/.test(pre) && !(p31 && (/(领导|主管|经理|老板|组长|室友|老公|老婆|家人|亲戚|同学)(也|都)?被[^，。我]{0,4}$/.test(pre) || /听说|据说|网上说/.test(pre) || /^了?(一批|一些|很多|好多|几个|一部分|大批|不少)/.test(c.slice(m.index + m[0].length)) || /开玩笑|闹着玩/.test(s))) && !/(没有?|不|未|还没)被?$/.test(pre); })
       : TERM.test(s);
     if (realTerm(t)) out.separation = 'company_terminated';
-    else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职|为由辞职|提出辞职/.test(t) || (p31 && /辞的职|我不干了|自己走的/.test(t))) out.separation = 'resigned';
+    else if (/我辞职|自己辞职|主动离职|提了离职|被迫辞职|辞职了|辞了职|为由辞职|提出辞职/.test(t) || (p31 && /辞的职|我不干了|自己走的|被迫(解除|离职)|(提|发)了?被迫/.test(t))) out.separation = 'resigned';
     else if (/协商离职|协商一致/.test(t)) out.separation = 'mutual';
     else if (/还在职|仍在职|现在还在/.test(t) || ((!(root.LA && root.LA.flags) || root.LA.flags.on('P28')) && /我?(还|仍然?|依然)在(上班|干|做|公司)/.test(t))) out.separation = 'still_employed';
 
