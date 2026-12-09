@@ -1151,3 +1151,12 @@ test('P38 第 221 轮：「让我们轮流放假，放假期间一分钱不给�
   assert.strictEqual(k('厂里效益不好，让我们轮流放假，放假期间一分钱不给，已经放了两个月').wages_owed, 'yes');
   assert.strictEqual(k('公司一分钱补偿都不给').wages_owed, undefined);
 });
+
+test('P31/P33 第 222 轮：欠薪总数不当底薪加提成的合计；「从来不给开工资条」不算有工资条', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const f = k('2023年9月入职，底薪四千加提成，机构今年7月突然关门了，老板失联，还欠我7月和8月工资，一共一万五左右');
+  assert.strictEqual(f.monthly_wage, undefined); assert.strictEqual(f.wages_owed_amount, 15000);
+  assert.strictEqual(k('公司从来不给开工资条，都是老板微信转账，现在把我辞退了').labor_proof, undefined);
+  assert.strictEqual(k('底薪4500，提成每月两千左右，一共六千五').monthly_wage, 6500);
+});
