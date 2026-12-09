@@ -921,3 +921,13 @@ test('P31 第 194 轮：「老板/雇主说不用我了」按口头辞退', () =
   assert.strictEqual(k('雇主说不用我了').termination_form, 'oral');
   assert.strictEqual(k('我怕老板说不用我了').separation, undefined);
 });
+
+test('P31/P38 第 195 轮：「没给签合同」「让我滚」「让我月底走人」「不发提成」', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('老板一直没给签合同').signed_contract, 'no');
+  assert.strictEqual(k('昨天吵了一架老板让我滚').separation, 'company_terminated');
+  assert.strictEqual(k('园长说我怀孕了不方便，让我月底走人').separation, 'company_terminated');
+  assert.strictEqual(k('如果让我月底走人怎么办').separation, undefined);
+  assert.strictEqual(k('公司上个月开始不发提成，我提出辞职了').wages_owed, 'yes');
+});
