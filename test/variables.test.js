@@ -1349,3 +1349,14 @@ test('P31/P38 第 242 轮：让我月底前离开、不去就当我主动辞职�
   assert.strictEqual(k('包工头欠我两万八跑了').wages_owed_amount, 28000);
   assert.strictEqual(k('朋友欠我两万块借款').wages_owed, undefined);
 });
+
+test('P25/P31/P38/P30 第 243 轮：人事发邮件说因为我旷工解除合同、补签了算补签、已经欠了五万多、一人给一个月工资签了字才给', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('月薪六千五，上周五人事发了一封邮件说因为我连续旷工三天解除合同，其实那三天我有病假条');
+  assert.strictEqual(a.separation, 'company_terminated'); assert.strictEqual(a.end_date, '2026-12-04');
+  assert.strictEqual(k('没签合同，2025年9月入职，公司11月让我补签合同，我签了').signed_contract, 'later');
+  const c = k('每月只发八千，说剩下的年底补，到现在也没补，已经欠了五万多');
+  assert.strictEqual(c.wages_owed, 'yes'); assert.strictEqual(c.wages_owed_amount, 50000);
+  assert.strictEqual(k('每月六千左右，厂里说要关了，一人给一个月工资，签了字才给').company_offer_months, 1);
+});
