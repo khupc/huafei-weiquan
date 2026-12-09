@@ -40,6 +40,8 @@
   }
   function keywordClaims(text) {
     const out = {};
+    // 变量 P30：「公司只愿意给N+1」是公司开价，不算你要主张代通知金、2N
+    if (!window.LA.flags || window.LA.flags.on('P30')) text = text.split(/[。，,；;！!？?]/).filter(c => !(/公司|老板|HR|hr|人事|领导/.test(c) && /[Nn]/.test(c) && !/我(想|要)/.test(c))).join('，');
     const amt = re => { const m = text.match(re); return m ? +m[1].replace(/,/g, '') * (m[2] ? 10000 : 1) || null : null; };
     if (/2N|违法解除.*赔偿|赔偿金/.test(text)) out.illegal_termination = amt(/(?:2N|赔偿金)[^\d]{0,6}([\d,.]+)\s*(万)?/);
     if (/二倍工资|双倍工资/.test(text)) out.double_wage = amt(/(?:二倍|双倍)工资[^\d]{0,6}([\d,.]+)\s*(万)?/);
@@ -64,7 +66,7 @@
         const r = await sample.json(prompt, { modelTier: 'quick' });
         const local = keywordParties(text);   // 身份证号、电话在本机认，不交给模型（见下方 prompt 用的是遮掉后的原话）
         model.status = serverModel ? '服务器模型（境内）' : 'Claude';
-        if (r && typeof r === 'object') return { facts: offerFromMonths({ ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail), company_offer_months: (r.facts || {}).company_offer_months }, facts), parties: { ...pickParties(r.facts || {}), ...['applicant_phone', 'applicant_id_no'].reduce((o, k) => local[k] ? { ...o, [k]: local[k] } : o, {}) }, claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
+        if (r && typeof r === 'object') return { facts: offerFromMonths({ ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail), company_offer_months: (r.facts || {}).company_offer_months, company_offer_n_plus: (r.facts || {}).company_offer_n_plus, company_offer_n_times: (r.facts || {}).company_offer_n_times }, facts), parties: { ...pickParties(r.facts || {}), ...['applicant_phone', 'applicant_id_no'].reduce((o, k) => local[k] ? { ...o, [k]: local[k] } : o, {}) }, claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
       } catch (e) {
         if (e && e.code === 'not_granted') { model.ok = false; model.status = '关键词版（你没有授权使用 Claude）'; }
       }
@@ -83,7 +85,13 @@
   function offerFromMonths(f, facts) {
     const wage = f.monthly_wage || (facts && facts.monthly_wage), n = +f.company_offer_months;
     if (n > 0 && n <= 36 && !f.company_offer && wage && (!window.LA.flags || window.LA.flags.on('P18'))) { f.company_offer = Math.round(n * wage); f.company_offer_note = `按你说的 ${n} 个月 × 月工资 ${wage} 元算`; }
-    delete f.company_offer_months;
+    // 变量 P30：公司说「N+1」，按工龄算出 N，再乘月工资；入职、离职日期不全就不算
+    const k = +f.company_offer_n_plus, start = f.start_date || (facts && facts.start_date), end = f.end_date || (facts && facts.end_date);
+    if (f.company_offer_n_plus !== undefined && k >= 0 && k <= 3 && !f.company_offer && wage && start && end && (!window.LA.flags || window.LA.flags.on('P30'))) {
+      const N = E.serviceYears(start, end).n, x = [2, 3].includes(+f.company_offer_n_times) ? +f.company_offer_n_times : 1;
+      if (N > 0) { f.company_offer = Math.round((x * N + k) * wage); f.company_offer_note = `公司说的 ${x > 1 ? x : ''}N${k ? '+' + k : ''}：按你的工作年限 N = ${N}，${x * N + k} 个月 × 月工资 ${wage} 元算`; }
+    }
+    delete f.company_offer_months; delete f.company_offer_n_plus; delete f.company_offer_n_times;
     return f;
   }
 

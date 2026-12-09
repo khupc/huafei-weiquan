@@ -258,6 +258,9 @@
     // 公司开价：「公司/老板/HR…给/出/开…5万」且同一句里提到补偿、赔偿、协议或方案
     for (const clause of t.split(/[。，,；;！!？?]/)) {
       if (!/补偿|赔偿|协议|方案/.test(clause) || /我(想|要)/.test(clause)) continue;
+      // 变量 P30：「公司说给 N+1」「2N」只记 N 后面加几、N 乘几，按工龄算月数交给调用方
+      const np = (!(root.LA && root.LA.flags) || root.LA.flags.on('P30')) && clause.match(/(?:公司|老板|HR|hr|人事|领导)[^\dNn]{0,10}?(?:给|出|开|赔|补|按|是)[^\dNn]{0,4}?([23２]?)[Nn](?:\s*[+＋加]\s*(\d|一|二|两|三))?(?![a-zA-Z])/);
+      if (np) { out.company_offer_n_plus = np[2] ? ({ 一: 1, 二: 2, 两: 2, 三: 3 }[np[2]] || +np[2]) : 0; if (np[1]) out.company_offer_n_times = +np[1].replace('２', '2'); break; }
       const m = clause.match(/(?:公司|老板|HR|hr|人事|领导)[^\d]{0,10}?(?:给|出|开|赔|补)[^\d]{0,8}?(\d+(?:\.\d+)?)(万|千)?/);
       if (m) { out.company_offer = parseFloat(m[1]) * (m[2] === '万' ? 10000 : m[2] === '千' ? 1000 : 1); break; }
       // 变量 P29：「补偿两万五」「给一万补偿」这种中文数字的开价
@@ -404,7 +407,7 @@ company_name: 字符串
 labor_proof: social|payroll|badge|chat|none（没签合同时，能证明劳动关系的最有力材料：社保记录 / 单位账户发的工资流水 / 工牌工作证或考勤 / 只有工作群聊天 / 都没有）
 applicant_name / applicant_gender(男|女) / applicant_phone / applicant_id_no / applicant_address: 劳动者本人的姓名、性别、电话、身份证号、住址（用户说了才输出）
 company_address / legal_rep: 公司地址、法定代表人姓名（用户说了才输出）
-company_offer: 公司提出给劳动者的补偿或赔偿总金额（数字，元）；只在用户说了公司开的价时输出，用户自己想要的金额不算${!(root.LA && root.LA.flags) || root.LA.flags.on('P18') ? '\ncompany_offer_months: 公司按月数开价时（如「给两个月工资」「补一个半月」）只输出月数（数字），不要自己乘出金额；输出了 company_offer 就不输出它' : ''}
+company_offer: 公司提出给劳动者的补偿或赔偿总金额（数字，元）；只在用户说了公司开的价时输出，用户自己想要的金额不算${!(root.LA && root.LA.flags) || root.LA.flags.on('P18') ? '\ncompany_offer_months: 公司按月数开价时（如「给两个月工资」「补一个半月」）只输出月数（数字），不要自己乘出金额；输出了 company_offer 就不输出它' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P30') ? '\ncompany_offer_n_plus: 公司说按「N+1」「N+2」「N」给时，只输出 N 后面加的数（N+1 输出 1，只说 N 输出 0），说「2N」时另输出 company_offer_n_times: 2；不要自己算月数或金额' : ''}
 user_claims: 数组，用户自己已经得出的主张（比如问过别的 AI 或律师），每项 {"claim": illegal_termination（违法解除赔偿金/2N）|economic_compensation（经济补偿/N）|notice_pay（代通知金/N+1 里的 1）|double_wage（未签合同二倍工资）|unpaid_wages（拖欠工资）|reinstatement（恢复劳动关系）, "amount": 用户自己说的金额数字或 null}；用户没提自己的主张就不输出
 other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|subcontract（挂靠、包工头、违法转包分包）`;
 

@@ -148,3 +148,11 @@ test('P29 中文数字的开价', () => {
   assert.strictEqual(offer('我想要公司赔偿五万'), undefined);
   assert.strictEqual(offer('公司欠我两万工资，没给补偿'), undefined);
 });
+
+test('P30 公司说 N+1、2N 只记加几、乘几', () => {
+  const F = require('../engine/facts.js');
+  const k = t => { const o = F.keywordExtract(t, '2026-12-09'); return [o.company_offer, o.company_offer_n_plus, o.company_offer_n_times]; };
+  assert.deepStrictEqual(k('公司只愿意给N+1补偿'), [undefined, 1, undefined]);
+  assert.deepStrictEqual(k('公司说给2N补偿'), [undefined, 0, 2]);
+  assert.deepStrictEqual(k('我要求N+1补偿'), [undefined, undefined, undefined]);
+});
