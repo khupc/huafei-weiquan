@@ -92,7 +92,11 @@
   }
 
   // 变量 P18：按月数开的价（「公司说补偿两个月工资」）× 月工资，由代码算，不让模型算；不知道月工资就先不记
+  // 同属 P18/P30（第 230 轮）：开价先说了、月工资或离职日期后面才说的，先记着，等补齐了再算（原来直接丢掉）
+  let pendingOffer = null;
   function offerFromMonths(f, facts) {
+    const keep = !window.LA.flags || window.LA.flags.on('P30');
+    if (keep && facts && pendingOffer && pendingOffer.ref === facts && f.company_offer_months === undefined && f.company_offer_n_plus === undefined && !f.company_offer && !facts.company_offer) Object.assign(f, pendingOffer.v);
     const wage = f.monthly_wage || (facts && facts.monthly_wage), n = +f.company_offer_months;
     if (n > 0 && n <= 36 && !f.company_offer && wage && (!window.LA.flags || window.LA.flags.on('P18'))) { f.company_offer = Math.round(n * wage); f.company_offer_note = `按你说的 ${n} 个月 × 月工资 ${wage} 元算`; }
     // 变量 P30：公司说「N+1」，按工龄算出 N，再乘月工资；入职、离职日期不全就不算
@@ -103,6 +107,8 @@
       if (N > 0 && base) { f.company_offer = Math.round((x * N + k) * base); f.company_offer_note = `公司说的 ${x > 1 ? x : ''}N${k ? '+' + k : ''}，但按基本工资 ${base} 元算：${x * N + k} 个月 × ${base} 元。法律规定按离职前 12 个月的平均工资算（劳动合同法第 47 条），奖金、提成、补贴都算在内，按你的月工资 ${wage} 元应是 ${Math.round((x * N + k) * wage)} 元`; }
       else if (N > 0) { f.company_offer = Math.round((x * N + k) * wage); f.company_offer_note = `公司说的 ${x > 1 ? x : ''}N${k ? '+' + k : ''}：按你的工作年限 N = ${N}，${x * N + k} 个月 × 月工资 ${wage} 元算`; }
     }
+    if (keep && facts && !f.company_offer && (+f.company_offer_months > 0 || f.company_offer_n_plus !== undefined)) pendingOffer = { ref: facts, v: { company_offer_months: f.company_offer_months, company_offer_n_plus: f.company_offer_n_plus, company_offer_n_times: f.company_offer_n_times, company_offer_base: f.company_offer_base } };
+    else if (f.company_offer) pendingOffer = null;
     delete f.company_offer_months; delete f.company_offer_n_plus; delete f.company_offer_n_times; delete f.company_offer_base;
     return f;
   }
