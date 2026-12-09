@@ -326,3 +326,10 @@ test('P40 公司全称前面的「我在」「一家叫」不算进公司名', (
   assert.strictEqual(c('我在一家叫深圳市腾达电子有限公司的厂上班'), '深圳市腾达电子有限公司');
   assert.strictEqual(c('苏州某某物流有限公司'), '苏州某某物流有限公司');
 });
+
+test('P41 带空格、横线的手机号和身份证号也遮掉', () => {
+  const W = require('../engine/flow.js');
+  assert.strictEqual(W.maskPII('手机 138-0000-1111'), '手机 [电话略]');
+  assert.strictEqual(W.maskPII('身份证 320500 19900101 1234'), '身份证 [身份证号略]');
+  assert.strictEqual(W.maskPII('工资 8000 1200 3400'), '工资 8000 1200 3400');
+});

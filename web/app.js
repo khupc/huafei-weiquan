@@ -53,6 +53,8 @@
   const pickParties = o => Object.fromEntries(PARTY_KEYS.filter(k => typeof o[k] === 'string' && o[k].trim() && !/略\]/.test(o[k])).map(k => [k, o[k].trim()]));
   function keywordParties(text) {
     const out = {};
+    // 变量 P41：号码中间的空格、横线去掉再认
+    if (!window.LA.flags || window.LA.flags.on('P41')) text = String(text).replace(/(?<![\dA-Za-z])(\d{6})[\s-]+(\d{8})[\s-]+(\d{3}[\dXx])(?![\dA-Za-z])/g, '$1$2$3').replace(/(?<!\d)(1[3-9]\d)[\s-]+(\d{4})[\s-]+(\d{4})(?!\d)/g, '$1$2$3');
     const phone = text.match(/(?<!\d)(?:\+?86[-\s]?)?(1[3-9]\d{9})(?!\d)/); if (phone) out.applicant_phone = phone[1];
     const id = text.match(/(?<!\d)\d{17}[\dXx](?!\d)/); if (id) out.applicant_id_no = id[0].toUpperCase();
     const name = text.match(/我叫([\u4e00-\u9fa5]{2,4}?)(?=[，。,\s]|$)/); if (name) out.applicant_name = name[1];
