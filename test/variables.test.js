@@ -387,3 +387,13 @@ test('P46 孕期以不胜任、经营困难解除按 2N', () => {
   assert.strictEqual(E.severance({ separation: 'company_terminated', termination_reason: 'incompetence', other_issues: ['pregnancy'] }).type, '2N');
   assert.strictEqual(E.severance({ separation: 'company_terminated', termination_reason: 'misconduct', other_issues: ['pregnancy'] }).alt, '0');
 });
+
+test('P47 本人生病住院出医疗期提醒；家人住院、工伤不算', () => {
+  const F = require('../engine/facts.js');
+  const A = require('../engine/assist.js');
+  const iss = t => F.keywordExtract(t, '2026-12-09').other_issues || [];
+  assert.ok(iss('我住院做手术请了一个月病假，回来公司就辞退了').includes('medical_leave'));
+  assert.ok(!iss('我妈住院我请假照顾，公司把我开了').includes('medical_leave'));
+  assert.ok(!iss('在工地摔伤骨折住院').includes('medical_leave'));
+  assert.match(A.codeRisks({ facts: { other_issues: ['medical_leave'] } })[0].text, /3 到 24 个月/);
+});

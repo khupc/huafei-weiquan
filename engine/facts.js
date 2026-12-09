@@ -456,6 +456,11 @@
       const m = c.match(/怀孕|怀了孕|孕期|产假|产检|哺乳期|坐月子|生完孩子|生了孩子|刚生孩子|生完小孩|生了小孩/);
       return m && !/(老婆|妻子|媳妇|爱人|太太|同事|朋友|她|别人|女儿|姐|妹|领导|老板)/.test(c.slice(0, m.index)) && !/打算|准备|想要|计划|备孕/.test(c);
     })) issues.push('pregnancy');
+    // 变量 P47：本人生病、非因工受伤在治疗（工伤另走分流；家人生病、请假看病的不算）
+    if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P47')) && !issues.includes('work_injury') && t.split(/[，,；;。！!？?]/).some(c => {
+      const m = c.match(/生病|生了病|住院|休病假|长期病假|病假[^，。]{0,4}(个月|周|星期)|[个月周]病假|医疗期|做手术|动手术|开刀|癌|肿瘤|抑郁症/);
+      return m && !/(老婆|妻子|媳妇|爱人|老公|丈夫|孩子|儿子|女儿|爸|妈|父母|家人|同事|朋友|他|她|别人|领导|老板)/.test(c.slice(0, m.index)) && !/陪|照顾|看望/.test(c);
+    })) issues.push('medical_leave');
     if (issues.length) out.other_issues = issues;
 
     const company = t.match(/([一-龥]{2,30}(?:有限责任公司|股份有限公司|有限公司|集团))/);
@@ -503,7 +508,7 @@ applicant_name / applicant_gender(男|女) / applicant_phone / applicant_id_no /
 company_address / legal_rep: 公司地址、法定代表人姓名（用户说了才输出）
 company_offer: 公司提出给劳动者的补偿或赔偿总金额（数字，元）；只在用户说了公司开的价时输出，用户自己想要的金额不算${!(root.LA && root.LA.flags) || root.LA.flags.on('P18') ? '\ncompany_offer_months: 公司按月数开价时（如「给两个月工资」「补一个半月」）只输出月数（数字），不要自己乘出金额；输出了 company_offer 就不输出它' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P30') ? '\ncompany_offer_n_plus: 公司说按「N+1」「N+2」「N」给时，只输出 N 后面加的数（N+1 输出 1，只说 N 输出 0），说「2N」时另输出 company_offer_n_times: 2；不要自己算月数或金额' : ''}
 user_claims: 数组，用户自己已经得出的主张（比如问过别的 AI 或律师），每项 {"claim": illegal_termination（违法解除赔偿金/2N）|economic_compensation（经济补偿/N）|notice_pay（代通知金/N+1 里的 1）|double_wage（未签合同二倍工资）|unpaid_wages（拖欠工资）|reinstatement（恢复劳动关系）, "amount": 用户自己说的金额数字或 null}；用户没提自己的主张就不输出
-other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|subcontract（挂靠、包工头、违法转包分包）${!(root.LA && root.LA.flags) || root.LA.flags.on('P45') ? '|over_age（本人已过法定退休年龄、退休返聘或在领养老金）' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P46') ? '|pregnancy（本人在孕期、产期或哺乳期，家人怀孕的不算）' : ''}`;
+other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|subcontract（挂靠、包工头、违法转包分包）${!(root.LA && root.LA.flags) || root.LA.flags.on('P45') ? '|over_age（本人已过法定退休年龄、退休返聘或在领养老金）' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P46') ? '|pregnancy（本人在孕期、产期或哺乳期，家人怀孕的不算）' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P47') ? '|medical_leave（本人生病或非因工受伤在治疗、休病假）' : ''}`;
 
   // 抽取提示词（页面和测试题集跑分共用，改这里两边一起变）
   function extractPrompt(text, facts, today, currentSlot, evidenceOptions) {
