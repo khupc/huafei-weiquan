@@ -1360,3 +1360,12 @@ test('P25/P31/P38/P30 第 243 轮：人事发邮件说因为我旷工解除合�
   assert.strictEqual(c.wages_owed, 'yes'); assert.strictEqual(c.wages_owed_amount, 50000);
   assert.strictEqual(k('每月六千左右，厂里说要关了，一人给一个月工资，签了字才给').company_offer_months, 1);
 });
+
+test('P31/P38 第 244 轮：底薪加课时费逗号后平均七千、提成两万多没给、欠了两个月的钱', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('我在厦门做健身教练，每个月底薪两千加课时费，平均七千，健身房倒闭了老板跑了，欠了两个月的钱');
+  assert.strictEqual(a.monthly_wage, 7000); assert.strictEqual(a.wages_owed, 'yes');
+  assert.strictEqual(k('提成为主，底薪三千，平均每个月能拿九千左右，老板说公司不做了，提成两万多没给').wages_owed_amount, 20000);
+  assert.strictEqual(k('月薪底薪2500加提成，平均五六千').monthly_wage, 5000);
+});
