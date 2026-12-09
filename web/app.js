@@ -136,7 +136,7 @@
     if (/(这个|本)月/.test(s)) return rel(0);
     const back = { 今天: 0, 昨天: 1, 前天: 2 }[(s.match(/今天|昨天|前天/) || [])[0]];
     if (back !== undefined) { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - back); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
-    let t = s.replace(/\s+/g, '').replace(/(十[一二]|[一二三四五六七八九十])月/g, (m, c) => cn[c] + '月').replace(/月份/g, '月');
+    let t = s.replace(/\s+/g, '').replace(/年的/g, '年').replace(/(十[一二]|[一二三四五六七八九十])月/g, (m, c) => cn[c] + '月').replace(/月份/g, '月');   // 「23年的12月」
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/, (m, w, mo) => `${y - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
     t = t.replace(/^(\d{2})年/, (m, yy) => +yy <= y % 100 + 1 ? `20${yy}年` : m);
     if (!/\d{4}\s*[年\-./]/.test(t)) {
@@ -206,8 +206,8 @@
       // 变量 P34：问欠多少时答「欠了两个月」，记月数，金额由 derive 用月工资乘（原来会把「2个月」当成 2 元）
       const mo = slot.key === 'wages_owed_amount' && (!window.LA.flags || window.LA.flags.on('P34')) && !/元|块|万|千|\d{3,}/.test(text) && text.match(/(\d+|[一两二三四五六七八九十])\s*个(?:半)?月/);
       if (mo) return { wages_owed_months: ({ 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[mo[1]] || +mo[1]) + (/个半月/.test(mo[0]) ? 0.5 : 0) };
-      const m = text.replace(/,/g, '').match((!window.LA.flags || window.LA.flags.on('P34')) ? /(\d+(?:\.\d+)?)\s*(万|千|k|K|w|W)?/ : /(\d+(?:\.\d+)?)\s*(万)?/);   // P34：「6k」「1.2w」不再认成 6 元、1.2 元
-      if (m) return { [slot.key]: parseFloat(m[1]) * (/万|w/i.test(m[2] || '') ? 10000 : /千|k/i.test(m[2] || '') ? 1000 : 1) };
+      const m = text.replace(/,/g, '').match((!window.LA.flags || window.LA.flags.on('P34')) ? /(\d+(?:\.\d+)?)\s*(万|千|k|K|w|W)?(\d)?/ : /(\d+(?:\.\d+)?)\s*(万)?/);   // P34：「6k」「1.2w」不再认成 6 元、1.2 元；「1w2」「1万2」是 12000
+      if (m) return { [slot.key]: parseFloat(m[1]) * (/万|w/i.test(m[2] || '') ? 10000 : /千|k/i.test(m[2] || '') ? 1000 : 1) + (m[3] && /万|w/i.test(m[2] || '') ? +m[3] * 1000 : m[3] && /千|k/i.test(m[2] || '') ? +m[3] * 100 : 0) };
       // 同属 P34：「欠了两个月，一共一万一」——中文金额交给关键词识别的欠薪总数
       if (slot.key === 'wages_owed_amount' && (!window.LA.flags || window.LA.flags.on('P34'))) { const k = F.keywordExtract('公司拖欠工资，' + text); if (k.wages_owed_amount) return { wages_owed_amount: k.wages_owed_amount }; }
       const cn = F.keywordExtract('每月' + text).monthly_wage;   // 「八千左右」「七八千」这类口语金额
