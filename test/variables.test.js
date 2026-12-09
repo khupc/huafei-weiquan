@@ -951,3 +951,13 @@ test('P31/P32/P38/P49 第 197 轮：日薪、时薪折月薪；计件按平均�
   assert.strictEqual(k('每天200块，一个月干26天').monthly_wage, 5200);
   assert.strictEqual(k('时薪25，每天10小时，每月26天').monthly_wage, 6500);
 });
+
+test('P51 第 198 轮：押金、保证金、扣身份证提示（劳动合同法第 9、84 条）', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.deepStrictEqual(k('入职的时候公司扣了我两千押金，说干满一年退，公司不退押金').other_issues, ['deposit']);
+  assert.deepStrictEqual(k('公司扣了我的身份证').other_issues, ['deposit']);
+  assert.strictEqual(k('房东不退押金').other_issues, undefined);
+  assert.strictEqual(k('公司没收押金').other_issues, undefined);
+  assert.ok(require('../rules/rules.js').ROUTES.deposit);
+});

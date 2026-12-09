@@ -109,7 +109,7 @@
   function clean(obj) {
     const out = {};
     for (const [k, v] of Object.entries(obj)) {
-      if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x) || (x === 'over_age' && flagOn('P45')) || (x === 'pregnancy' && flagOn('P46')) || (x === 'medical_leave' && flagOn('P47')) || (x === 'part_time' && flagOn('P49')) || (x === 'domestic' && flagOn('P50'))); continue; }
+      if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x) || (x === 'over_age' && flagOn('P45')) || (x === 'pregnancy' && flagOn('P46')) || (x === 'medical_leave' && flagOn('P47')) || (x === 'part_time' && flagOn('P49')) || (x === 'domestic' && flagOn('P50')) || (x === 'deposit' && flagOn('P51'))); continue; }
       const s = F.SLOTS[k] || (k === 'monthly_overtime' && F.PARAM_SLOTS[k]);   // 月工资里的加班费：口述里说了就带上（待确认）
       if (!s || v === null || v === '') continue;
       // 变量 P39：模型偶尔不按格式给（选项给中文标签或 true/false，金额给「9,000元」「1.2万」），能对上的换成标准值，对不上的照旧丢掉
@@ -429,7 +429,7 @@
 
       // ---------- 信息链：所有来源（对话、补正、照片、点选、手改）都写进同一份案件数据，并记下来源 ----------
       const ALL_EVIDENCE = R.EVIDENCE.flatMap(g => g.options);
-      const ISSUE_SAY = { over_age: '已过法定退休年龄', pregnancy: '在孕期、产期或哺乳期', medical_leave: '生病或受伤在治疗', part_time: '做的是兼职或按小时计的工作', domestic: '是家庭直接雇的保姆或月嫂' };
+      const ISSUE_SAY = { over_age: '已过法定退休年龄', pregnancy: '在孕期、产期或哺乳期', medical_leave: '生病或受伤在治疗', part_time: '做的是兼职或按小时计的工作', domestic: '是家庭直接雇的保姆或月嫂', deposit: '公司收了押金或扣了证件' };
       // 变量 P34（第 133 轮）：补充时说了加班、社保、工伤这类新情况，也在补充记录里复述一句（原来没反应，像没听见）
       const ISSUE_MORE = { overtime: '提到加班', annual_leave: '提到年假', social_insurance: '提到社保', work_injury: '提到工伤', platform_work: '提到平台接单或外包', dispatch: '提到劳务派遣', subcontract: '提到挂靠或包工头' };
       const sayIssue = x => ISSUE_SAY[x] || (flagOn('P34') && ISSUE_MORE[x]);
