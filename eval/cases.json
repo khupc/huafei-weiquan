@@ -1153,6 +1153,71 @@
         ]
       },
       "why": "超龄劳动者暂行规定第 19 条：欠薪走仲裁，其他争议向法院起诉；代码照常列出请求，分流卡提示（变量 P45），金额只核欠薪"
+    },
+    {
+      "id": "C39",
+      "group": "daily",
+      "title": "入职一年才补签合同，被口头辞退（语音输入、空格分句）",
+      "today": "2026-12-09",
+      "narrative": "苏州一家公司 2024年3月1日入职 干了一年才补签合同 月薪7000 2026年11月1日老板口头说明天不用来了 没给理由 工资没有拖欠",
+      "facts": {
+        "city": "苏州",
+        "start_date": "2024-03-01",
+        "end_date": "2026-11-01",
+        "monthly_wage": 7000,
+        "signed_contract": "later",
+        "contract_signed_date": "2025-03-01",
+        "separation": "company_terminated",
+        "termination_form": "oral",
+        "termination_reason": "none",
+        "wages_owed": "no"
+      },
+      "expect": {
+        "claims": [
+          "illegal_termination",
+          "reinstatement",
+          "double_wage"
+        ],
+        "severance": "2N",
+        "amounts": {
+          "illegal_termination": 42000,
+          "double_wage": 77000
+        }
+      },
+      "why": "2 年 8 个月，N=3，2N=6×7000=42000；补签前用工满一个月次日 2024-04-01 至补签前一日 2025-02-28 共 11 个月，二倍工资差额 11×7000=77000（时效有争议，题集只核主张值）。第 129、140 轮补签和空格分句识别"
+    },
+    {
+      "id": "C40",
+      "group": "daily",
+      "title": "孕期被以能力不行解除（没标点的整段话）",
+      "today": "2026-12-09",
+      "narrative": "广州天河 2022年7月1日入职 签了合同 月薪12000 我怀孕四个月了 公司说我能力不行 HR发邮件通知解除 2026年11月30日是最后一天 没有提前30天通知 工资没有拖欠",
+      "facts": {
+        "city": "广州",
+        "start_date": "2022-07-01",
+        "end_date": "2026-11-30",
+        "monthly_wage": 12000,
+        "signed_contract": "yes",
+        "separation": "company_terminated",
+        "termination_form": "written",
+        "termination_reason": "incompetence",
+        "notice_30days": "no",
+        "wages_owed": "no",
+        "other_issues": [
+          "pregnancy"
+        ]
+      },
+      "expect": {
+        "claims": [
+          "illegal_termination",
+          "reinstatement"
+        ],
+        "severance": "2N",
+        "amounts": {
+          "illegal_termination": 108000
+        }
+      },
+      "why": "孕期不得依第 40 条解除（劳动合同法第 42 条第 4 项），按违法解除 2N；4 年 5 个月 N=4.5，2N=9×12000=108000；不另算代通知金（变量 P46）"
     }
   ]
 }
