@@ -779,3 +779,12 @@ test('P31 第 178 轮：「三年多前」「前年春节后」「3月中旬」�
   assert.strictEqual(k('22/3/15入职').start_date, '2022-03-15');
   assert.strictEqual(k('今年中秋被辞退').end_date, undefined);
 });
+
+test('P31 第 179 轮：「入职半年才签」是补签，电子合同是书面合同', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const f = k('2022年3月入职，入职半年才签');
+  assert.strictEqual(f.signed_contract, 'later'); assert.strictEqual(f.contract_signed_date, '2022-09-01');
+  assert.strictEqual(k('在钉钉上签的电子合同').signed_contract, 'yes');
+  assert.strictEqual(k('没签电子合同').signed_contract, 'no');
+});
