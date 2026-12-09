@@ -768,3 +768,14 @@ test('P38 第 177 轮：按月说的欠薪每个月都记、「工资欠了8000�
   assert.strictEqual(f.wages_owed_amount, 14000); assert.strictEqual(f.monthly_wage, undefined);
   assert.strictEqual(k('我10月入职，11月8000').wages_owed_amount, undefined);
 });
+
+test('P31 第 178 轮：「三年多前」「前年春节后」「3月中旬」「去年年中」「22/3/15」', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('三年多前入职的').start_date, '2023-12-09');
+  assert.strictEqual(k('前年春节后入职').start_date, '2024-02-01');
+  assert.strictEqual(k('2022年3月中旬入职').start_date, '2022-03-15');
+  assert.strictEqual(k('去年年中入职').start_date, '2025-07-01');
+  assert.strictEqual(k('22/3/15入职').start_date, '2022-03-15');
+  assert.strictEqual(k('今年中秋被辞退').end_date, undefined);
+});

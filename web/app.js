@@ -137,7 +137,7 @@
     const cn = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12 };
     const now = today(), y = +now.slice(0, 4);
     const rel = (dm, day) => { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + dm); if (day === 'end') { d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); } const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; };
-    const ago = s.match(/(\d+|[一二两三四五六七八九十])\s*(年|个月)(半)?前/);   // 「三年前」「八个月前」按今天往前推
+    const ago = s.match((!window.LA.flags || window.LA.flags.on('P34')) ? /(\d+|[一二两三四五六七八九十])\s*(年|个月)多?(半)?前/ : /(\d+|[一二两三四五六七八九十])\s*(年|个月)(半)?前/);   // 同属 P34（第 178 轮）：「三年多前」按三年   // 「三年前」「八个月前」按今天往前推
     if (ago) { const n = +ago[1] || { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[ago[1]]; return rel(-Math.round(ago[2] === '年' ? n * 12 + (ago[3] ? 6 : 0) : n)); }
     if (/上个?月底/.test(s)) return rel(-1, 'end');
     const lmd = (!window.LA.flags || window.LA.flags.on('P34')) && s.match(/(上个?|这个|本)月([0-9]{1,2}|[一二三四五六七八九十]{1,3})[号日]/);   // 第 169 轮：「上个月10号」原来只记到 1 日
@@ -148,6 +148,8 @@
     if (back !== undefined) { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - back); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
     const lw = s.match(/(?:上周|上星期|上礼拜)([一二三四五六日天1-7])/);   // 第 127 轮：「上周五」按日历算
     if (lw) { const i = '一二三四五六日天1234567'.indexOf(lw[1]); const x = i <= 6 ? i : i === 7 ? 6 : i - 8; const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 + x); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
+    // 同属 P34（第 178 轮）：「3月中旬」「前年春节后」「去年年中」「22/3/15」
+    if (!window.LA.flags || window.LA.flags.on('P34')) s = s.replace(/(\d{1,2}|十[一二]|[一二三四五六七八九十])月(上旬|中旬|下旬)/g, (m, mo, w) => `${mo}月${{ 上旬: 5, 中旬: 15, 下旬: 25 }[w]}日`).replace(/(\d{2,4}年|今年|去年|前年)(春节|过年|过完年)/g, '$12月').replace(/(今年|去年|前年|\d{2,4}年)年?中(?![旬国秋午])/g, (m, y) => /年中$/.test(m) || /^(今年|去年|前年)$/.test(y) ? `${y}7月` : m).replace(/^(\d{2})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/, (m, yy, mo, d) => +yy <= y % 100 + 1 ? `20${yy}年${mo}月${d}日` : m);
     s = s.replace(/(\d{1,2}|十[一二]|[一二三四五六七八九十])月(底|末|初|中)(?!旬)/g, (m, mo, w) => { const n = +mo || cn[mo]; return n >= 1 && n <= 12 ? `${n}月${w === '初' ? 1 : w === '中' ? 15 : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][n - 1]}日` : m; })
       .replace(/(\d{2,4}|今|去|前)年(底|末)/g, '$1年12月').replace(/(\d{2,4}|今|去|前)年初/g, '$1年1月').replace(/(上半年|年初)/g, '1月').replace(/下半年/g, '7月').replace(/(年底|年末)/g, '12月')   // 「2022年底」是 2022 年 12 月（第 143 轮）
       .replace(/(去|前)年(这个时候|这时候|同期|这会儿)/g, (m, w) => `${w}年${+now.slice(5, 7)}月`).replace(/^(20\d{2})(\d{2})(\d{2})$/, '$1年$2月$3日')
@@ -240,7 +242,7 @@
       return cn ? { [slot.key]: cn } : {};
     }
     const p34 = !window.LA.flags || window.LA.flags.on('P34');
-    if (slot.type === 'date') { const d = parseDate(text) || (p34 ? parseDate(spokenDate(text)) : null); return d ? { [slot.key]: d } : {}; }
+    if (slot.type === 'date') { const d = (p34 && /旬|春节|过年|年中/.test(text) ? parseDate(spokenDate(text)) : null) || parseDate(text) || (p34 ? parseDate(spokenDate(text)) : null); return d ? { [slot.key]: d } : {}; }
     if (slot.type === 'text') {
       if (p34 && /^(不知道|不清楚|不记得|忘了|记不清|没有|没|不确定)[。！!.]?$/.test(text.trim())) return {};   // P34：答「不知道」不当成公司名
       // 同属 P34：问公司全称时答了别的事（「有社保」「签了」「8000」），不当公司名；像名字的（带公司、厂、店或 4 个字以上没有这些词）才收
