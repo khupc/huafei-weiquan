@@ -1369,3 +1369,11 @@ test('P31/P38 第 244 轮：底薪加课时费逗号后平均七千、提成两�
   assert.strictEqual(k('提成为主，底薪三千，平均每个月能拿九千左右，老板说公司不做了，提成两万多没给').wages_owed_amount, 20000);
   assert.strictEqual(k('月薪底薪2500加提成，平均五六千').monthly_wage, 5000);
 });
+
+test('P31 第 245 轮：拖欠半年受不了自己走了认辞职、一个月后说不用回来了认辞退、没底薪旺季淡季按一年算', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('月薪四千五，公司拖欠了半年工资，我实在受不了自己走了，想要回工资').separation, 'resigned');
+  assert.strictEqual(k('老板说店里生意不好，让我放假一个月，结果一个月后说不用回来了').separation, 'company_terminated');
+  assert.strictEqual(k('没底薪，靠带团提成，旺季一个月一万多，淡季没收入，一年下来大概八万').monthly_wage, 6667);
+});
