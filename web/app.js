@@ -102,8 +102,19 @@
       if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x)); continue; }
       const s = F.SLOTS[k] || (k === 'monthly_overtime' && F.PARAM_SLOTS[k]);   // 月工资里的加班费：口述里说了就带上（待确认）
       if (!s || v === null || v === '') continue;
-      if (s.type === 'choice' && !s.options.some(o => o.value === v)) continue;
-      if (s.type === 'number') { const n = +v; if (!isNaN(n) && n > 0) out[k] = n; continue; }
+      // 变量 P39：模型偶尔不按格式给（选项给中文标签或 true/false，金额给「9,000元」「1.2万」），能对上的换成标准值，对不上的照旧丢掉
+      const p39 = !window.LA.flags || window.LA.flags.on('P39');
+      if (s.type === 'choice' && !s.options.some(o => o.value === v)) {
+        const byLabel = p39 && s.options.find(o => o.label === String(v).trim());
+        const yn = p39 && typeof v === 'boolean' && s.options.some(o => o.value === 'yes') && s.options.some(o => o.value === 'no') ? (v ? 'yes' : 'no') : null;
+        if (byLabel) out[k] = byLabel.value; else if (yn) out[k] = yn;
+        continue;
+      }
+      if (s.type === 'number') {
+        let n = +v;
+        if (p39 && isNaN(n) && typeof v === 'string') { const m = v.replace(/[,，\s]/g, '').match(/^(?:约|大概|共)?(\d+(?:\.\d+)?)(万|千|k|K)?(?:元|块)?$/); if (m) n = parseFloat(m[1]) * (m[2] === '万' ? 10000 : m[2] ? 1000 : 1); }
+        if (!isNaN(n) && n > 0) out[k] = n; continue;
+      }
       if (s.type === 'date') { const d = parseDate(String(v)); if (d) out[k] = d; continue; }
       if (s.type === 'city') { const c = findCity(String(v)); if (c) out[k] = c; continue; }
       out[k] = v;
