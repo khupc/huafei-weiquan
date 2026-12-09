@@ -549,6 +549,8 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
     }
     if (has('labor_proof')) parts.push({ social: '有社保缴费记录', payroll: '有公司账户发的工资流水', badge: '有工牌、工作证或考勤记录', chat: '只有工作群聊天能证明在这上班', none: '暂时没有证明劳动关系的材料' }[facts.labor_proof]);
     if (has('company_offer')) parts.push(`公司开价 ${money(facts.company_offer)}`);
+    // 变量 P45–P47 认出的身份情形也复述一句，方便用户纠正（值只在对应开关打开时才会出现）
+    if (has('other_issues')) for (const [k, txt] of [['over_age', '已过法定退休年龄'], ['pregnancy', '在孕期、产期或哺乳期'], ['medical_leave', '生病或受伤在治疗']]) if (facts.other_issues.includes(k)) parts.push(txt);
     const out = parts.filter(Boolean).join('，');
     return out && !out.startsWith('你') ? '你' + out : out;
   }

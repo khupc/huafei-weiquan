@@ -392,12 +392,18 @@
 
       // ---------- 信息链：所有来源（对话、补正、照片、点选、手改）都写进同一份案件数据，并记下来源 ----------
       const ALL_EVIDENCE = R.EVIDENCE.flatMap(g => g.options);
+      const ISSUE_SAY = { over_age: '已过法定退休年龄', pregnancy: '在孕期、产期或哺乳期', medical_leave: '生病或受伤在治疗' };
       function merge(found, source) {
         source = source || '你在对话里说的';
         const changed = [];
         for (const [k, v] of Object.entries(found)) {
           if (st.manual[k] || k === 'company_offer_note') continue;
-          if (k === 'other_issues') { st.facts.other_issues = [...new Set([...(st.facts.other_issues || []), ...v])]; continue; }
+          if (k === 'other_issues') {
+            const had = st.facts.other_issues || [];
+            st.facts.other_issues = [...new Set([...had, ...v])];
+            if (v.some(x => !had.includes(x) && ISSUE_SAY[x])) changed.push('other_issues');   // 变量 P45–P47 认出的身份情形要复述给用户
+            continue;
+          }
           if (st.facts[k] === v) continue;
           // 用户确认过事实以后，AI 不能直接改影响请求或金额的字段，只能提出来让用户选
           const old = st.facts[k];
@@ -459,7 +465,7 @@
       }, { immediate: true });
 
       function recapOf(keys) {
-        return keys.filter(k => F.SLOTS[k] || F.PARAM_SLOTS[k]).map(k => `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).join('；');
+        return keys.filter(k => F.SLOTS[k] || F.PARAM_SLOTS[k] || k === 'other_issues').map(k => k === 'other_issues' ? (st.facts.other_issues || []).filter(x => ISSUE_SAY[x]).map(x => ISSUE_SAY[x]).join('；') : `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).filter(Boolean).join('；');
       }
       function display(k, v) {
         if (v == null || v === '') return '未填';
