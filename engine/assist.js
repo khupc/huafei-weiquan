@@ -39,6 +39,12 @@
     }
     // 变量 P37：问得最多的「多久内要申请」原来没有现成回答，模型用不了时会被答成「仲裁要多久」
     if (!(root.LA && root.LA.flags) || root.LA.flags.on('P37')) out.push({ id: 'FAQ-limit', title: '离职多久内要申请仲裁', text: '离职后 1 年内要申请，从知道或应当知道权利被侵害之日起算；在职期间被拖欠工资不受这 1 年限制，但离职后也要在 1 年内申请（调解仲裁法第 27 条）。「分析」页会按你的离职日期算出截止日。', review: 'ok' });
+    // 同属 P37（第 138 轮）：模型用不了时问得多却没有现成回答的三问，条文已核（劳动合同法第 50、89 条；调解仲裁法第 21 条；劳社部发〔2005〕12号第二条）
+    if (!(root.LA && root.LA.flags) || root.LA.flags.on('P37')) {
+      out.push({ id: 'FAQ-cert', title: '公司不给离职证明怎么办', text: '公司应当在解除或终止劳动合同时出具证明，并在 15 日内办理档案和社保关系转移（劳动合同法第 50 条）。不出具的，可以向当地劳动监察（12333）投诉，由劳动行政部门责令改正；给你造成损害的（比如新单位因此不能入职），公司要赔偿（第 89 条），可以一并写进仲裁请求。', review: 'ok' });
+      out.push({ id: 'FAQ-nocontract', title: '没签劳动合同能申请仲裁吗', text: '能。没签合同也可以用工资支付记录、社保缴费记录、工作证、考勤记录、同事证言等证明存在劳动关系（劳社部发〔2005〕12号第二条），工作群聊天可以作补充。入职满一个月还没签的，还可以主张二倍工资（劳动合同法第 82 条）。', review: 'ok' });
+      out.push({ id: 'FAQ-venue', title: '去哪里申请仲裁', text: '可以去劳动合同履行地（你实际上班的地方），也可以去公司所在地的仲裁委；两边都申请了的，由履行地的仲裁委管（调解仲裁法第 21 条）。「怎么交」页按你的城市写了具体去哪、能不能网上交。', review: 'ok' });
+    }
     if (region) {
       const f = region.application_format || {};
       const t = [f.jurisdiction, f.online_note, f.pre_mediation, f.submit_note, f.mail, f.hearing_note, f.court_note].filter(Boolean).join(' ');
