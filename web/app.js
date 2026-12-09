@@ -141,12 +141,13 @@
     if (/上个?月底/.test(s)) return rel(-1, 'end');
     if (/上个?月/.test(s)) return rel(-1);
     if (/(这个|本)月/.test(s)) return rel(0);
-    const back = { 今天: 0, 昨天: 1, 前天: 2 }[(s.match(/今天|昨天|前天/) || [])[0]];
+    const back = { 今天: 0, 昨天: 1, 前天: 2, 大前天: 3, 上上周: 14, 上上星期: 14 }[(s.match((!window.LA.flags || window.LA.flags.on('P34')) ? /今天|昨天|大前天|前天|上上周|上上星期/ : /今天|昨天|前天/) || [])[0]];   // P34（第 143 轮）：「大前天」原来被当成前天
     if (back !== undefined) { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - back); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
     const lw = s.match(/(?:上周|上星期|上礼拜)([一二三四五六日天1-7])/);   // 第 127 轮：「上周五」按日历算
     if (lw) { const i = '一二三四五六日天1234567'.indexOf(lw[1]); const x = i <= 6 ? i : i === 7 ? 6 : i - 8; const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 + x); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
     s = s.replace(/(\d{1,2}|十[一二]|[一二三四五六七八九十])月(底|末|初|中)(?!旬)/g, (m, mo, w) => { const n = +mo || cn[mo]; return n >= 1 && n <= 12 ? `${n}月${w === '初' ? 1 : w === '中' ? 15 : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][n - 1]}日` : m; })
-      .replace(/(上半年|年初)/g, '1月').replace(/下半年/g, '7月').replace(/(年底|年末)/g, '12月')
+      .replace(/(\d{2,4}|今|去|前)年(底|末)/g, '$1年12月').replace(/(\d{2,4}|今|去|前)年初/g, '$1年1月').replace(/(上半年|年初)/g, '1月').replace(/下半年/g, '7月').replace(/(年底|年末)/g, '12月')   // 「2022年底」是 2022 年 12 月（第 143 轮）
+      .replace(/(去|前)年(这个时候|这时候|同期|这会儿)/g, (m, w) => `${w}年${+now.slice(5, 7)}月`).replace(/^(20\d{2})(\d{2})(\d{2})$/, '$1年$2月$3日')
       .replace(/(国庆节?|十一假期)/g, '10月1日').replace(/(双十一|双11)/g, '11月11日').replace(/元旦/g, '1月1日').replace(/(五一|劳动节)/g, '5月1日');   // 「前年国庆后」
     let t = s.replace(/\s+/g, '').replace(/年的/g, '年').replace(/(十[一二]|[一二三四五六七八九十])月/g, (m, c) => cn[c] + '月').replace(/月份/g, '月');   // 「23年的12月」
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/, (m, w, mo) => `${y - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);

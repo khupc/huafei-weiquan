@@ -632,3 +632,12 @@ test('P37 第 138 轮：离职证明、没签合同、去哪申请三问有现�
   const ids = A.kb ? A.kb(null).map(e => e.id) : [];
   for (const id of ['FAQ-cert', 'FAQ-nocontract', 'FAQ-venue', 'FAQ-reject', 'FAQ-absent', 'FAQ-overdue']) assert.ok(ids.includes(id), id);
 });
+
+test('P31 第 143 轮：2022年底、去年底、大前天、上上周', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('2022年底入职，上个月被辞退').start_date, '2022-12-01');
+  assert.strictEqual(k('去年底被辞退，2020年入职').end_date, '2025-12-01');
+  assert.strictEqual(k('大前天被辞退了').end_date, '2026-12-06');
+  assert.strictEqual(k('上上周被开了').end_date, '2026-11-25');
+});

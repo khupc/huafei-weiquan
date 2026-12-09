@@ -435,7 +435,7 @@
     if (p31) t = t.replace(/(年)的(?=[\d一二三四五六七八九十]{1,3}月)/g, '$1').replace(/([一二三四五六七八九十]{1,3})月份?/g, (m, c) => { const n = cnNum(c); return n >= 1 && n <= 12 ? `${n}月` : m; }).replace(/(\d{1,2})月份/g, '$1月');
     // 同属 P31（第 127 轮）：「11月底」「月初」「2022年下半年」「今年双十一」「2021年国庆」规整成具体日期（年份前缀才认节日，避免「国庆值班」被当成日期）
     if (p31) t = t.replace(/(\d{1,2})月(底|末|初|中)(?![旬])/g, (m, mo, w) => +mo >= 1 && +mo <= 12 ? `${mo}月${w === '初' ? 1 : w === '中' ? 15 : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]}日` : m)
-      .replace(/(\d{2,4}年|今年|去年|前年)(上半年|年初|开年)/g, '$11月').replace(/(\d{2,4}年|今年|去年|前年)(下半年)/g, '$17月').replace(/(\d{2,4}年|今年|去年|前年)(年底|年末)/g, '$112月')
+      .replace(/(\d{2,4}年|今年|去年|前年)(上半年|年初|开年)/g, '$11月').replace(/(\d{2,4}年|今年|去年|前年)(下半年)/g, '$17月').replace(/(\d{2,4}年|今年|去年|前年)(年底|年末)/g, '$112月').replace(/(\d{2,4}|今|去|前)年(底|末)/g, '$1年12月').replace(/(\d{2,4}|今|去|前)年初/g, '$1年1月')
       .replace(/(\d{2,4}年|今年|去年|前年)(国庆节?|十一假期)/g, '$110月1日').replace(/(\d{2,4}年|今年|去年|前年)(双十一|双11)/g, '$111月11日').replace(/(\d{2,4}年|今年|去年|前年)(元旦)/g, '$11月1日').replace(/(\d{2,4}年|今年|去年|前年)(五一|劳动节)/g, '$15月1日');
     t = t.replace(/(前年|去年|今年)(\d{1,2})月/g, (m, w, mo) => `${yNow - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
     if (p31) t = t.replace(/(^|[^\d])(\d{2})年(\d{1,2})月/g, (m, pre, yy, mo) => +yy <= yNow % 100 + 1 ? `${pre}20${yy}年${mo}月` : m);
@@ -478,6 +478,8 @@
     if (!out.end_date && out.separation && out.separation !== 'still_employed' && !(p31 && out.separation === 'mutual' && /还没签|没签字|还没同意|没答应/.test(t))) {   // 同属 P31：协商解除还没签，「上周」是谈话的日子，不是离职日
       if (/上个月|上月/.test(t)) out.end_date = addMonths(ref, -1).slice(0, 8) + '01';
       else if (/今天|昨天|这周|本周|刚刚/.test(t)) out.end_date = ref;
+      else if (p31 && /大前天/.test(t)) out.end_date = addDays(ref, -3);   // 第 143 轮
+      else if (p31 && /上上(周|星期|礼拜)/.test(t)) out.end_date = addDays(ref, -14);
       else if (p31 && /前天/.test(t)) out.end_date = addDays(ref, -2);
       else if (p31 && /(上周|上星期|上礼拜)[一二三四五六日天1-7]/.test(t)) { const wd = '一二三四五六日天1234567'.indexOf(t.match(/(?:上周|上星期|上礼拜)([一二三四五六日天1-7])/)[1]); const x = wd >= 0 && wd <= 6 ? wd : wd === 7 ? 6 : wd - 8; const d = new Date(ref + 'T00:00:00Z').getUTCDay(); out.end_date = addDays(ref, -((d + 6) % 7) - 7 + x); }   // 第 127 轮：「上周五」按日历算
       else if (p31 && /上周|上星期|上礼拜/.test(t)) out.end_date = addDays(ref, -7);
