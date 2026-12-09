@@ -997,3 +997,12 @@ test('P30 第 203 轮：「补偿按N给，但只按基本工资四千算」记�
   assert.strictEqual(f.company_offer_n_plus, 0); assert.strictEqual(f.company_offer_base, 4000);
   assert.strictEqual(k('公司说给N+1').company_offer_base, undefined);
 });
+
+test('P31/P38 第 204 轮：「上半年提成一共拿了三万多」不是月薪也不是欠薪；「我还没被辞」是还在职', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const f = k('我在合肥一家装修公司做设计师，2023年5月入职，底薪3000加提成，上半年提成一共拿了三万多，公司从9月开始拖着不发提成，我11月走的');
+  assert.strictEqual(f.monthly_wage, undefined); assert.strictEqual(f.wages_owed_amount, undefined); assert.strictEqual(f.wages_owed, 'yes');
+  assert.strictEqual(k('底薪4500，提成每月两千左右，一共六千五').monthly_wage, 6500);
+  assert.strictEqual(k('PIP没过就要辞退我，我还没被辞，现在该怎么办').separation, 'still_employed');
+});
