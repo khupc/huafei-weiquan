@@ -467,3 +467,11 @@ test('P38 中文金额（两万五千、一万二千三百）、包工头欠钱�
   assert.strictEqual(F.keywordExtract('干了一年零三个月，被辞退了', '2026-12-09').start_date, '2025-09-09');
   assert.strictEqual(F.keywordExtract('队长说我睡岗把我开除了', '2026-12-09').termination_reason, 'misconduct');
 });
+
+test('P38 在职欠薪说法：拖了两个月、10月和11月没发、先发了3000还差4000', () => {
+  const F = require('../engine/facts.js');
+  assert.strictEqual(F.keywordExtract('公司说下个月统一发，已经拖了两个月', '2026-12-09').wages_owed_months, 2);
+  assert.strictEqual(F.keywordExtract('10月和11月的工资都没发，每月7500', '2026-12-09').wages_owed_months, 2);
+  const o = F.keywordExtract('老板说钱紧，9月工资先发了3000，还差4000没发', '2026-12-09');
+  assert.strictEqual(o.wages_owed_amount, 4000); assert.ok(!o.monthly_wage);
+});

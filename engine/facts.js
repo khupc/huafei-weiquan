@@ -259,7 +259,7 @@
     const N = '(\\d+|[一二两三四五六七八九十半]+)';
 
     const p32 = !(root.LA && root.LA.flags) || root.LA.flags.on('P32');   // 变量 P32：工资口径（税前优先、底薪加提成取合计、年薪、月入）
-    const tw = p32 ? t.split(/[，,；;。]/).filter(c => !/期望|希望|想要|要求|offer|面试/.test(c) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P45')) && /退休金|养老金|退休工资/.test(c))).join('，') : t;   // 同属 P32：「期望月薪1万」不是现在的工资；同属 P45：「退休金每月2000」也不是
+    const tw = p32 ? t.split(/[，,；;。]/).filter(c => !/期望|希望|想要|要求|offer|面试|先发了?|只发了?\d|才发了?\d|还差/.test(c) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P45')) && /退休金|养老金|退休工资/.test(c))).join('，') : t;   // 同属 P32：「期望月薪1万」不是现在的工资；同属 P45：「退休金每月2000」也不是
     const WK = p32 ? '月薪|工资|月工资|每月|一个月|月入|月收入' : '月薪|工资|月工资|每月|一个月';
     const wage = tw.match(new RegExp(`(?:${WK})[^\\d一二两三四五六七八九十万千]{0,4}(\\d+(?:\\.\\d+)?)(万|千|k|K)?`));   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
     if (wage) {
@@ -370,7 +370,7 @@
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t)) out.signed_contract = 'yes';
 
     // 同属 P28：「没有欠工资」「没拖欠」「按时发了」不算欠薪。逐句看：有一句真说欠了就算欠；只有否定说法时记成没欠
-    const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪|工资(?!条|单)[^，。]{0,8}还没(发|给)|(个月|天)[^，。]{0,3}(工资)?(没结|没发)|工资没结|(老板|公司|包工头|厂里|工头|老板娘)(?:(?!没|不|未|从)[^，。]){0,4}欠(我|我们)|工资[^，。]{0,4}(欠了|拖了)/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
+    const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪|工资(?!条|单)[^，。]{0,8}还没(发|给)|(个月|天)[^，。]{0,3}(工资)?(没结|没发)|工资没结|(老板|公司|包工头|厂里|工头|老板娘)(?:(?!没|不|未|从)[^，。]){0,4}欠(我|我们)|工资[^，。]{0,4}(欠了|拖了)|拖了[^，。]{0,3}(\d+|[一两二三四五六七八九十半])个?月|工资(?!条|单)[^，。]{0,3}没(发|给)|(只|才)?发了?一半|还差[^，。]{0,3}\d+[^，。]{0,3}没发/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
     const owedClauses = t.split(/[。，,；;！!？?]/).filter(c => OWED.test(c) && !(p28 && /(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, c.match(OWED).index))));
     const owedReal = !p28 ? owedClauses.length > 0 : owedClauses.some(c => { const m = c.match(OWED); if (/(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, m.index))) return false; return !/(没有?|不|未|从不|从没|从来没)$/.test(c.slice(0, m.index)) || /拖欠了|欠了/.test(c); });
     if (p28 && !owedReal && (owedClauses.length || /按时(发|足额)|工资都(按时)?发了|工资照发/.test(t))) out.wages_owed = 'no';
@@ -380,7 +380,13 @@
       // 先找挨着「欠」「没发」的月数，避免把「工资 7000 一个月」当成欠了一个月
       const months = t.match(/(?:欠|拖|没发)[^，。\d]{0,4}(\d+|[一两二三四五六七八九十])\s*个月/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月[^，。]{0,4}(?:工资)?(?:没发|没给|欠)/) || t.match(/(\d+|[一两二三四五六七八九十])\s*个月/);
       if (months && /欠|没发|拖/.test(t)) out.wages_owed_months = cn[months[1]] || +months[1];
-      else if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && /(欠|拖)[^，。]{0,4}半年|半年[^，。]{0,4}(工资)?(没发|没给)/.test(t)) out.wages_owed_months = 6;   // 同属 P38：「拖欠了半年工资」
+      else if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && /(欠|拖)[^，。]{0,4}半年|半年[^，。]{0,4}(工资)?(没发|没给)/.test(t)) out.wages_owed_months = 6;
+      // 同属 P38：「10月和11月的工资都没发」数月份
+      const ml = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && !out.wages_owed_months && t.match(/((?:\d{1,2}月[、和与及跟,，]?){2,})的?工资[^，。]{0,3}(都|也)?(没发|没给)/);
+      if (ml) out.wages_owed_months = (ml[1].match(/\d{1,2}月/g) || []).length;
+      // 同属 P38：「还差4000没发」「还欠4000」
+      const rest = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && t.match(/还(?:差|欠)[^\d，。]{0,3}(\d+(?:\.\d+)?)(万)?[^，。]{0,3}(?:没发|没给|元|块|$)/);
+      if (rest) out.wages_owed_amount = parseFloat(rest[1]) * (rest[2] ? 10000 : 1);   // 同属 P38：「拖欠了半年工资」
       const per = (p32 ? tw : t).match(/每(?:个)?月[^\d]{0,6}(\d+(?:\.\d+)?)\s*(万)?/);   // 同属 P32/P45：期望工资、退休金的「每月」不算欠付
       if (per && out.wages_owed_months) out.wages_owed_per_month = parseFloat(per[1]) * (per[2] ? 10000 : 1);
       const owed = t.match(/(?:一共|总共|合计|共)?欠[^\d个]{0,6}(\d+(?:\.\d+)?)\s*(万)?\s*(?:元|块)/) || t.match(/(?:一共|总共|合计|共)欠[^\d]{0,4}(\d+(?:\.\d+)?)\s*(万)?(?!\s*个月)/);
