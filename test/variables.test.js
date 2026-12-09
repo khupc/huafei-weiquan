@@ -359,7 +359,8 @@ test('P45 退休返聘、领养老金的认出超龄；快退休、家人退休�
   const has = t => (F.keywordExtract(t, '2026-12-09').other_issues || []).includes('over_age');
   assert.ok(has('我退休后被返聘到物业公司当保安，老板拖欠两个月工资'));
   assert.ok(has('领着养老金在厂里看门，被辞退了'));
-  for (const t of ['我妈退休了，我被辞退', '我快退休了公司把我辞退', '还没到退休年龄就被劝退', '公司说我到了退休年龄要终止合同', '同事退休后返聘了']) assert.ok(!has(t), t);
+  assert.ok(has('我今年63岁，在小区当保安'));
+  for (const t of ['我今年58岁', '我妈65岁了', '干了61个月', '我妈退休了，我被辞退', '我快退休了公司把我辞退', '还没到退休年龄就被劝退', '公司说我到了退休年龄要终止合同', '同事退休后返聘了']) assert.ok(!has(t), t);
   const R = require('../rules/rules.js');
   assert.deepStrictEqual(R.ROUTES.over_age.when_issues, ['over_age']);
 });

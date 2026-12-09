@@ -444,6 +444,11 @@
       const pre = c.slice(0, m.index);
       return !/(快|还没|还没有|没到|不到|离|还差|马上|要|准备|就要|将要|没有)[^，。]{0,3}$/.test(pre) && !/(妈|爸|母亲|父亲|父母|老公|老婆|爱人|家人|亲戚|同事|朋友|他|她|领导|老板)[^我]{0,4}$/.test(pre) && !/快|没到|还差|准备/.test(m[0]) && !/终止|到期/.test(c);   // 「到了退休年龄公司终止合同」是刚到龄时的争议，另说
     })) issues.push('over_age');
+    // 同属 P45：自己说了 61 岁及以上的，不论男女都已过法定退休年龄（延迟退休到 2026 年最多推到 60 岁零几个月）
+    else if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P45')) && t.split(/[，,；;。！!？?]/).some(c => {
+      const m = c.match(/(?:我|本人)(?:今年|现在|已经)*(\d{2})岁|(?:^|[^\d])(\d{2})岁了/);
+      return m && +(m[1] || m[2]) >= 61 && !/(妈|爸|母亲|父亲|父母|老公|老婆|爱人|家人|亲戚|同事|朋友|他|她|领导|老板)[^我]{0,4}$/.test(c.slice(0, c.indexOf((m[1] || m[2]) + '岁', m.index)));
+    })) issues.push('over_age');
     if (issues.length) out.other_issues = issues;
 
     const company = t.match(/([一-龥]{2,30}(?:有限责任公司|股份有限公司|有限公司|集团))/);
