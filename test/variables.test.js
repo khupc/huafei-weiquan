@@ -815,3 +815,12 @@ test('P31/P33 第 183 轮：「公司跟我协商解除……我签了协议」�
   assert.strictEqual(f.mutual_initiator, 'company'); assert.strictEqual(f.signed_exit_doc, 'yes');
   assert.strictEqual(k('公司跟我协商解除，我还没签').signed_exit_doc, undefined);
 });
+
+test('P30 第 184 轮：「公司把我辞退了，赔了我两万块」记开价；「给了我3000元」没说补偿不记', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('上个月10号公司把我辞退了，赔了我两万块，让我签了离职协议').company_offer, 20000);
+  assert.strictEqual(k('公司把我辞退了，给了我3000元补偿').company_offer, 3000);
+  assert.strictEqual(k('公司把我辞退了，给了我3000元').company_offer, undefined);
+  assert.strictEqual(k('公司把我辞退了，给了我一个月时间找工作').company_offer, undefined);
+});
