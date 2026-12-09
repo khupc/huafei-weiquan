@@ -597,7 +597,8 @@
           const pref = { '2N': ['illegal_termination'], N: ['economic_compensation'], 'N+notice': ['economic_compensation', 'notice_pay'] }[(analysis.value.severance || {}).type] || [];
           // 变量 P6：只默认勾选用户自己说过的请求（劳动关系以外的要件都已满足）。否则没提过的「拖欠工资」会被勾上又因缺金额卡住下一步，
           // 没说过没签合同的也会被算进二倍工资。其余请求仍在清单里，用户可以自己勾
-          const ids = analysis.value.claims.filter(c => !flagOn('P6') || heardClaim(c)).map(c => c.id).filter(id => id !== 'reinstatement');
+          const ids = analysis.value.claims.filter(c => !flagOn('P6') || heardClaim(c)).map(c => c.id).filter(id => id !== 'reinstatement')
+            .filter(id => !(flagOn('P45') && (st.facts.other_issues || []).includes('over_age')) || id === 'unpaid_wages');   // 同属 P45：超龄的只默认勾拖欠工资（能仲裁的那项），其余留给用户自己勾
           const pick = [];
           for (const id of [...pref.filter(id => ids.includes(id)), ...ids]) if (!pick.includes(id) && !E.conflicts([...pick, id]).length) pick.push(id);
           st.selected = pick;
