@@ -913,3 +913,11 @@ test('P31/P38 第 193 轮：通知下月解除不倒退年份、手被机器压�
   assert.ok(k('我在厂里干活的时候手被机器压伤了').other_issues.includes('work_injury'));
   assert.strictEqual(k('老板欠我三个月工钱').wages_owed, 'yes');
 });
+
+test('P31 第 194 轮：「老板/雇主说不用我了」按口头辞退', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('老板说不用我了').separation, 'company_terminated');
+  assert.strictEqual(k('雇主说不用我了').termination_form, 'oral');
+  assert.strictEqual(k('我怕老板说不用我了').separation, undefined);
+});
