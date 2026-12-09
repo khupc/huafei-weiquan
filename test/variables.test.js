@@ -1437,3 +1437,11 @@ test('P25/P31 第 251 轮：拖了两个月工资后发通知解除认公司解�
   assert.strictEqual(b.separation, 'company_terminated'); assert.strictEqual(b.company_offer_n_plus, 3);
   assert.strictEqual(k('律所说我不适合这个岗位，让我两周内交接完离开').separation, 'company_terminated');
 });
+
+test('P31 第 252 轮：新老板说原来的员工一律不要、让我回家休息不再排班认辞退', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('酒店被卖了，新老板说原来的员工一律不要').separation, 'company_terminated');
+  assert.strictEqual(k('老板说我年纪大了手脚慢，让我回家休息，不再排班').separation, 'company_terminated');
+  assert.strictEqual(k('下个月不再排班吗').separation, undefined);
+});
