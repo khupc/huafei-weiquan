@@ -690,3 +690,11 @@ test('P46 第 166 轮：「需要准备什么材料我怀孕了」认孕期，�
   assert.strictEqual(k('我们打算明年要孩子，现在怀孕了吗不确定').other_issues, undefined);
   assert.strictEqual(k('期望下份工作月薪两万一个月八千五').monthly_wage, 8500);
 });
+
+test('P31 第 168 轮：「嫌我年纪大」「看我不顺眼」按给了别的理由，「上班玩手机」按违纪', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('公司嫌我年纪大把我辞退了').termination_reason, 'other');
+  assert.strictEqual(k('领导看我不顺眼就把我辞退了').termination_reason, 'other');
+  assert.strictEqual(k('说我上班玩手机把我开除了').termination_reason, 'misconduct');
+});
