@@ -44,7 +44,8 @@
 
   function missing(facts, keys) {
     const labels = { start_date: '入职日期', end_date: '离职日期', monthly_wage: '月工资', wages_owed_amount: '欠付金额' };
-    return keys.filter(k => facts[k] == null || facts[k] === '').map(k => labels[k] || k);
+    const p39 = !(root.LA && root.LA.flags) || root.LA.flags.on('P39');   // 变量 P39（第 146 轮）：负数、非数字的金额当成没填，不算出负的赔偿金
+    return keys.filter(k => facts[k] == null || facts[k] === '' || (p39 && ['monthly_wage', 'wages_owed_amount'].includes(k) && !(+facts[k] >= 0))).map(k => labels[k] || k);
   }
 
   // 保守口径的月工资：扣掉加班费（各地是否计入基数不一，L-06）

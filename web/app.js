@@ -580,6 +580,7 @@
         const s = F.SLOTS[k] || F.PARAM_SLOTS[k];
         delete st.pending[k];
         if (v === '' || v == null) { delete st.facts[k]; delete st.manual[k]; return; }
+        if (flagOn('P39') && s.type === 'number' && !(+v >= 0)) { flash('请填 0 或正数'); return; }   // 同属 P39（第 146 轮随机测试）：负数、非数字原来照存，算出负的赔偿金
         st.facts[k] = s.type === 'number' ? +v : v;
         st.manual[k] = true; st.sources[k] = '你改的'; st.lastTrigger = '你改了「' + s.label + '」';
       }
