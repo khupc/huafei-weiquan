@@ -258,7 +258,7 @@
     if (!(root.LA && root.LA.flags) || root.LA.flags.on('P28')) {
       const REL = '老公|老婆|丈夫|妻子|爱人|媳妇|对象|男朋友|女朋友|妈妈|妈|爸爸|爸|母亲|父亲|儿子|女儿|孩子|哥哥|哥|姐姐|姐|弟弟|弟|妹妹|妹|朋友|同事|亲戚|家人|表[哥姐弟妹]|堂[哥姐弟妹]|舅舅|叔叔|阿姨|姑姑|小姨';
       const px = t.match(new RegExp('(?:帮|替|代)(?:我的?|我家)?(' + REL + ')(?:[^，。？?]{0,4})(?:问|咨询|打听|看看|查查)'));
-      if (px) t = t.replace(px[0], '').replace(new RegExp('(?:我的?|我家)?' + px[1] + '(?![们])', 'g'), '我').replace(/[他她](?=们)/g, '我').replace(/[他她]/g, '我').replace(/^[，,\s]*(?:一下|的)?[，,。]*/, '');
+      if (px) t = t.replace(px[0], '').replace(new RegExp('(?<![他她])(?:我的?|我家)?' + px[1] + '(?![们])', 'g'), '我').replace(/[他她](?=们)/g, '我').replace(/[他她]/g, '我').replace(/^[，,\s]*(?:一下|的)?[，,。]*/, '');
     }
     const origT = t;
     const p31 = !(root.LA && root.LA.flags) || root.LA.flags.on('P31');   // 变量 P31：常见口语说法（被开了、两年半、22年10月、进的公司）；合同到期不续不认，原因见 P16 注释
