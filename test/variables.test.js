@@ -1211,3 +1211,15 @@ test('P31 第 227 轮：追问时答「工厂倒闭遣散了」「说我试用�
   assert.strictEqual(k('说我试用期不合格').separation, 'company_terminated');
   assert.strictEqual(k('听说要遣散了').separation, undefined);
 });
+
+test('P31/P29/P45/P28 第 228 轮：整段没标点的口述', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const a = k('我在惠州一家电子厂上班两年了每个月五千多前天组长说我不服从安排让我去财务结账走人合同签了社保也交了');
+  assert.strictEqual(a.separation, 'company_terminated'); assert.strictEqual(a.end_date, '2026-12-07'); assert.strictEqual(a.start_date, '2024-12-07');
+  assert.strictEqual(k('如果不服从安排就让我去财务结账走人').separation, undefined);
+  const b = k('酒店转让了，新老板不要老员工，给了一个月工资');
+  assert.strictEqual(b.separation, 'company_terminated'); assert.strictEqual(b.company_offer_months, 1);
+  assert.ok(k('我老爸在建筑工地干活六十二岁了包工头欠他两个月工资一万多').other_issues.includes('over_age'));
+  assert.ok(!(k('我爸六十五岁了，我在公司被辞退了').other_issues || []).includes('over_age'));
+});
