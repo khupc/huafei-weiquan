@@ -1040,3 +1040,12 @@ test('P28/P31 第 208 轮：开头讲家人、后面用「她」的按代问；�
   assert.strictEqual(k('最近三个月工资都只发了一半，我想走，但听说自己辞职拿不到补偿').separation, undefined);
   assert.strictEqual(k('我辞职了，公司不给结工资').separation, 'resigned');
 });
+
+test('P31/P32 第 209 轮：「业绩不行」认不胜任；「底薪加佣金大概五千」；「没有岗位了让我回家」认辞退', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('经理口头通知我明天不用来了，说我业绩不行').termination_reason, 'incompetence');
+  assert.strictEqual(k('每个月底薪加佣金大概五千').monthly_wage, 5000);
+  assert.strictEqual(k('劳务公司说没有岗位了让我回家').separation, 'company_terminated');
+  assert.strictEqual(k('公司说没有岗位了让我回家等通知').separation, undefined);
+});
