@@ -172,17 +172,24 @@
       next: '拖欠工资这类可以照常申请仲裁。辞退赔偿金、二倍工资能不能要、怎么要，建议先拨 12348 或咨询律师；已经领养老金的，法院一般按劳务关系处理（劳动争议司法解释（一）第 32 条）。',
       review: '待校准',
     },
+    // 变量 P49：非全日制用工。劳动合同法第 68 条（一般平均每日不超过 4 小时、每周累计不超过 24 小时）、第 69 条（可以订立口头协议）、第 71 条（任何一方可随时通知终止，用人单位不向劳动者支付经济补偿）、第 72 条（工资结算周期最长不超过 15 日）
+    part_time: {
+      title: '可能是非全日制用工（兼职、小时工）', when_issues: ['part_time'],
+      why: '按《劳动合同法》，非全日制用工一般是平均每天不超过 4 小时、每周不超过 24 小时：可以只口头约定（第 69 条），双方随时可以终止，公司不付经济补偿（第 71 条）。所以辞退赔偿、经济补偿、没签合同的二倍工资大多要不到，欠的工资照样可以要。',
+      next: '如果你实际每天干超过 4 小时或每周超过 24 小时，只是公司叫「兼职」，可以按全日制主张，要准备考勤、排班表、打卡记录证明工时。拿不准的先拨 12348 问一下。',
+      review: '待校准',
+    },
   };
 
   // 分档条件（校准文档 5.3）。顺序：命中 disputed_when → 有争议；缺 solid_requires → 需补证；否则基本稳。
   // 条件名在 engine/engine.js 的 DISPUTE / SOLID 里实现。
   const TIER_RULES = {
-    illegal_termination: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'pre2008_high_income', 'overtime_base_regional'], solid_requires: ['written_termination'], review: OK },
-    reinstatement: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc'], solid_requires: [], review: OK },
-    double_wage: { disputed_when: ['hr_role', 'refused_to_sign', 'double_wage_beyond_limitation', 'overtime_base_regional'], solid_requires: [], review: OK },
+    illegal_termination: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'pre2008_high_income', 'overtime_base_regional', 'part_time'], solid_requires: ['written_termination'], review: OK },
+    reinstatement: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'part_time'], solid_requires: [], review: OK },
+    double_wage: { disputed_when: ['hr_role', 'refused_to_sign', 'double_wage_beyond_limitation', 'overtime_base_regional', 'part_time'], solid_requires: [], review: OK },
     unpaid_wages: { disputed_when: ['unpaid_beyond_limitation'], solid_requires: [], review: OK },
-    economic_compensation: { disputed_when: ['constructive_resignation', 'pre2008_high_income', 'overtime_base_regional'], solid_requires: [], review: OK },
-    notice_pay: { disputed_when: [], solid_requires: ['written_termination'], review: OK },
+    economic_compensation: { disputed_when: ['constructive_resignation', 'pre2008_high_income', 'overtime_base_regional', 'part_time'], solid_requires: [], review: OK },
+    notice_pay: { disputed_when: ['part_time'], solid_requires: ['written_termination'], review: OK },
   };
 
   // 证据模板（校准文档 5.1）：分组 → 证明目的 → 备选材料

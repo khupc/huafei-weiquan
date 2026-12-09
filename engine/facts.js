@@ -277,7 +277,7 @@
       '月薪|工资|月工资|每月|一个月';
     const wageAll = [...tw.matchAll(new RegExp(`(?:${WK})[^\\d一二两三四五六七八九十万千${p32 ? '，。；' : ''}]{0,4}(\\d+(?:\\.\\d+)?)(万|千|k|K${p32 ? '|w|W' : ''})?${p32 ? '(\\d)?' : ''}`, 'g'))];
     // 同属 P32（第 140 轮组合测试）：「欠我两个月工资，2023年5月入职」的 2023 是年份、「工资，22年10月」的 22 也不是，跳过接着找；关掉 P32 时仍取第一个
-    const wage = !p32 ? wageAll[0] : wageAll.find(m => !/天|日薪/.test(m[0]) && !/^\s*(年(?!假)|岁|个?月|天|号|日|点)/.test(tw.slice(m.index + m[0].length)) && !(parseFloat(m[1]) < 100 && !m[2])) || null;   /* 都不像月薪时交给下面的中文金额识别 */   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
+    const wage = !p32 ? wageAll[0] : wageAll.find(m => !/天|日薪/.test(m[0]) && !/^\s*(年(?!假)|岁|个?月|天|号|日|点)/.test(tw.slice(m.index + m[0].length)) && !(parseFloat(m[1]) < 100 && !m[2]) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && /欠(?:了)?(?:我|我们)?(?:半个月?)?的?$/.test(tw.slice(0, m.index)))) || null;   /* 第 173 轮：「还欠我半个月工资1500」「欠我工资5000」是欠薪数，不是月薪 */   /* 都不像月薪时交给下面的中文金额识别 */   // 中间隔着中文数字（「月薪一万二，2099年」）不往后找
     if (wage) {
       let v = parseFloat(wage[1]);
       if (wage[2] === '万' || /w/i.test(wage[2] || '')) v = v * 10000 + (wage[3] ? +wage[3] * 1000 : 0); else if (wage[2] === '千' || /k/i.test(wage[2] || '')) v *= 1000;   // 同属 P32：「1w2」「1.2w」
@@ -404,7 +404,7 @@
     else if (/签了.{0,3}合同|签过.{0,3}合同|有劳动合同/.test(t) || (p31 && /合同[^，。没未不]{0,2}签(过|了|的)/.test(t))) out.signed_contract = 'yes';   // 同属 P31（第 160 轮）：「合同签过」
 
     // 同属 P28：「没有欠工资」「没拖欠」「按时发了」不算欠薪。逐句看：有一句真说欠了就算欠；只有否定说法时记成没欠
-    const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|工资[^，。]{0,3}一直拖|一直拖[^，。]{0,3}工资|(就是|一直|总是|老是)不(发|给)(钱|工资)|拖欠|没发工资|工资没发|欠薪|工资(?!条|单)[^，。]{0,8}还没(发|给)(?!理由|原因|说法|解释|答复|合同(?!签过|签了|签的|也)|补偿|证明)|(个月|天)[^，。]{0,3}(工资)?(没结|没发)|工资没结|(老板|公司|包工头|厂里|工头|老板娘)(?:(?!没|不|未|从)[^，。]){0,4}欠(我|我们)|工资[^，。]{0,4}(欠了|拖了)|工资[^，。不没]{0,2}还欠(?!条)|拖了[^，。]{0,3}(\d+|[一两二三四五六七八九十半])个?月|工资(?!条|单)[^，。]{0,6}没(发|给)(?!理由|原因|说法|解释|答复|合同(?!签过|签了|签的|也)|补偿|证明)|(只|才)?发了?一半|还差[^，。]{0,3}\d+[^，。]{0,3}没发|(不|停)(给我|给)?发工资/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
+    const OWED = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) ? /欠.{0,8}工资|工资[^，。]{0,3}一直拖|一直拖[^，。]{0,3}工资|(就是|一直|总是|老是)不(发|给)(钱|工资)|拖欠|没发工资|工资没发|欠薪|工资(?!条|单)[^，。]{0,8}还没(发|给)(?!理由|原因|说法|解释|答复|合同(?!签过|签了|签的|也)|补偿|证明)|(个月|天)[^，。]{0,3}(工资)?(没结|没发)|工资没结|(老板|公司|包工头|厂里|工头|老板娘)(?:(?!没|不|未|从)[^，。]){0,4}欠(我|我们)|工资[^，。]{0,4}(欠了|拖了)|工资[^，。不没]{0,2}还欠(?!条)|拖了[^，。]{0,3}(\d+|[一两二三四五六七八九十半])个?月|工资(?!条|单)[^，。]{0,6}没(发|给)(?!理由|原因|说法|解释|答复|合同(?!签过|签了|签的|也)|补偿|证明)|(只|才)?发了?一半|还差[^，。]{0,3}\d+[^，。]{0,3}没发|还欠(?:我|我们)?[^，。\d]{0,2}\d{3,}|(不|停)(给我|给)?发工资/ : /欠.{0,8}工资|拖欠|没发工资|工资没发|欠薪/, p28 = !(root.LA && root.LA.flags) || root.LA.flags.on('P28');
     const owedClauses = t.split(/[。，,；;！!？?]/).filter(c => OWED.test(c) && !(p28 && /(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, c.match(OWED).index))));
     const owedReal = !p28 ? owedClauses.length > 0 : owedClauses.some(c => { const m = c.match(OWED); if (/(同事|朋友|别人|他|她|家人|老公|老婆|室友)的?$/.test(c.slice(0, m.index))) return false; return !/(没有?|不|未|从不|从没|从来没)$/.test(c.slice(0, m.index)) || /拖欠了|欠了/.test(c); });
     if (p28 && !owedReal && (owedClauses.length || /按时(发|足额)|工资都(按时)?发了|工资照发/.test(t))) out.wages_owed = 'no';
@@ -420,11 +420,12 @@
       const ml = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && !out.wages_owed_months && t.match(/((?:\d{1,2}月[、和与及跟,，]?){2,})的?工资[^，。]{0,3}(都|也)?(没发|没给)/);
       if (ml) out.wages_owed_months = (ml[1].match(/\d{1,2}月/g) || []).length;
       // 同属 P38：「还差4000没发」「还欠4000」
-      const rest = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && t.match(/还(?:差|欠)[^\d，。]{0,3}(\d+(?:\.\d+)?)(万)?[^，。]{0,3}(?:没发|没给|元|块|$)/);
+      const rest = (!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && t.match(/还(?:差|欠)[^\d，。]{0,3}(\d+(?:\.\d+)?)(万)?(?!\s*(?:个|年|月|天|号|日))[^，。]{0,3}(?:没发|没给|元|块|$)/);
       if (rest) out.wages_owed_amount = parseFloat(rest[1]) * (rest[2] ? 10000 : 1);   // 同属 P38：「拖欠了半年工资」
       const per = (p32 ? tw : t).match(/每(?:个)?月[^\d]{0,6}(\d+(?:\.\d+)?)\s*(万)?/);   // 同属 P32/P45：期望工资、退休金的「每月」不算欠付
       if (per && out.wages_owed_months) out.wages_owed_per_month = parseFloat(per[1]) * (per[2] ? 10000 : 1);
-      const owed = t.match(/(?:一共|总共|合计|共)?欠[^\d个]{0,6}(\d+(?:\.\d+)?)\s*(万)?\s*(?:元|块)/) || t.match(/(?:一共|总共|合计|共)欠[^\d]{0,4}(\d+(?:\.\d+)?)\s*(万)?(?!\s*个月)/);
+      let owed = t.match(/(?:一共|总共|合计|共)?欠[^\d个]{0,6}(\d+(?:\.\d+)?)\s*(万)?\s*(?:元|块)/) || t.match(/(?:一共|总共|合计|共)欠[^\d]{0,4}(\d+(?:\.\d+)?)\s*(万)?(?!\s*个月)/) || ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38')) && t.match(/欠(?:了)?(?:我|我们)?(?:(?:(?!个月)[^\d，。一二两三四五六七八九十万千百])|半个月){0,6}工资[^\d，。一二两三四五六七八九十]{0,2}(\d+(?:\.\d+)?)\s*(万)?(?![\d.]|\s*(?:个|年|月|天|号|日))/));   // 同属 P38（第 173 轮）：「还欠我半个月工资1500」
+      if (owed && parseFloat(owed[1]) < 100 && !owed[2]) owed = null;
       if (owed) out.wages_owed_amount = parseFloat(owed[1]) * (owed[2] ? 10000 : 1);
       // 同属 P38：「一共一万二」「总共欠了两万五」这种中文数字的欠薪总数
       else if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P38'))) {
@@ -558,6 +559,11 @@
     if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P47')) && !issues.includes('work_injury') && t.split(/[，,；;。！!？?]/).some(c => [...c.matchAll(/生病|生了病|住院|休病假|长期病假|病假[^，。]{0,4}(个月|周|星期)|[个月周]病假|医疗期|做手术|动手术|开刀|癌|肿瘤|抑郁症/g)].slice(0, (!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) ? 9 : 1).some(m => {   // 第 162 轮：同一句里每一处都看（「我妈住院了…我也做了手术」）
       return m && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) ? /(老婆|妻子|媳妇|爱人|老公|丈夫|孩子|儿子|女儿|爸|妈|父母|家人|同事|朋友|他|她|别人|领导|老板)[^我，。]{0,4}$/ : /(老婆|妻子|媳妇|爱人|老公|丈夫|孩子|儿子|女儿|爸|妈|父母|家人|同事|朋友|他|她|别人|领导|老板)/).test(c.slice(0, m.index)) && !/陪|照顾|看望/.test(c) && !((!(root.LA && root.LA.flags) || root.LA.flags.on('P31')) ? /(没|没有|不是|并没有?|未)(在|再|有)?$/ : /(没|没有|不是|并没有?|未)[^，。]{0,3}$/).test(c.slice(0, m.index));
     }))) issues.push('medical_leave');
+    // 变量 P49：非全日制用工（兼职、小时工、每天干不到 4 小时）。劳动合同法第 68、69、71 条：可以口头约定，任何一方随时可以终止，公司不付经济补偿
+    if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P49')) && t.split(/[，,；;。！!？?]/).some(c => {
+      const m = c.match(/非全日制|兼职|小时工|钟点工|按小时(算|计|给|结)|时薪|每天(只|就)?(干|上|做|工作|上班)?(1|2|3|4|一|两|二|三|四)个?(半)?(小时|钟头)/);
+      return m && !/(不是|并不是|没有?|不算)[^，。]{0,2}$/.test(c.slice(0, m.index)) && !/(老婆|妻子|媳妇|爱人|老公|丈夫|孩子|儿子|女儿|同事|朋友|他|她|别人)[^我，。]{0,4}$/.test(c.slice(0, m.index)) && !/(下班|周末|业余|晚上|另外)[^，。]{0,4}兼职|兼职[^，。]{0,4}(赚|挣)外快/.test(c) && !/(以前|之前|原来|过去)[^，。]{0,4}$/.test(c.slice(0, m.index));
+    })) issues.push('part_time');
     if (issues.length) out.other_issues = issues;
 
     const company = (!(root.LA && root.LA.flags) || root.LA.flags.on('P40')) ? t.match(/([一-龥A-Za-z0-9（）()]{2,30}(?:有限责任公司|股份有限公司|有限公司|集团)(?:[一-龥]{0,8}分公司)?)/) : t.match(/([一-龥]{2,30}(?:有限责任公司|股份有限公司|有限公司|集团))/);   // P40：名字里带字母数字括号（「苏州XX物流」「(中国)」）、分公司也收
@@ -612,7 +618,7 @@ applicant_name / applicant_gender(男|女) / applicant_phone / applicant_id_no /
 company_address / legal_rep: 公司地址、法定代表人姓名（用户说了才输出）
 company_offer: 公司提出给劳动者的补偿或赔偿总金额（数字，元）；只在用户说了公司开的价时输出，用户自己想要的金额不算${!(root.LA && root.LA.flags) || root.LA.flags.on('P18') ? '\ncompany_offer_months: 公司按月数开价时（如「给两个月工资」「补一个半月」）只输出月数（数字），不要自己乘出金额；输出了 company_offer 就不输出它' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P30') ? '\ncompany_offer_n_plus: 公司说按「N+1」「N+2」「N」给时，只输出 N 后面加的数（N+1 输出 1，只说 N 输出 0），说「2N」时另输出 company_offer_n_times: 2；不要自己算月数或金额' : ''}
 user_claims: 数组，用户自己已经得出的主张（比如问过别的 AI 或律师），每项 {"claim": illegal_termination（违法解除赔偿金/2N）|economic_compensation（经济补偿/N）|notice_pay（代通知金/N+1 里的 1）|double_wage（未签合同二倍工资）|unpaid_wages（拖欠工资）|reinstatement（恢复劳动关系）, "amount": 用户自己说的金额数字或 null}；用户没提自己的主张就不输出
-other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|subcontract（挂靠、包工头、违法转包分包）${!(root.LA && root.LA.flags) || root.LA.flags.on('P45') ? '|over_age（本人已过法定退休年龄、退休返聘或在领养老金）' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P46') ? '|pregnancy（本人在孕期、产期或哺乳期，家人怀孕的不算）' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P47') ? '|medical_leave（本人生病或非因工受伤在治疗、休病假）' : ''}`;
+other_issues: 数组，可含 overtime|annual_leave|social_insurance|work_injury（受伤、工伤、职业病）|platform_work（外卖骑手、网约车等平台接单，或外包）|dispatch（劳务派遣）|${(!(root.LA && root.LA.flags) || root.LA.flags.on('P49')) ? 'part_time（兼职、小时工、每天干不到 4 小时的非全日制用工）|' : ''}subcontract（挂靠、包工头、违法转包分包）${!(root.LA && root.LA.flags) || root.LA.flags.on('P45') ? '|over_age（本人已过法定退休年龄、退休返聘或在领养老金）' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P46') ? '|pregnancy（本人在孕期、产期或哺乳期，家人怀孕的不算）' : ''}${!(root.LA && root.LA.flags) || root.LA.flags.on('P47') ? '|medical_leave（本人生病或非因工受伤在治疗、休病假）' : ''}`;
 
   // 抽取提示词（页面和测试题集跑分共用，改这里两边一起变）
   function extractPrompt(text, facts, today, currentSlot, evidenceOptions) {
@@ -654,7 +660,7 @@ ${evidenceOptions ? `另外输出 evidence：用户说自己手上有的证据�
     if (has('labor_proof')) parts.push({ social: '有社保缴费记录', payroll: '有公司账户发的工资流水', badge: '有工牌、工作证或考勤记录', chat: '只有工作群聊天能证明在这上班', none: '暂时没有证明劳动关系的材料' }[facts.labor_proof]);
     if (has('company_offer')) parts.push(`公司开价 ${money(facts.company_offer)}`);
     // 变量 P45–P47 认出的身份情形也复述一句，方便用户纠正（值只在对应开关打开时才会出现）
-    if (has('other_issues')) for (const [k, txt] of [['over_age', '已过法定退休年龄'], ['pregnancy', '在孕期、产期或哺乳期'], ['medical_leave', '生病或受伤在治疗']]) if (facts.other_issues.includes(k)) parts.push(txt);
+    if (has('other_issues')) for (const [k, txt] of [['over_age', '已过法定退休年龄'], ['pregnancy', '在孕期、产期或哺乳期'], ['medical_leave', '生病或受伤在治疗'], ...((!(root.LA && root.LA.flags) || root.LA.flags.on('P49')) ? [['part_time', '做的是兼职或按小时计的工作']] : [])]) if (facts.other_issues.includes(k)) parts.push(txt);
     const out = parts.filter(Boolean).join('，');
     return out && !out.startsWith('你') ? '你' + out : out;
   }

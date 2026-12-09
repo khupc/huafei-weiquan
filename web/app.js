@@ -109,7 +109,7 @@
   function clean(obj) {
     const out = {};
     for (const [k, v] of Object.entries(obj)) {
-      if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x) || (x === 'over_age' && flagOn('P45')) || (x === 'pregnancy' && flagOn('P46')) || (x === 'medical_leave' && flagOn('P47'))); continue; }
+      if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x) || (x === 'over_age' && flagOn('P45')) || (x === 'pregnancy' && flagOn('P46')) || (x === 'medical_leave' && flagOn('P47')) || (x === 'part_time' && flagOn('P49'))); continue; }
       const s = F.SLOTS[k] || (k === 'monthly_overtime' && F.PARAM_SLOTS[k]);   // 月工资里的加班费：口述里说了就带上（待确认）
       if (!s || v === null || v === '') continue;
       // 变量 P39：模型偶尔不按格式给（选项给中文标签或 true/false，金额给「9,000元」「1.2万」），能对上的换成标准值，对不上的照旧丢掉
@@ -418,13 +418,13 @@
 
       // ---------- 信息链：所有来源（对话、补正、照片、点选、手改）都写进同一份案件数据，并记下来源 ----------
       const ALL_EVIDENCE = R.EVIDENCE.flatMap(g => g.options);
-      const ISSUE_SAY = { over_age: '已过法定退休年龄', pregnancy: '在孕期、产期或哺乳期', medical_leave: '生病或受伤在治疗' };
+      const ISSUE_SAY = { over_age: '已过法定退休年龄', pregnancy: '在孕期、产期或哺乳期', medical_leave: '生病或受伤在治疗', part_time: '做的是兼职或按小时计的工作' };
       // 变量 P34（第 133 轮）：补充时说了加班、社保、工伤这类新情况，也在补充记录里复述一句（原来没反应，像没听见）
       const ISSUE_MORE = { overtime: '提到加班', annual_leave: '提到年假', social_insurance: '提到社保', work_injury: '提到工伤', platform_work: '提到平台接单或外包', dispatch: '提到劳务派遣', subcontract: '提到挂靠或包工头' };
       const sayIssue = x => ISSUE_SAY[x] || (flagOn('P34') && ISSUE_MORE[x]);
       let newIssues = [];   // 同属 P34：补充记录只复述这次新提到的
       // 同属 P45–P47：用户说「我没怀孕」「不是退休返聘」时，把之前认出的去掉（原来认错了只能清空记录重来）
-      const ISSUE_NEG = { over_age: ['P45', /(没|没有|不是|并不是|还没)[^，。]{0,3}(退休|超龄|返聘|到退休年龄|领养老金)/], pregnancy: ['P46', /(没|没有|不是|并没有?)[^，。]{0,3}(怀孕|怀孕的|在孕期|哺乳期|休产假)/], medical_leave: ['P47', /(没|没有|不是)[^，。]{0,3}(生病|住院|病假|做手术)/] };
+      const ISSUE_NEG = { part_time: ['P49', /(不是|并不是|不算)[^，。]{0,2}(兼职|小时工|钟点工|非全日制)|全职|每天[^，。]{0,4}(8|八|9|九|10|十|7|七|6|六|5|五)个?(半)?小时/], over_age: ['P45', /(没|没有|不是|并不是|还没)[^，。]{0,3}(退休|超龄|返聘|到退休年龄|领养老金)/], pregnancy: ['P46', /(没|没有|不是|并没有?)[^，。]{0,3}(怀孕|怀孕的|在孕期|哺乳期|休产假)/], medical_leave: ['P47', /(没|没有|不是)[^，。]{0,3}(生病|住院|病假|做手术)/] };
       function dropIssues(text) {
         const had = st.facts.other_issues || [];
         const drop = had.filter(x => ISSUE_NEG[x] && flagOn(ISSUE_NEG[x][0]) && ISSUE_NEG[x][1].test(text));
@@ -647,7 +647,8 @@
           // 变量 P6：只默认勾选用户自己说过的请求（劳动关系以外的要件都已满足）。否则没提过的「拖欠工资」会被勾上又因缺金额卡住下一步，
           // 没说过没签合同的也会被算进二倍工资。其余请求仍在清单里，用户可以自己勾
           const ids = analysis.value.claims.filter(c => !flagOn('P6') || heardClaim(c)).map(c => c.id).filter(id => id !== 'reinstatement')
-            .filter(id => !(flagOn('P45') && (st.facts.other_issues || []).includes('over_age')) || id === 'unpaid_wages');   // 同属 P45：超龄的只默认勾拖欠工资（能仲裁的那项），其余留给用户自己勾
+            .filter(id => !(flagOn('P45') && (st.facts.other_issues || []).includes('over_age')) || id === 'unpaid_wages')
+            .filter(id => !(flagOn('P49') && (st.facts.other_issues || []).includes('part_time')) || id === 'unpaid_wages');   // 同属 P49：非全日制只默认勾拖欠工资   // 同属 P45：超龄的只默认勾拖欠工资（能仲裁的那项），其余留给用户自己勾
           const pick = [];
           for (const id of [...pref.filter(id => ids.includes(id)), ...ids]) if (!pick.includes(id) && !E.conflicts([...pick, id]).length) pick.push(id);
           st.selected = pick;
@@ -934,12 +935,13 @@
         if (!st.chat.some(m => m.role === 'user')) return null;
         // 只算用户说过的请求，互斥的只留前一个（12-08 第 8 轮：原来会把没提过的代通知金、二倍工资也算进粗估）
         const cs = [];
-        for (const c of analysis.value.claims) if (c.calc && c.calc.amount > 0 && heardClaim(c) && !E.conflicts([...cs.map(x => x.id), c.id]).length) cs.push(c);
+        const pt = flagOn('P49') && (st.facts.other_issues || []).includes('part_time');   // 变量 P49：兼职、小时工只算欠的工资，辞退赔偿、二倍工资不进粗估
+        for (const c of analysis.value.claims) if (c.calc && c.calc.amount > 0 && heardClaim(c) && !(pt && c.id !== 'unpaid_wages') && !E.conflicts([...cs.map(x => x.id), c.id]).length) cs.push(c);
         if (!cs.length) return null;
         const heard = pendingKeys.value.map(k => (F.SLOTS[k] ? F.SLOTS[k].label.replace(/（元）/, '') : k) + ' ' + (/^\d+(\.\d+)?$/.test(String(st.facts[k])) ? E.yuan(+st.facts[k]) + ' 元' : st.facts[k])).join('、');
         // 变量 P26：月薪高、当地社平工资又没数时，提醒可能封顶（3 倍社平、最多 12 年），粗估可能偏高
         const capWarn = flagOn('P26') && +st.facts.monthly_wage >= 20000 && cs.some(c => (c.calc.notes || []).some(n => /未核对高收入封顶/.test(n)));
-        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard, capWarn };
+        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard, capWarn, ptNote: pt };
       });
       // 变量 P4：分析页顶部的一句话结论（都由代码从已有结果拼出来，不调用模型）
       const answerSplit = computed(() => ['基本稳', '需补证', '有争议'].filter(k => totals.value[k]).map(k => `${k} ${E.yuan(totals.value[k])} 元`).join(' · '));

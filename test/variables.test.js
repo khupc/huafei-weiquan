@@ -709,3 +709,31 @@ test('P31/P34 第 169 轮：「上个月10号」记到 10 日；没标点的问�
   assert.strictEqual(k('如果公司不给钱怎么办上周一被开了').separation, 'company_terminated');
   assert.strictEqual(k('如果公司辞退我怎么办').separation, undefined);
 });
+
+test('P49 第 173 轮：兼职、小时工提示非全日制，辞退赔偿和二倍工资标有争议', () => {
+  const F = require('../engine/facts.js');
+  const E = require('../engine/engine.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  const f = k('在杭州一家奶茶店做兼职，每天干4个小时，2025年5月开始，上个月20号老板说不用来了，没签合同，每月3000，还欠我半个月工资1500');
+  assert.deepStrictEqual(f.other_issues, ['part_time']);
+  assert.strictEqual(f.wages_owed_amount, 1500);
+  assert.strictEqual(f.monthly_wage, 3000);
+  assert.deepStrictEqual(k('我在奶茶店做小时工，时薪20，老板说不用来了').other_issues, ['part_time']);
+  for (const t of ['我不是兼职，是全职', '我下班后做兼职赚外快', '我每天干8个小时', '我老婆是兼职']) assert.strictEqual(k(t).other_issues, undefined, t);
+  const a = E.analyze({ ...f, termination_reason: 'none' }, { min_wage: 2660 }, {}, '2026-12-09');
+  const tier = id => (a.claims.find(c => c.id === id) || {}).tier;
+  assert.strictEqual(tier('illegal_termination'), '有争议');
+  assert.strictEqual(tier('double_wage'), '有争议');
+  assert.notStrictEqual(tier('unpaid_wages'), '有争议');
+  assert.ok(require('../rules/rules.js').ROUTES.part_time);
+});
+
+test('P38 第 173 轮：「还欠我半个月工资1500」「还欠4000没发」认欠薪金额，不当月薪', () => {
+  const F = require('../engine/facts.js');
+  const k = t => F.keywordExtract(t, '2026-12-09');
+  assert.strictEqual(k('还欠我半个月工资1500').monthly_wage, undefined);
+  assert.strictEqual(k('还欠我半个月工资1500').wages_owed_amount, 1500);
+  assert.strictEqual(k('还欠4000没发').wages_owed_amount, 4000);
+  assert.strictEqual(k('还欠我工资3个月').wages_owed_amount, undefined);
+  assert.strictEqual(k('欠了我工资5000元，月薪8000').monthly_wage, 8000);
+});
