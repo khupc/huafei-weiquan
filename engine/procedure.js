@@ -6,10 +6,25 @@
   const d = s => new Date(s + 'T00:00:00Z');
   const iso = t => new Date(t).toISOString().slice(0, 10);
   const addDays = (s, n) => iso(d(s).getTime() + n * DAY);
-  // 法定节假日调休未计入，只跳过周六周日（页面上注明）
+  // 只跳过周六周日（页面上注明）；变量 D6 打开时，2026、2027 年再扣掉法定节假日、算上调休上班日
+  // 依据：国办发明电 2026 年安排（新华社 2025-11-04）、国办发明电〔2026〕10号（2027 年，中国政府网 2026-11-05）
+  const range = (a, b) => { const out = []; for (let t = d(a).getTime(); t <= d(b).getTime(); t += DAY) out.push(iso(t)); return out; };
+  const HOLIDAYS = new Set([
+    ...range('2026-01-01', '2026-01-03'), ...range('2026-02-15', '2026-02-23'), ...range('2026-04-04', '2026-04-06'), ...range('2026-05-01', '2026-05-05'),
+    ...range('2026-06-19', '2026-06-21'), ...range('2026-09-25', '2026-09-27'), ...range('2026-10-01', '2026-10-07'),
+    ...range('2027-01-01', '2027-01-03'), ...range('2027-02-05', '2027-02-13'), ...range('2027-04-03', '2027-04-05'), ...range('2027-05-01', '2027-05-05'),
+    '2027-06-09', '2027-09-15', ...range('2027-10-01', '2027-10-07'),
+  ]);
+  const MAKEUP = new Set(['2026-01-04', '2026-02-14', '2026-02-28', '2026-05-09', '2026-09-20', '2026-10-10', '2027-01-31', '2027-02-14', '2027-05-08', '2027-09-26', '2027-10-09']);
+  const useHolidays = () => !(root.LA && root.LA.flags) || root.LA.flags.on('D6');
+  function isWorkday(t) {
+    const s = iso(t), w = new Date(t).getUTCDay();
+    if (useHolidays()) { if (HOLIDAYS.has(s)) return false; if (MAKEUP.has(s)) return true; }
+    return w !== 0 && w !== 6;
+  }
   function addWorkdays(s, n) {
     let t = d(s).getTime(), left = n;
-    while (left > 0) { t += DAY; const w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) left--; }
+    while (left > 0) { t += DAY; if (isWorkday(t)) left--; }
     return iso(t);
   }
 
@@ -19,7 +34,10 @@
     const f = x.facts || {}, items = [];
     // 受案范围：工伤认定、补缴社保等不走仲裁（或要先办别的）
     const routed = (x.routes || []).filter(r => r.id === 'work_injury');
-    if (routed.length) items.push({ label: '是不是劳动仲裁管的事', status: 'route', note: '工伤待遇争议一般要先有工伤认定结论：单位 30 日内申请认定，单位不申请的你本人 1 年内可以直接申请（工伤保险条例第 17 条）。其他请求仍可申请仲裁。' });
+    // 变量 P45：超龄劳动者只有欠薪、休息休假、劳动安全卫生、工伤走仲裁（暂行规定第 19 条）
+    if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P50')) && (x.routes || []).some(r => r.id === 'domestic')) items.push({ label: '是不是劳动仲裁管的事', status: 'route', note: '家庭直接雇的保姆、月嫂和家庭之间的纠纷不算劳动争议，不能申请劳动仲裁，可以直接向法院起诉（劳动争议司法解释（一）第 2 条第 4 项）；家政公司派来的员工除外。' });
+    else if ((x.routes || []).some(r => r.id === 'over_age')) items.push({ label: '是不是劳动仲裁管的事', status: 'route', note: '你已过法定退休年龄：拖欠工资、休息休假、劳动安全卫生、工伤可以申请仲裁；辞退赔偿、二倍工资这类要向法院起诉（超龄劳动者基本权益保障暂行规定第 19 条）。' });
+    else if (routed.length) items.push({ label: '是不是劳动仲裁管的事', status: 'route', note: '工伤待遇争议一般要先有工伤认定结论：单位 30 日内申请认定，单位不申请的你本人 1 年内可以直接申请（工伤保险条例第 17 条）。其他请求仍可申请仲裁。' });
     else items.push({ label: '是不是劳动仲裁管的事', status: 'ok', note: '辞退、工资、未签合同都属于劳动仲裁受理范围（调解仲裁法第 2 条）。' });
     if ((f.other_issues || []).includes('social_insurance')) items.push({ label: '补缴社保', status: 'info', note: '要求补缴社保一般向社保经办机构或劳动监察投诉，不在仲裁里处理。' });
     // 劳动关系
@@ -128,7 +146,7 @@
   function shiftWorkdays(s, n) {
     if (n >= 0) return addWorkdays(s, n);
     let t = d(s).getTime(), left = -n;
-    while (left > 0) { t -= DAY; const w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) left--; }
+    while (left > 0) { t -= DAY; if (isWorkday(t)) left--; }
     return iso(t);
   }
 
@@ -278,7 +296,7 @@
   //       pending（参数还没确认）, evidence: [名称], eligibility: [{ label, status, note }], events: [{ date, title }], ruleVersion, today }
   const HELP_CHANNELS = [
     '法律援助：拨 12348 或到当地公共法律服务中心。经济困难的可以申请免费律师，具体条件以当地为准。',
-    '工会：职工服务热线 12351，可以咨询，也可以申请工会法律援助。',
+    '工会：职工服务热线 12351，可以咨询，也可以申请工会法律援助' + (!(root.LA && root.LA.flags) || root.LA.flags.on('P19') ? '；也可以在「全总线上服务平台」的「调解·法援」模块网上申请调解或法律援助，不是工会会员也能申请（2026-11-16 全国上线）。' : '。'),   // 变量 P19
     '人社：12333，问仲裁流程、受理范围和去哪交。',
     '律师：带上这份摘要，咨询时不用从头讲。',
   ];

@@ -24,7 +24,7 @@
 | `MODEL_API_KEY` | 密钥（百炼控制台「API-KEY」里创建） | 不设就不能用模型，H5 退回关键词提取 |
 | `MODEL_QUICK` | 快速档：提取事实、问答、风险提醒 | `qwen-flash` |
 | `MODEL_DEFAULT` | 默认档：事实与理由、开庭准备、协商 | `qwen-plus` |
-| `MODEL_VISION` | 看图：证据照片、回执 | `qwen-vl-plus` |
+| `MODEL_VISION` | 看图：证据照片、回执 | `qwen3-vl-plus` |
 | `MODEL_RATE_PER_HOUR` | 每个 IP 每小时最多调用多少次，防止额度被刷光 | `120` |
 
 模型名以百炼控制台里实际能用的为准。免费额度用完后，可以换成智谱：`MODEL_BASE_URL=https://open.bigmodel.cn/api/paas/v4`，三档都填 `glm-4-flash`，看图档填智谱的视觉模型名。也可以换成硅基流动：`https://api.siliconflow.cn/v1`。换完之后先跑一遍测试题集。
@@ -69,7 +69,11 @@ TEST_DATABASE_URL=postgres://la:la@localhost/la_test npm test
 curl -fsSL https://raw.githubusercontent.com/khupc/huafei-weiquan/main/server/install.sh -o install.sh && bash install.sh
 ```
 
-脚本会问你要域名和百炼 API-KEY。手动部署的话，按下面的步骤来：
+脚本会问你要域名和百炼 API-KEY。
+
+**国内服务器连不上 GitHub 时**（raw.githubusercontent.com 和 github.com 在阿里云上常常超时）：在自己电脑上下载仓库压缩包，用控制台的「上传文件」或 `scp` 传到服务器，解压到 `/opt/labor`（`index.html` 在这个目录下），再运行 `bash /opt/labor/server/install.sh`，脚本发现代码已在就不再下载；或者先把仓库导入 Gitee，再用 `LA_REPO=https://gitee.com/你的账号/huafei-weiquan.git bash install.sh` 指定地址。
+
+手动部署的话，按下面的步骤来：
 
 1. **买服务器**：选中国内地地域，系统选 Ubuntu 24.04，最低配置就够用。
 2. **办备案**：在阿里云控制台用个人名义办 ICP 备案。网站名称取中性的，不要带「法律」「仲裁」。备案通过前域名不能解析到这台服务器。

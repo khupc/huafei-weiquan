@@ -61,7 +61,34 @@
     return { text: texts.filter(Boolean).join('\n'), seconds, model };
   }
 
-  const api = { RATE, CHUNK_SEC, encodeWav, chunkRanges, toBase64, isAudio, transcribe };
+  // 变量 T14：自己服务器上的语音输入。按一下开始录、再按一下停，录音交给后端 /api/asr 转成文字填进输入框；
+  // 接口和预览环境的听写一样（start / stop / onPartial / onFinal / onState），页面不用改。一次最长 60 秒，录音不保存
+  function createDictation(base) {
+    const h = { partial() {}, final() {}, state() {}, error() {} };
+    let rec = null, stream = null, chunks = [], timer = null;
+    return {
+      onPartial(f) { h.partial = f; }, onFinal(f) { h.final = f; }, onState(f) { h.state = f; }, onError(f) { h.error = f; },
+      async start() {
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+        catch (e) { throw Object.assign(new Error('mic'), { code: 'not_granted' }); }
+        chunks = []; rec = new MediaRecorder(stream);
+        rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.onstop = async () => {
+          clearTimeout(timer); stream.getTracks().forEach(t => t.stop());
+          h.state({ state: 'processing' }); h.partial({ text: '正在转文字…' });
+          let text = '';
+          try { const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }); text = (await transcribe(base, new File([blob], 'voice', { type: blob.type }))).text || ''; }
+          catch (e) { h.error(e); }
+          h.final({ text }); h.state({ state: 'idle' });
+        };
+        rec.start(); h.state({ state: 'listening' });
+        timer = setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 60000);
+      },
+      async stop() { if (rec && rec.state !== 'inactive') rec.stop(); },
+    };
+  }
+
+  const api = { RATE, CHUNK_SEC, encodeWav, chunkRanges, toBase64, isAudio, transcribe, createDictation };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LA = Object.assign(root.LA || {}, { audio: api });
 })(this);

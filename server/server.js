@@ -164,7 +164,7 @@ function createServer({ pool, key, allowedOrigin = '', model = M.modelConfig({})
   return http.createServer((req, res) => {
     handle(req, res).catch(e => {
       if (e.code === 400 || e.code === 413) return send(res, e.code, { error: 'bad request' });
-      console.error(e);
+      console.error('server', e.code || '', e.message);   // 变量 T11：只记错误类型和说明，不打出整个错误对象（数据库报错的 detail 里可能带用户填的值）
       send(res, 500, { error: 'server error' });
     });
   });

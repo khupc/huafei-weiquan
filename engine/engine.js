@@ -44,7 +44,8 @@
 
   function missing(facts, keys) {
     const labels = { start_date: '入职日期', end_date: '离职日期', monthly_wage: '月工资', wages_owed_amount: '欠付金额' };
-    return keys.filter(k => facts[k] == null || facts[k] === '').map(k => labels[k] || k);
+    const p39 = !(root.LA && root.LA.flags) || root.LA.flags.on('P39');   // 变量 P39（第 146 轮）：负数、非数字的金额当成没填，不算出负的赔偿金
+    return keys.filter(k => facts[k] == null || facts[k] === '' || (p39 && ['monthly_wage', 'wages_owed_amount'].includes(k) && !(+facts[k] >= 0))).map(k => labels[k] || k);
   }
 
   // 保守口径的月工资：扣掉加班费（各地是否计入基数不一，L-06）
@@ -233,6 +234,10 @@
   // 时效切点：预计申请仲裁日（默认今天）往前一年
   function cutoffOf(facts, today) { return addMonths(facts.filing_date || today, -12 * R.PARAMS.limitation.years); }
   const DISPUTE = {
+    // 变量 P52：包工头、挂靠、违法转包分包。发包方或被挂靠单位承担用工主体责任，不等于存在劳动关系（与 rules.js 分流卡口径一致）
+    subcontract: f => (!(root.LA && root.LA.flags) || root.LA.flags.on('P52')) && (f.other_issues || []).includes('subcontract') && '你说的是包工头、挂靠或转包：发包方或被挂靠单位要承担用工主体责任，但这不等于和你存在劳动关系，辞退赔偿、二倍工资这类请求能不能要、向谁要争议较大，建议咨询律师；欠的工资可以找包工头，也可以找总包单位。',
+    // 变量 P49：非全日制用工，公司随时可以终止、不付经济补偿，可以口头约定（劳动合同法第 69、71 条）
+    part_time: f => (!(root.LA && root.LA.flags) || root.LA.flags.on('P49')) && (f.other_issues || []).includes('part_time') && '你说的是兼职或按小时计的工作：如果属于非全日制用工（平均每天不超过 4 小时、每周不超过 24 小时），公司随时可以终止，不付经济补偿，也可以不签书面合同',
     company_claims_cause: f => ['misconduct', 'incompetence', 'layoff', 'other'].includes(f.termination_reason) && '公司给了解除理由，是否合法要看公司能否举证（规章制度是否经民主程序并告知等）',
     reason_unknown: f => !f.termination_reason && '还不清楚公司给的解除理由',
     signed_exit_doc: f => f.signed_exit_doc === 'yes' && '你签过离职文件，公司可能主张是协商一致或你主动辞职',
@@ -263,6 +268,8 @@
   // 补偿判定（律师线程 2026-11-22）：2N / N / N + 代通知金 / 0。纯规则，不交给模型。
   function severance(f) {
     if (f.separation === 'company_terminated') {
+      // 变量 P46：孕期、产期、哺乳期不得依第 40、41 条解除（劳动合同法第 42 条第 4 项），这两类理由一律按违法解除
+      if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P46')) && (f.other_issues || []).includes('pregnancy') && ['incompetence', 'layoff'].includes(f.termination_reason)) return { type: '2N', why: '孕期、产期、哺乳期公司不能以不胜任、经营困难这类理由解除（劳动合同法第 42 条），按违法解除付 2N' };
       if (f.termination_reason === 'incompetence') return { type: f.notice_30days === 'yes' ? 'N' : 'N+notice', alt: '2N', why: '公司以不胜任等第40条理由解除：解除合法时付 N' + (f.notice_30days === 'yes' ? '' : '，没提前 30 天书面通知的再加一个月工资') + '；解除不合法则是 2N' };
       if (f.termination_reason === 'layoff') return { type: 'N', alt: '2N', why: '公司以经济性裁员解除：程序合法时付 N；不合法则是 2N' };
       if (f.termination_reason === 'misconduct') return { type: '2N', alt: '0', why: '公司以严重违纪解除：公司能证明合法的不付补偿；证明不了是 2N' };
@@ -275,6 +282,8 @@
     }
     if (f.separation === 'resigned') {
       if (f.wages_owed === 'yes') return { type: 'N', why: '公司欠薪时你辞职属于被迫辞职，可以要 N（辞职通知要写明理由）' };
+      // 变量 P48：公司没依法交社保时辞职，也属于被迫辞职（劳动合同法第 38 条第 1 款第 3 项、第 46 条第 1 项）
+      if ((!(root.LA && root.LA.flags) || root.LA.flags.on('P48')) && (f.other_issues || []).includes('social_insurance')) return { type: 'N', why: '公司没依法给你交社保，你因此辞职属于被迫辞职，可以要 N（辞职通知要写明这个理由）；只是少交、按低基数交的，各地是否支持不一样' };
       return { type: '0', why: '主动辞职一般没有经济补偿' };
     }
     return { type: null, why: '' };
@@ -298,6 +307,8 @@
     for (const [id, def] of Object.entries(R.CLAIMS)) {
       if (!def.supported) continue;
       if (def.ruled_out_when && Object.entries(def.ruled_out_when).some(([k, vals]) => vals.includes(facts[k]))) continue;
+      // 同属 P46：孕期、产期、哺乳期不能依第 40 条解除，代通知金（合法解除才有）不再列出
+      if (id === 'notice_pay' && (!(root.LA && root.LA.flags) || root.LA.flags.on('P46')) && (facts.other_issues || []).includes('pregnancy')) continue;
       const elements = def.elements.map(e => ({ ...e, status: elementStatus(e.key, facts, evidence) }));
       if (elements.some(e => e.status === '不满足')) continue;
       const rule = R.TIER_RULES[id];

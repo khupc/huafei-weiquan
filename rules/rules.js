@@ -165,17 +165,45 @@
       next: '这类情况的被申请人和请求怎么写比较复杂，建议咨询律师。工程建设领域欠薪还可以找总包单位。',
       review: OK,
     },
+    // 变量 P45：超龄劳动者。依据人社部等五部门令第56号《超龄劳动者基本权益保障暂行规定》第19条（2026-07-01 施行，中国政府网公报 2026 年第16号）；司法解释（一）第32条第1款
+    over_age: {
+      title: '超过法定退休年龄', when_issues: ['over_age'],
+      why: '超过法定退休年龄还在单位干活的，按 2026 年 7 月 1 日起施行的《超龄劳动者基本权益保障暂行规定》：拖欠工资、休息休假、劳动安全卫生、工伤的争议可以申请劳动仲裁；其他争议，比如辞退赔偿、没签合同的二倍工资，要向法院起诉（第 19 条），这份规定也没写这两项。',
+      next: '拖欠工资这类可以照常申请仲裁。辞退赔偿金、二倍工资能不能要、怎么要，建议先拨 12348 或咨询律师；已经领养老金的，法院一般按劳务关系处理（劳动争议司法解释（一）第 32 条）。',
+      review: '待校准',
+    },
+    // 变量 P51：用人单位不得要求劳动者提供担保或者以其他名义收取财物、不得扣押证件（劳动合同法第 9 条）；第 84 条：劳动行政部门责令限期退还，并按每人 500–2000 元罚款
+    deposit: {
+      title: '押金、保证金、扣证件', when_issues: ['deposit'],
+      why: '公司招人时收押金、保证金，或扣着身份证等证件，是法律明确禁止的（劳动合同法第 9 条）。',
+      next: '可以打 12333 或到当地劳动监察大队投诉，劳动行政部门会责令公司限期退还，并按每人 500 至 2000 元罚款（劳动合同法第 84 条）。收据、转账记录、工资条上的扣款记录先存好。',
+      review: '待校准',
+    },
+    // 变量 P50：家庭或者个人与家政服务人员之间的纠纷不属于劳动争议（最高人民法院关于审理劳动争议案件适用法律问题的解释（一）第 2 条第 4 项）
+    domestic: {
+      title: '家庭直接雇的保姆、月嫂', when_issues: ['domestic'],
+      why: '家庭或者个人和保姆、月嫂这类家政服务人员之间的纠纷，不算劳动争议（劳动争议司法解释（一）第 2 条第 4 项），不能申请劳动仲裁，辞退赔偿、二倍工资这些劳动法上的请求一般也不适用。',
+      next: '欠的工钱可以直接向法院起诉（按雇佣或劳务合同纠纷），先把转账记录、聊天记录、约定工钱的证据存好。如果你其实是家政公司的员工、由公司派到雇主家，那和公司是劳动关系，可以照常申请仲裁，告诉我改一下。',
+      review: '待校准',
+    },
+    // 变量 P49：非全日制用工。劳动合同法第 68 条（一般平均每日不超过 4 小时、每周累计不超过 24 小时）、第 69 条（可以订立口头协议）、第 71 条（任何一方可随时通知终止，用人单位不向劳动者支付经济补偿）、第 72 条（工资结算周期最长不超过 15 日）
+    part_time: {
+      title: '可能是非全日制用工（兼职、小时工）', when_issues: ['part_time'],
+      why: '按《劳动合同法》，非全日制用工一般是平均每天不超过 4 小时、每周不超过 24 小时：可以只口头约定（第 69 条），双方随时可以终止，公司不付经济补偿（第 71 条）。所以辞退赔偿、经济补偿、没签合同的二倍工资大多要不到，欠的工资照样可以要。',
+      next: '如果你实际每天干超过 4 小时或每周超过 24 小时，只是公司叫「兼职」，可以按全日制主张，要准备考勤、排班表、打卡记录证明工时。拿不准的先拨 12348 问一下。',
+      review: '待校准',
+    },
   };
 
   // 分档条件（校准文档 5.3）。顺序：命中 disputed_when → 有争议；缺 solid_requires → 需补证；否则基本稳。
   // 条件名在 engine/engine.js 的 DISPUTE / SOLID 里实现。
   const TIER_RULES = {
-    illegal_termination: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'pre2008_high_income', 'overtime_base_regional'], solid_requires: ['written_termination'], review: OK },
-    reinstatement: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc'], solid_requires: [], review: OK },
-    double_wage: { disputed_when: ['hr_role', 'refused_to_sign', 'double_wage_beyond_limitation', 'overtime_base_regional'], solid_requires: [], review: OK },
+    illegal_termination: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'pre2008_high_income', 'overtime_base_regional', 'part_time', 'subcontract'], solid_requires: ['written_termination'], review: OK },
+    reinstatement: { disputed_when: ['company_claims_cause', 'reason_unknown', 'signed_exit_doc', 'part_time', 'subcontract'], solid_requires: [], review: OK },
+    double_wage: { disputed_when: ['hr_role', 'refused_to_sign', 'double_wage_beyond_limitation', 'overtime_base_regional', 'part_time', 'subcontract'], solid_requires: [], review: OK },
     unpaid_wages: { disputed_when: ['unpaid_beyond_limitation'], solid_requires: [], review: OK },
-    economic_compensation: { disputed_when: ['constructive_resignation', 'pre2008_high_income', 'overtime_base_regional'], solid_requires: [], review: OK },
-    notice_pay: { disputed_when: [], solid_requires: ['written_termination'], review: OK },
+    economic_compensation: { disputed_when: ['constructive_resignation', 'pre2008_high_income', 'overtime_base_regional', 'part_time', 'subcontract'], solid_requires: [], review: OK },
+    notice_pay: { disputed_when: ['part_time', 'subcontract'], solid_requires: ['written_termination'], review: OK },
   };
 
   // 证据模板（校准文档 5.1）：分组 → 证明目的 → 备选材料

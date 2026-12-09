@@ -5,7 +5,7 @@
 //   MODEL_API_KEY   密钥，只放服务器上
 //   MODEL_QUICK     快速档（提取事实、问答），默认 qwen-flash
 //   MODEL_DEFAULT   默认档（润色、开庭准备），默认 qwen-plus
-//   MODEL_VISION    看图（证据照片），默认 qwen-vl-plus
+//   MODEL_VISION    看图（证据照片），默认 qwen3-vl-plus（变量 T16：原默认 qwen-vl-plus 已不在百炼价格页，2026-12 核）
 // 模型名以控制台里能用的为准。
 function modelConfig(env) {
   return {
@@ -14,7 +14,7 @@ function modelConfig(env) {
     models: {
       quick: env.MODEL_QUICK || 'qwen-flash',
       default: env.MODEL_DEFAULT || 'qwen-plus',
-      vision: env.MODEL_VISION || 'qwen-vl-plus',
+      vision: env.MODEL_VISION || 'qwen3-vl-plus',
     },
     perHour: +env.MODEL_RATE_PER_HOUR || 120,   // 每个 IP 每小时最多调用次数，防止额度被刷光
   };

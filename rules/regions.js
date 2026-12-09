@@ -254,6 +254,7 @@
     const day = onDate || new Date().toISOString().slice(0, 10);
     const mw = list[0].filter(m => m.from <= day).sort((a, b) => a.from < b.from ? 1 : -1)[0];
     out.min_wage = mw ? mw.value : null; out.origin.min_wage = mw ? (mw.pending ? list[1] + '，待核' : list[1]) : '待补';
+    out.min_wage_tier = mw ? mw.tier || '' : ''; out.min_wage_source = mw ? mw.source || '' : '';
     for (const k of POLICY_FIELDS) { out[k] = over[k] || base[k]; out.origin[k] = over[k] ? '市级' : '省级'; }
     if (over.application_format) out.application_format = { ...base.application_format, ...over.application_format };
     return out;

@@ -16,6 +16,7 @@
   else if (window.claude && window.claude.use) samplePromise = window.claude.use('sample').catch(() => null);
   let dictationPromise = Promise.resolve(null);
   if (window.claude && window.claude.use) dictationPromise = window.claude.use('dictation').catch(() => null);
+  else if (serverModel && AU && AU.createDictation && window.MediaRecorder && navigator.mediaDevices && (!window.LA.flags || window.LA.flags.on('T14'))) dictationPromise = Promise.resolve(AU.createDictation(window.LA_API_BASE));   // 变量 T14
   // 图片识别能力：只有 artifact 声明了 sample.images 且当前环境支持时才有
   const imgCaps = reactive({ ok: false, accept: 'image/*', max: 4 });
   samplePromise.then(async s => {
@@ -34,11 +35,13 @@
   const CLAIM_IDS = ['illegal_termination', 'economic_compensation', 'notice_pay', 'double_wage', 'unpaid_wages', 'reinstatement'];
   function pickClaims(arr) {
     const out = {};
-    for (const c of Array.isArray(arr) ? arr : []) if (c && CLAIM_IDS.includes(c.claim)) { const n = +String(c.amount == null ? '' : c.amount).replace(/[,，元\s]/g, ''); out[c.claim] = n > 0 ? n : null; }
+    for (const c of Array.isArray(arr) ? arr : []) if (c && CLAIM_IDS.includes(c.claim)) { const t = String(c.amount == null ? '' : c.amount).replace(/[,，元\s]/g, ''); const n = (!window.LA.flags || window.LA.flags.on('P39')) && /^\d+(\.\d+)?万$/.test(t) ? parseFloat(t) * 10000 : +t; out[c.claim] = n > 0 ? n : null; }   // P39：「5万」也收
     return out;
   }
   function keywordClaims(text) {
     const out = {};
+    // 变量 P30：「公司只愿意给N+1」是公司开价，不算你要主张代通知金、2N
+    if (!window.LA.flags || window.LA.flags.on('P30')) text = text.split(/[。，,；;！!？?]/).filter(c => !(/公司|老板|HR|hr|人事|领导/.test(c) && /[Nn]/.test(c) && !/我(想|要)/.test(c))).join('，');
     const amt = re => { const m = text.match(re); return m ? +m[1].replace(/,/g, '') * (m[2] ? 10000 : 1) || null : null; };
     if (/2N|违法解除.*赔偿|赔偿金/.test(text)) out.illegal_termination = amt(/(?:2N|赔偿金)[^\d]{0,6}([\d,.]+)\s*(万)?/);
     if (/二倍工资|双倍工资/.test(text)) out.double_wage = amt(/(?:二倍|双倍)工资[^\d]{0,6}([\d,.]+)\s*(万)?/);
@@ -50,12 +53,15 @@
   const pickParties = o => Object.fromEntries(PARTY_KEYS.filter(k => typeof o[k] === 'string' && o[k].trim() && !/略\]/.test(o[k])).map(k => [k, o[k].trim()]));
   function keywordParties(text) {
     const out = {};
+    // 变量 P41：号码中间的空格、横线去掉再认
+    if (!window.LA.flags || window.LA.flags.on('P41')) text = String(text).replace(/(?<![\dA-Za-z])(\d{6})[\s-]+(\d{8})[\s-]+(\d{3}[\dXx])(?![\dA-Za-z])/g, '$1$2$3').replace(/(?<!\d)(1[3-9]\d)[\s-]+(\d{4})[\s-]+(\d{4})(?!\d)/g, '$1$2$3');
     const phone = text.match(/(?<!\d)(?:\+?86[-\s]?)?(1[3-9]\d{9})(?!\d)/); if (phone) out.applicant_phone = phone[1];
     const id = text.match(/(?<!\d)\d{17}[\dXx](?!\d)/); if (id) out.applicant_id_no = id[0].toUpperCase();
     const name = text.match(/我叫([\u4e00-\u9fa5]{2,4}?)(?=[，。,\s]|$)/); if (name) out.applicant_name = name[1];
     return out;
   }
   async function extract(text, facts, currentSlot, evidenceOptions) {
+    if (!window.LA.flags || window.LA.flags.on('P34')) text = String(text).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));   // P34（第 151 轮）：全角数字「８０００」先换成半角
     const sample = await samplePromise;
     if (sample) {
       const prompt = F.extractPrompt(W.maskPII(text), facts, today(), currentSlot, evidenceOptions);
@@ -63,7 +69,7 @@
         const r = await sample.json(prompt, { modelTier: 'quick' });
         const local = keywordParties(text);   // 身份证号、电话在本机认，不交给模型（见下方 prompt 用的是遮掉后的原话）
         model.status = serverModel ? '服务器模型（境内）' : 'Claude';
-        if (r && typeof r === 'object') return { facts: { ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail) }, parties: { ...pickParties(r.facts || {}), ...['applicant_phone', 'applicant_id_no'].reduce((o, k) => local[k] ? { ...o, [k]: local[k] } : o, {}) }, claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
+        if (r && typeof r === 'object') return { facts: offerFromMonths({ ...clean(r.facts || {}), ...owedDetail((r.facts || {}).wages_owed_detail), company_offer_months: (r.facts || {}).company_offer_months, company_offer_n_plus: (r.facts || {}).company_offer_n_plus, company_offer_n_times: (r.facts || {}).company_offer_n_times }, facts), parties: { ...pickParties(r.facts || {}), ...['applicant_phone', 'applicant_id_no'].reduce((o, k) => local[k] ? { ...o, [k]: local[k] } : o, {}) }, claims: pickClaims((r.facts || {}).user_claims), evidence: (evidenceOptions && Array.isArray(r.evidence) ? r.evidence.filter(e => evidenceOptions.includes(e)) : []), by: 'model' };
       } catch (e) {
         if (e && e.code === 'not_granted') { model.ok = false; model.status = '关键词版（你没有授权使用 Claude）'; }
       }
@@ -72,30 +78,129 @@
     const city = findCity(text);
     if (city) kw.city = city;
     if (currentSlot && !kw[currentSlot.key]) Object.assign(kw, directAnswer(currentSlot, text));
+    // 变量 P34（第 131 轮）：补签合同答「入职三个月后才签的」「半年后」，按已知的入职日往后推，不再追问具体日期
+    if ((!window.LA.flags || window.LA.flags.on('P34')) && facts && facts.start_date && !kw.contract_signed_date && ((currentSlot && currentSlot.key === 'contract_signed_date') || (kw.signed_contract || facts.signed_contract) === 'later')) {
+      const lm = text.match(/(半|\d+|十[一二]?|[一二两三四五六七八九十])\s*(?:个)?(月|年)(半)?(?:后|以后|之后|才)/);
+      const n = lm && (lm[1] === '半' ? 0.5 : +lm[1] || { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12 }[lm[1]]);
+      const mo = n && Math.round(lm[2] === '年' ? n * 12 + (lm[3] ? 6 : 0) : n);
+      if (mo >= 1 && mo <= 120) kw.contract_signed_date = F.addMonths(facts.start_date, mo);
+    }
+    offerFromMonths(kw, facts);
     const has = o => { const i = text.indexOf(o); return i >= 0 && !/[没未无不]/.test(text.slice(Math.max(0, i - 4), i)); };
     const evidence = (evidenceOptions || []).filter(o => has(o) || (o === '通话录音' && /录音/.test(text)) || (o === '辞退聊天记录' && /聊天|截图/.test(text) && /辞|别来/.test(text)));
     return { facts: kw, parties: keywordParties(text), claims: keywordClaims(text), evidence, by: 'keyword' };
+  }
+
+  // 变量 P18：按月数开的价（「公司说补偿两个月工资」）× 月工资，由代码算，不让模型算；不知道月工资就先不记
+  // 同属 P18/P30（第 230 轮）：开价先说了、月工资或离职日期后面才说的，先记着，等补齐了再算（原来直接丢掉）
+  let pendingOffer = null;
+  function offerFromMonths(f, facts) {
+    const keep = !window.LA.flags || window.LA.flags.on('P30');
+    if (keep && facts && pendingOffer && pendingOffer.ref === facts && f.company_offer_months === undefined && f.company_offer_n_plus === undefined && !f.company_offer && !facts.company_offer) Object.assign(f, pendingOffer.v);
+    const wage = f.monthly_wage || (facts && facts.monthly_wage), n = +f.company_offer_months;
+    if (n > 0 && n <= 36 && !f.company_offer && wage && (!window.LA.flags || window.LA.flags.on('P18'))) { f.company_offer = Math.round(n * wage); f.company_offer_note = `按你说的 ${n} 个月 × 月工资 ${wage} 元算`; }
+    // 变量 P30：公司说「N+1」，按工龄算出 N，再乘月工资；入职、离职日期不全就不算
+    const k = +f.company_offer_n_plus, start = f.start_date || (facts && facts.start_date), end = f.end_date || (facts && facts.end_date);
+    if (f.company_offer_n_plus !== undefined && k >= 0 && k <= 3 && !f.company_offer && wage && start && end && (!window.LA.flags || window.LA.flags.on('P30'))) {
+      const N = E.serviceYears(start, end).n, x = [2, 3].includes(+f.company_offer_n_times) ? +f.company_offer_n_times : 1;
+      const base = +f.company_offer_base > 0 && +f.company_offer_base < wage ? +f.company_offer_base : 0;   // 同属 P30（第 203 轮）：公司按基本工资算
+      if (N > 0 && base) { f.company_offer = Math.round((x * N + k) * base); f.company_offer_note = `公司说的 ${x > 1 ? x : ''}N${k ? '+' + k : ''}，但按基本工资 ${base} 元算：${x * N + k} 个月 × ${base} 元。法律规定按离职前 12 个月的平均工资算（劳动合同法第 47 条），奖金、提成、补贴都算在内，按你的月工资 ${wage} 元应是 ${Math.round((x * N + k) * wage)} 元`; }
+      else if (N > 0) { f.company_offer = Math.round((x * N + k) * wage); f.company_offer_note = `公司说的 ${x > 1 ? x : ''}N${k ? '+' + k : ''}：按你的工作年限 N = ${N}，${x * N + k} 个月 × 月工资 ${wage} 元算`; }
+    }
+    if (keep && facts && !f.company_offer && (+f.company_offer_months > 0 || f.company_offer_n_plus !== undefined)) pendingOffer = { ref: facts, v: { company_offer_months: f.company_offer_months, company_offer_n_plus: f.company_offer_n_plus, company_offer_n_times: f.company_offer_n_times, company_offer_base: f.company_offer_base } };
+    else if (f.company_offer) pendingOffer = null;
+    delete f.company_offer_months; delete f.company_offer_n_plus; delete f.company_offer_n_times; delete f.company_offer_base;
+    return f;
   }
 
   // 只收清单里有的字段和合法取值
   function clean(obj) {
     const out = {};
     for (const [k, v] of Object.entries(obj)) {
-      if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x)); continue; }
+      if (k === 'other_issues' && Array.isArray(v)) { out[k] = v.filter(x => ['overtime', 'annual_leave', 'social_insurance', 'work_injury', 'platform_work', 'dispatch', 'subcontract'].includes(x) || (x === 'over_age' && flagOn('P45')) || (x === 'pregnancy' && flagOn('P46')) || (x === 'medical_leave' && flagOn('P47')) || (x === 'part_time' && flagOn('P49')) || (x === 'domestic' && flagOn('P50')) || (x === 'deposit' && flagOn('P51'))); continue; }
       const s = F.SLOTS[k] || (k === 'monthly_overtime' && F.PARAM_SLOTS[k]);   // 月工资里的加班费：口述里说了就带上（待确认）
       if (!s || v === null || v === '') continue;
-      if (s.type === 'choice' && !s.options.some(o => o.value === v)) continue;
-      if (s.type === 'number') { const n = +v; if (!isNaN(n) && n > 0) out[k] = n; continue; }
-      if (s.type === 'date') { const d = parseDate(String(v)); if (d) out[k] = d; continue; }
+      // 变量 P39：模型偶尔不按格式给（选项给中文标签或 true/false，金额给「9,000元」「1.2万」），能对上的换成标准值，对不上的照旧丢掉
+      const p39 = !window.LA.flags || window.LA.flags.on('P39');
+      if (s.type === 'choice' && !s.options.some(o => o.value === v)) {
+        const byLabel = p39 && s.options.find(o => o.label === String(v).trim());
+        const yn = p39 && typeof v === 'boolean' && s.options.some(o => o.value === 'yes') && s.options.some(o => o.value === 'no') ? (v ? 'yes' : 'no') : null;
+        if (byLabel) out[k] = byLabel.value; else if (yn) out[k] = yn;
+        continue;
+      }
+      if (s.type === 'number') {
+        let n = +v;
+        if (p39 && isNaN(n) && typeof v === 'string') { const m = v.replace(/[,，\s]/g, '').match(/^(?:约|大概|共)?(\d+(?:\.\d+)?)(万|千|k|K)?(?:元|块|个月)?$/); if (m) n = parseFloat(m[1]) * (m[2] === '万' ? 10000 : m[2] ? 1000 : 1); }
+        if (!isNaN(n) && n > 0) out[k] = n; continue;
+      }
+      if (s.type === 'date') { const d = parseDate(String(v)) || (p39 ? parseDate(spokenDate(String(v))) : null); if (d) out[k] = d; continue; }
       if (s.type === 'city') { const c = findCity(String(v)); if (c) out[k] = c; continue; }
       out[k] = v;
     }
     return out;
   }
 
+  // 变量 P34：追问时直接打字回答的口语：「前年三月份」「11月28号」这类日期，「没签过」「微信说的」「说我业绩不好」这类选项
+  function spokenDate(s) {
+    const cn = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12 };
+    const now = today(), y = +now.slice(0, 4);
+    const rel = (dm, day) => { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + dm); if (day === 'end') { d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); } const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; };
+    const ago = s.match((!window.LA.flags || window.LA.flags.on('P34')) ? /(\d+|[一二两三四五六七八九十])\s*(年|个月)多?(半)?前/ : /(\d+|[一二两三四五六七八九十])\s*(年|个月)(半)?前/);   // 同属 P34（第 178 轮）：「三年多前」按三年   // 「三年前」「八个月前」按今天往前推
+    if (ago) { const n = +ago[1] || { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[ago[1]]; return rel(-Math.round(ago[2] === '年' ? n * 12 + (ago[3] ? 6 : 0) : n)); }
+    if (/上个?月底/.test(s)) return rel(-1, 'end');
+    const lmd = (!window.LA.flags || window.LA.flags.on('P34')) && s.match(/(上个?|这个|本)月([0-9]{1,2}|[一二三四五六七八九十]{1,3})[号日]/);   // 第 169 轮：「上个月10号」原来只记到 1 日
+    if (lmd) { const c = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; const n = /^\d+$/.test(lmd[2]) ? +lmd[2] : lmd[2].includes('十') ? (c[lmd[2].split('十')[0]] || 1) * 10 + (c[lmd[2].split('十')[1]] || 0) : c[lmd[2]]; const r = rel(/上/.test(lmd[1]) ? -1 : 0), e = rel(/上/.test(lmd[1]) ? -1 : 0, 'end'); if (n >= 1 && n <= +e.match(/(\d+)日$/)[1]) return r.replace(/1日$/, n + '日'); }
+    if (/上个?月/.test(s)) return rel(-1);
+    if (/(这个|本)月/.test(s)) return rel(0);
+    const back = { 今天: 0, 昨天: 1, 前天: 2, 大前天: 3, 上上周: 14, 上上星期: 14 }[(s.match((!window.LA.flags || window.LA.flags.on('P34')) ? /今天|昨天|大前天|前天|上上周|上上星期/ : /今天|昨天|前天/) || [])[0]];   // P34（第 143 轮）：「大前天」原来被当成前天
+    if (back !== undefined) { const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - back); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
+    const lw = s.match(/(?:上周|上星期|上礼拜)([一二三四五六日天1-7])/);   // 第 127 轮：「上周五」按日历算
+    if (lw) { const i = '一二三四五六日天1234567'.indexOf(lw[1]); const x = i <= 6 ? i : i === 7 ? 6 : i - 8; const d = new Date(now + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 + x); const v = d.toISOString().slice(0, 10); return `${v.slice(0, 4)}年${+v.slice(5, 7)}月${+v.slice(8, 10)}日`; }
+    // 同属 P34（第 178 轮）：「3月中旬」「前年春节后」「去年年中」「22/3/15」
+    if (!window.LA.flags || window.LA.flags.on('P34')) s = s.replace(/(\d{1,2}|十[一二]|[一二三四五六七八九十])月(上旬|中旬|下旬)/g, (m, mo, w) => `${mo}月${{ 上旬: 5, 中旬: 15, 下旬: 25 }[w]}日`).replace(/(\d{2,4}年|今年|去年|前年)(春节|过年|过完年)/g, '$12月').replace(/(今年|去年|前年|\d{2,4}年)年?中(?![旬国秋午])/g, (m, y) => /年中$/.test(m) || /^(今年|去年|前年)$/.test(y) ? `${y}7月` : m).replace(/^(\d{2})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/, (m, yy, mo, d) => +yy <= y % 100 + 1 ? `20${yy}年${mo}月${d}日` : m);
+    s = s.replace(/(\d{1,2}|十[一二]|[一二三四五六七八九十])月(底|末|初|中)(?!旬)/g, (m, mo, w) => { const n = +mo || cn[mo]; return n >= 1 && n <= 12 ? `${n}月${w === '初' ? 1 : w === '中' ? 15 : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][n - 1]}日` : m; })
+      .replace(/(\d{2,4}|今|去|前)年(底|末)/g, '$1年12月').replace(/(\d{2,4}|今|去|前)年初/g, '$1年1月').replace(/(上半年|年初)/g, '1月').replace(/下半年/g, '7月').replace(/(年底|年末)/g, '12月')   // 「2022年底」是 2022 年 12 月（第 143 轮）
+      .replace(/(去|前)年(这个时候|这时候|同期|这会儿)/g, (m, w) => `${w}年${+now.slice(5, 7)}月`).replace(/^(20\d{2})(\d{2})(\d{2})$/, '$1年$2月$3日')
+      .replace(/(国庆节?|十一假期)/g, '10月1日').replace(/(双十一|双11)/g, '11月11日').replace(/元旦/g, '1月1日').replace(/(五一|劳动节)/g, '5月1日');   // 「前年国庆后」
+    let t = s.replace(/\s+/g, '').replace(/年的/g, '年').replace(/(十[一二]|[一二三四五六七八九十])月/g, (m, c) => cn[c] + '月').replace(/月份/g, '月');   // 「23年的12月」
+    t = t.replace(/(前年|去年|今年)(\d{1,2})月/, (m, w, mo) => `${y - { 前年: 2, 去年: 1, 今年: 0 }[w]}年${mo}月`);
+    t = t.replace(/^(\d{2})年/, (m, yy) => +yy <= y % 100 + 1 ? `20${yy}年` : m);
+    if (!/\d{4}\s*[年\-./]/.test(t)) {
+      const md = t.match(/(\d{1,2})月(?:(\d{1,2})[日号]?)?/);
+      if (md) { const p = n => String(n).padStart(2, '0'); const d = `${y}-${p(md[1])}-${p(md[2] || 1)}`; return `${d > now ? y - 1 : y}年${md[1]}月${md[2] ? md[2] + '日' : ''}`; }
+    }
+    return t;
+  }
+  const CHOICE_WORDS = {
+    separation: [['company_terminated', /辞退|开除|炒|别来|不用来|裁|让我走|赶|不要我|被开|优化|公司.*(走|不干)/], ['resigned', /辞(的|了)?职|我走的|自己走|^我?自己提的|不干了/], ['mutual', /协商/], ['contract_expired', /到期/], ['still_employed', /在职|还在/]],
+    mutual_initiator: [['company', /公司|老板|领导|HR|人事/], ['employee', /^我|我先|自己/]],
+    termination_form: [['chat', /微信|短信|消息|钉钉|企业微信|飞书|群里/], ['oral', (!window.LA.flags || window.LA.flags.on('P34')) ? /口头|当面|嘴上|电话|说的|谈话|找我谈|面谈|约谈|[让叫]我(明天)?(别|不用)来|[让叫]我(直接)?走/ : /口头|当面|嘴上|电话|说的|谈话|找我谈|面谈|约谈/], ['written', /书面|通知书|纸|文件|邮件|公告|函/]],
+    termination_reason: [['none', /没(说|给|讲)|没理由|没有理由|无理由/], ['misconduct', (!window.LA.flags || window.LA.flags.on('P34')) ? /违纪|旷工|迟到|早退|违反|违规|犯错|处分|不服从|顶撞|顶嘴|骂(了)?(领导|老板|主管|经理|客人|顾客)|(跟|和)(领导|老板|主管|经理|客人|顾客)吵|睡岗|打架|泄露|泄密|玩手机|上班睡觉|偷|喝酒|赌博|吃回扣|收回扣/ : /违纪|旷工|迟到|早退|违反|违规|犯错|处分|不服从|睡岗|打架|泄露|泄密/], ['incompetence', /胜任|业绩|能力|考核|绩效|不适合|不合适|干不好|末位|淘汰/], ['layoff', /裁员|经营|效益|优化|困难|撤|没钱|亏损|倒闭|关门|搬迁|调整|岗位(取消|没了)|部门(取消|没了)/], ['other', (!window.LA.flags || window.LA.flags.on('P34')) ? /试用期|不符合录用|其他|别的理由|态度|不听话|不配合|不合群|看我不顺眼|年纪|年龄|岁数|太老|怀孕|生孩子|结婚/ : /试用期|不符合录用|其他|别的理由|态度|不听话|不配合|不合群|看我不顺眼/]],
+    hr_role: [['no', /不是|不属于|不算|普通|一线/], ['yes', /人事|HR|hr|人力|管理层|经理|主管|总监|负责人/]],
+    signed_exit_doc: [['no', /没签|不签|拒绝|没有签|没同意/]],
+    ...((!window.LA.flags || window.LA.flags.on('P34')) ? { signed_contract: [['yes', /^(签的是|是)?电子(劳动)?合同|在(钉钉|企业微信|飞书|手机|网上|App|APP)上签(的|了)/]] } : {}),   // 第 179 轮：电子合同也是书面合同   // 第 145 轮：「让我签我没签」
+    labor_proof: [['social', /社保|五险|公积金/], ['payroll', /流水|转账|银行|对公/], ['badge', /工牌|工作证|考勤|打卡/], ['chat', /群|聊天/], ['none', /都没有|什么都没有|没有/]],
+  };
+  function spokenChoice(slot, text) {
+    const t = text.replace(/\s+/g, '');
+    if (/^(不知道|不清楚|不记得|忘了|记不清|有点|有些|是不是|有没有|不确定|说不清)/.test(t)) return null;
+    if ((!window.LA.flags || window.LA.flags.on('P34')) && slot.key === 'separation' && /(让|叫|逼|要|劝|要求|暗示)我[^，。]{0,4}(主动|自己)?(离职|辞职)/.test(t) && !/我[就也只]?(自己)?(写了|提了|交了|签了|就辞|还是辞)/.test(t)) return null;   // 第 182 轮：「公司让我自己辞职」是劝退，不当成自己辞职，换个问法再问
+    if (slot.key === 'signed_contract' && /没(给|发|留)(我)?[^签]{0,2}(合同|一份|副本)|合同(都)?在公司/.test(t) && !/没签|签了|签过/.test(t)) return null;   // 第 144 轮：「没给我合同」可能是签了但公司没给副本，不当成没签，换个问法再问
+    const vals = slot.options.map(o => o.value);
+    const hit = (CHOICE_WORDS[slot.key] || []).find(([v, re]) => vals.includes(v) && re.test(t));
+    if (hit) return hit[0];
+    const byLabel = slot.options.find(o => t.length >= 2 && (o.label.includes(t) || t.includes(o.label)));
+    if (byLabel) return byLabel.value;
+    if (vals.includes('yes') && vals.includes('no')) {
+      if (/^(没|没有|无|不是|不|否|从没|从来没|一直没)/.test(t)) return 'no';
+      if (/^(有|是|签了|签过|对|嗯|交了|欠了|欠)/.test(t)) return 'yes';
+    }
+    return null;
+  }
   function parseDate(s) {
     const m = s.match(/(\d{4})\s*[年\-./]\s*(\d{1,2})(?:\s*[月\-./]\s*(\d{1,2}))?/);
-    if (!m) return null;
+    if (!m || +m[2] < 1 || +m[2] > 12 || (m[3] && (+m[3] < 1 || +m[3] > 31))) return null;   // 模型或用户给出 13 月、32 日这类日期时不收
+    if (m[3] && (!window.LA.flags || window.LA.flags.on('P34')) && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() !== +m[3]) return null;   // P34：2 月 30 日这类不存在的日期不收
     const p = n => String(n).padStart(2, '0');
     return `${m[1]}-${p(m[2])}-${p(m[3] || 1)}`;
   }
@@ -104,6 +209,23 @@
   const CITY_NAMES = G.PROVINCES.flatMap(p => p.cities).sort((a, b) => b.length - a.length);
   const short = c => c.replace(/(市|地区|盟|林区)$/, '').replace(/(土家族|苗族|藏族|羌族|彝族|朝鲜族|蒙古族|哈尼族|壮族|傣族|白族|景颇族|傈僳族|布依族|侗族|回族|柯尔克孜|哈萨克|蒙古|自治州|自治)+$/, '');
   function findCity(text) {
+    if (F.cityText) text = F.cityText(text);
+    // 变量 P27：区县名认城市（F.cityAlias）。直接说了地级市的以地级市为准；只匹配到「朝阳」且有「朝阳区」这类区名时用区名对应的城市
+    const alias = F.cityAlias ? F.cityAlias(text) : null;
+    if (alias) { const named = CITY_NAMES.find(c => text.includes(c) && !(c === '朝阳' && /朝阳区/.test(text)) && !/(注册|总部|老板|老家|户口|籍贯)[^，。]{0,3}$/.test(text.slice(Math.max(0, text.indexOf(c) - 5), text.indexOf(c)))); return named || alias; }
+    // 同属 P27：话里有几个城市名时（「在深圳一家叫北京华联的公司」），紧跟「在、到、去」的优先，其次取最先出现的；原来按省份顺序取第一个
+    if (F.cityText && (!window.LA.flags || window.LA.flags.on('P27'))) {
+      const hits = [];
+      for (const c of CITY_NAMES) for (let i = text.indexOf(c); i >= 0; i = text.indexOf(c, i + 1)) {
+        const pre = text.slice(Math.max(0, i - 3), i);
+        const pre5 = text.slice(Math.max(0, i - 5), i);   // 第 128 轮：「我一直在合肥」算本人工作地；「公司注册在上海」「老板在北京」「老家」不算
+        hits.push({ c, i, score: /(注册|总部|老板|老家|户口|籍贯)[^，。]{0,3}$/.test(pre5) ? 0 : /(我|现在|目前|现|一直|都|还)在$/.test(pre) ? 3 : /[在到去于]$/.test(pre) ? 2 : 1 });
+      }
+      if (new Set(hits.map(h => h.c)).size > 1) {
+        const top = Math.max(...hits.map(h => h.score)), best = hits.filter(h => h.score === top).sort((a, b) => a.i - b.i);
+        return (top === 3 ? best[best.length - 1] : best[0]).c;   // 「我在、现在在」取最后说的那个，其余取最先出现的
+      }
+    }
     for (const c of CITY_NAMES) if (text.includes(c)) return c;
     for (const c of CITY_NAMES) { const s = short(c); if (s.length >= 2 && text.includes(s)) return c; }
     return null;
@@ -112,14 +234,37 @@
   function directAnswer(slot, text) {
     if (slot.type === 'city') { const c = findCity(text); return c ? { city: c } : {}; }
     if (slot.type === 'number') {
-      const m = text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(万)?/);
-      if (m) return { [slot.key]: parseFloat(m[1]) * (m[2] ? 10000 : 1) };
+      // 变量 P34：问欠多少时答「欠了两个月」，记月数，金额由 derive 用月工资乘（原来会把「2个月」当成 2 元）
+      const mo = slot.key === 'wages_owed_amount' && (!window.LA.flags || window.LA.flags.on('P34')) && !/元|块|万|千|\d{3,}/.test(text) && text.match(/(\d+|[一两二三四五六七八九十])\s*个(?:半)?月/);
+      if (mo) return { wages_owed_months: ({ 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[mo[1]] || +mo[1]) + (/个半月/.test(mo[0]) ? 0.5 : 0) };
+      // 同属 P34（第 177 轮）：问欠多少答「10月8000，11月4000」原来记成 10 元，按月相加；答「半个月」记 0.5 个月
+      if (slot.key === 'wages_owed_amount' && (!window.LA.flags || window.LA.flags.on('P34'))) {
+        if (/\d{1,2}月(份)?(的)?(工资)?[^\d，。]{0,3}\d{3,}/.test(text)) { const k = F.keywordExtract('公司拖欠工资，' + text); if (k.wages_owed_amount) return { wages_owed_amount: k.wages_owed_amount, ...(k.wages_owed_months ? { wages_owed_months: k.wages_owed_months } : {}) }; }
+        if (/^[^\d元块万千]*半个月/.test(text)) return { wages_owed_months: 0.5 };
+      }
+      // 同属 P34（第 176 轮）：「3到4千」取小的（原来记成 3 元）；「不到8000」不当金额，再问一次
+      if (!window.LA.flags || window.LA.flags.on('P34')) { text = text.replace(/(\d)\s*(?:到|至|-|~|～|、)\s*\d(千|万|k|K|w|W)/g, '$1$2'); if (/(不到|不足|没到|低于)\s*\d/.test(text)) return {}; }
+      const m = (!window.LA.flags || window.LA.flags.on('P34')) ? [...text.replace(/,/g, '').matchAll(/(\d+(?:\.\d+)?)\s*(万|千|k|K|w|W)?(\d)?(?!\d)/g)].find(x => !/^\s*(个|月|号|日|年|天|岁|小时)/.test(text.replace(/,/g, '').slice(x.index + x[0].length))) : text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(万)?/);   // 同属 P34（第 177 轮）：「10月的8000和11月的一半」不把 10 当金额   // P34：「6k」「1.2w」不再认成 6 元、1.2 元；「1w2」「1万2」是 12000
+      if (m) return { [slot.key]: parseFloat(m[1]) * (/万|w/i.test(m[2] || '') ? 10000 : /千|k/i.test(m[2] || '') ? 1000 : 1) + (m[3] && /万|w/i.test(m[2] || '') ? +m[3] * 1000 : m[3] && /千|k/i.test(m[2] || '') ? +m[3] * 100 : 0) };
+      // 同属 P34：「欠了两个月，一共一万一」——中文金额交给关键词识别的欠薪总数
+      if (slot.key === 'wages_owed_amount' && (!window.LA.flags || window.LA.flags.on('P34'))) { const k = F.keywordExtract('公司拖欠工资，' + text); if (k.wages_owed_amount) return { wages_owed_amount: k.wages_owed_amount }; }
       const cn = F.keywordExtract('每月' + text).monthly_wage;   // 「八千左右」「七八千」这类口语金额
       return cn ? { [slot.key]: cn } : {};
     }
-    if (slot.type === 'date') { const d = parseDate(text); return d ? { [slot.key]: d } : {}; }
-    if (slot.type === 'text') return { [slot.key]: text.trim() };
-    if (slot.type === 'multi' && /^(都)?(没有|没|无|不是|都不是)[。！!.]?$/.test(text.trim())) return Object.fromEntries(slot.keys.map(k => [k, 'no']));
+    const p34 = !window.LA.flags || window.LA.flags.on('P34');
+    if (slot.type === 'date') { const d = (p34 && /旬|春节|过年|年中/.test(text) ? parseDate(spokenDate(text)) : null) || parseDate(text) || (p34 ? parseDate(spokenDate(text)) : null); return d ? { [slot.key]: d } : {}; }
+    if (slot.type === 'text') {
+      if (p34 && /^(不知道|不清楚|不记得|忘了|记不清|没有|没|不确定)[。！!.]?$/.test(text.trim())) return {};   // P34：答「不知道」不当成公司名
+      // 同属 P34：问公司全称时答了别的事（「有社保」「签了」「8000」），不当公司名；像名字的（带公司、厂、店或 4 个字以上没有这些词）才收
+      if (p34 && slot.key === 'company_name' && ((/社保|合同|工资|签了|没签|辞退|欠|^\d+$|^(有|是|对|好|嗯)|每月|月薪|\d{3,}|元$|块$/.test(text.trim()) && !/公司|厂|店|集团|有限|中心|医院|学校|酒店/.test(text)) || /^(就是|是|一个|一家|是个|是家)?(一个|一家|个|家)?(小|大|私人|民营|外地)?的?(厂|公司|店|工厂|作坊|工地)(子)?[。！!.]?$/.test(text.trim()))) return {};   /* 第 170 轮：「每月6500」「就是一个小厂」不当公司名 */
+      return { [slot.key]: text.trim() };
+    }
+    if (p34 && slot.type === 'choice' && slot.options) {
+      const v = spokenChoice(slot, text); if (!v) return {};
+      const mo = slot.key === 'wages_owed' && v === 'yes' && text.match(/(\d+|[一两二三四五六七八九十])\s*个月/);   // 「欠了三个月」顺带记月数，金额由 derive 用月工资乘
+      return mo ? { wages_owed: 'yes', wages_owed_months: { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }[mo[1]] || +mo[1] } : { [slot.key]: v };
+    }
+    if (slot.type === 'multi' && (/^(都)?(没有|没|无|不是|都不是)[。！!.]?$/.test(text.trim()) || (p34 && /^(都|全都|一个都)?(不符合|没有符合的|不是|没有)[的。！!.]?$/.test(text.trim())))) return Object.fromEntries(slot.keys.map(k => [k, 'no']));   // P34：按钮上写的「都不符合」打出来也认
     return {};
   }
 
@@ -189,7 +334,11 @@
   createApp({
     setup() {
       const st = reactive(blankCase());
-      const ui = reactive({ reply: '', busy: false, drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, addClaims: {}, outlineBusy: false, docBusy: '', privacyOpen: false, cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE });
+      // 变量开关（web/flags.js）：关掉的变量页面回到改动前的样子
+      const flagOn = id => !window.LA.flags || window.LA.flags.on(id);
+      // 用户自己说过的请求：劳动关系以外的要件都已满足（P1 粗估和 P6 默认勾选共用）
+      const heardClaim = c => (c.elements || []).every(e => e.key === 'labor_relation' || e.key === 'no_lawful_reason' || e.status === '已满足');   // 解除理由由公司举证，不算用户要说的
+      const ui = reactive({ reply: '', busy: false, prepOpen: '', drawer: false, cases: loadCases(), tab: 'detail', missing: [], focusQ: '', supp: '', evBusy: false, exportText: '', editing: false, toast: '', qaOpen: false, qaInput: '', qaBusy: false, recText: '', recBusy: false, recQuotes: [], recPick: {}, dictating: false, dictPartial: '', canDictate: false, riskBusy: false, hearBusy: false, awardBusy: false, multi: {}, negoBusy: false, delId: '', renameId: '', renameText: '', dictTarget: 'rec', attachOpen: false, addClaims: {}, outlineBusy: false, docBusy: '', privacyOpen: false, shareImg: '', cloudImprove: false, cloudErr: false, hasCloud: !!window.LA_API_BASE, bigText: document.documentElement.classList.contains('big') });
       let dictObj = null;
       dictationPromise.then(d => { dictObj = d; ui.canDictate = !!d; });
 
@@ -288,12 +437,31 @@
 
       // ---------- 信息链：所有来源（对话、补正、照片、点选、手改）都写进同一份案件数据，并记下来源 ----------
       const ALL_EVIDENCE = R.EVIDENCE.flatMap(g => g.options);
+      const ISSUE_SAY = { over_age: '已过法定退休年龄', pregnancy: '在孕期、产期或哺乳期', medical_leave: '生病或受伤在治疗', part_time: '做的是兼职或按小时计的工作', domestic: '是家庭直接雇的保姆或月嫂', deposit: '公司收了押金或扣了证件' };
+      // 变量 P34（第 133 轮）：补充时说了加班、社保、工伤这类新情况，也在补充记录里复述一句（原来没反应，像没听见）
+      const ISSUE_MORE = { overtime: '提到加班', annual_leave: '提到年假', social_insurance: '提到社保', work_injury: '提到工伤', platform_work: '提到平台接单或外包', dispatch: '提到劳务派遣', subcontract: '提到挂靠或包工头' };
+      const sayIssue = x => ISSUE_SAY[x] || (flagOn('P34') && ISSUE_MORE[x]);
+      let newIssues = [];   // 同属 P34：补充记录只复述这次新提到的
+      // 同属 P45–P47：用户说「我没怀孕」「不是退休返聘」时，把之前认出的去掉（原来认错了只能清空记录重来）
+      const ISSUE_NEG = { domestic: ['P50', /家政公司[^，。]{0,8}(签|发工资|员工|派)|(不是|并不是)[^，。]{0,2}(保姆|月嫂|育儿嫂)/], part_time: ['P49', /(不是|并不是|不算)[^，。]{0,2}(兼职|小时工|钟点工|非全日制)|全职|每天[^，。]{0,4}(8|八|9|九|10|十|7|七|6|六|5|五)个?(半)?小时/], over_age: ['P45', /(没|没有|不是|并不是|还没)[^，。]{0,3}(退休|超龄|返聘|到退休年龄|领养老金)/], pregnancy: ['P46', /(没|没有|不是|并没有?)[^，。]{0,3}(怀孕|怀孕的|在孕期|哺乳期|休产假)/], medical_leave: ['P47', /(没|没有|不是)[^，。]{0,3}(生病|住院|病假|做手术)/] };
+      function dropIssues(text) {
+        const had = st.facts.other_issues || [];
+        const drop = had.filter(x => ISSUE_NEG[x] && flagOn(ISSUE_NEG[x][0]) && ISSUE_NEG[x][1].test(text));
+        if (drop.length) st.facts.other_issues = had.filter(x => !drop.includes(x));
+        return drop.map(x => ISSUE_SAY[x]);
+      }
       function merge(found, source) {
         source = source || '你在对话里说的';
         const changed = [];
         for (const [k, v] of Object.entries(found)) {
-          if (st.manual[k]) continue;
-          if (k === 'other_issues') { st.facts.other_issues = [...new Set([...(st.facts.other_issues || []), ...v])]; continue; }
+          if (st.manual[k] || k === 'company_offer_note') continue;
+          if (k === 'other_issues') {
+            const had = st.facts.other_issues || [];
+            st.facts.other_issues = [...new Set([...had, ...v])];
+            newIssues = v.filter(x => !had.includes(x));
+            if (v.some(x => !had.includes(x) && sayIssue(x))) changed.push('other_issues');   // 变量 P45–P47 认出的身份情形要复述给用户
+            continue;
+          }
           if (st.facts[k] === v) continue;
           // 用户确认过事实以后，AI 不能直接改影响请求或金额的字段，只能提出来让用户选
           const old = st.facts[k];
@@ -301,7 +469,7 @@
             addAsk({ key: k, label: (F.SLOTS[k] || {}).label || k, values: [{ v: old, source: st.sources[k] || '你之前说的' }, { v, source }] });
             continue;
           }
-          st.facts[k] = v; st.sources[k] = source; changed.push(k); if (W.CALC_KEYS.includes(k)) st.pending[k] = true;
+          st.facts[k] = v; st.sources[k] = k === 'company_offer' && found.company_offer_note || source; changed.push(k); if (W.CALC_KEYS.includes(k)) st.pending[k] = true;
         }
         return changed;
       }
@@ -355,12 +523,12 @@
       }, { immediate: true });
 
       function recapOf(keys) {
-        return keys.filter(k => F.SLOTS[k] || F.PARAM_SLOTS[k]).map(k => `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).join('；');
+        return keys.filter(k => F.SLOTS[k] || F.PARAM_SLOTS[k] || k === 'other_issues').map(k => k === 'other_issues' ? (flagOn('P34') ? newIssues : st.facts.other_issues || []).filter(x => sayIssue(x)).map(x => sayIssue(x)).join('；') : `${(F.SLOTS[k] || F.PARAM_SLOTS[k]).label}：${display(k, st.facts[k])}`).filter(Boolean).join('；');
       }
       function display(k, v) {
         if (v == null || v === '') return '未填';
         const s = F.SLOTS[k] || F.PARAM_SLOTS[k];
-        if (s && s.type === 'number') return E.yuan(+v) + ' 元';
+        if (s && s.type === 'number') return /months$/.test(k) ? `${+v} 个月` : E.yuan(+v) + ' 元';   // 欠薪月数不是金额（原来显示成「2 元」）
         return labelOf(k, v);
       }
 
@@ -372,7 +540,7 @@
         }
         const n = next.value;
         if (!n) { st.chat.push({ role: 'ai', text: '主要事实都了解了。下面是我记下的事实，请核对一下，有不对的可以直接改。', summary: true }); return; }
-        st.chat.push({ role: 'ai', text: n.useAlt ? n.alt : n.ask, slot: n.key, options: n.options || null, type: n.type, usedBy: n.usedBy, ...(n.keys ? { keys: n.keys } : {}) });
+        st.chat.push({ role: 'ai', text: (q => flagOn('P35') && st.facts.separation === 'still_employed' ? q.replace('离职前 12 个月', '最近 12 个月') : q)(n.useAlt ? n.alt : n.ask), slot: n.key, options: n.options || null, type: n.type, usedBy: n.usedBy, ...(n.keys ? { keys: n.keys } : {}) });
       }
 
       async function answer(text) {
@@ -386,13 +554,21 @@
         // 已有城市时，只有在问城市这一步才改（避免公司名里的地名把城市覆盖掉）
         if (st.facts.city && !(slot && slot.key === 'city')) delete r.facts.city;
         const { changed, party, ticked, claims } = ingest(r, '你在对话里说的');
+        const dropped = dropIssues(text);
         ui.busy = false;
-        const extra = (party.length ? `申请书里的${party.join('、')}已帮你填上。` : '') + (ticked.length ? `证据清单已勾上：${ticked.join('、')}。` : '')
+        const extra = (dropped.length ? `已去掉「${dropped.join('、')}」。` : '') + (party.length ? `申请书里的${party.join('、')}已帮你填上。` : '') + (ticked.length ? `证据清单已勾上：${ticked.join('、')}。` : '')
           + (claims.length ? `你提到要主张：${claims.map(id => R.CLAIMS[id].title + (st.userClaims[id] != null ? `（你算的 ${E.yuan(st.userClaims[id])} 元）` : '')).join('、')}。我会按你的事实逐项核对能不能主张，金额按法定公式重算后和你的对照。` : '');
         const heard = first && F.restate(st.facts, changed);
         if (first) st.chat.push({ role: 'ai', text: heard ? `我听到的是：${heard}。说得不对的直接告诉我，我来改。${extra}` : extra || '好的，我们一个个来。' });
         else if (changed.length || extra) st.chat.push({ role: 'ai', text: (changed.length ? `记下了：${recapOf(changed)}。` : '') + extra });
         else if (slot) { for (const k of slot.keys || [slot.key]) st.uncertain[k] = (st.uncertain[k] || 0) + 1; st.chat.push({ role: 'ai', text: '这句话我没有读出答案。请点上面的选项，或换种说法再发一次。' }); }
+        // 变量 P36：事实都问完了、这句话又没读出要改的，不再把整张核对卡重发一遍
+        // 同属 P36（第 170 轮）：核对卡出来后直接打「没问题」「都对」，就当点了「关键事实没问题，确认」，不再回「没读出要改哪项」
+        else if (flagOn('P36') && /^(没问题|没有问题|没错|都对|全对|对的?|是的|确认|确定|可以|好的?|行|嗯+|ok|OK|核对无误|都没问题)[了的啊呀吧哈]?[，,。.！!～~ ]*(没问题|都对|确认|可以)?[。.！!～~ ]*$/.test(text)) { st.chat.push({ role: 'ai', text: '好的，按这些事实给你做分析。' }); toAnalysis(true); return; }
+        else if (flagOn('P36')) { st.chat.push({ role: 'ai', text: '这句我没读出要改哪项事实，已经记在对话里，写事实与理由时会参考。要改某一项，直接说新的内容（比如「入职是 2023 年 9 月」）；都对的话，点「先看分析 →」。' }); scrollChat(); return; }
+        // 变量 P15：说的是还算不了的事（加班费、年假、社保），第一句就讲清楚，不让用户答完一串问题才在页面底部看到「暂不支持」
+        const uns = analysis.value.unsupported;
+        if (first && flagOn('P15') && uns.length) st.chat.push({ role: 'ai', text: `你提到的「${uns.map(u => u.title).join('、')}」我现在还算不了金额。可以先把能证明的材料存好（考勤、打卡、加班审批、工资条、社保缴费记录），时效紧的先申请仲裁保住时效。下面我再问几句，看看有没有被辞退、欠薪、没签合同这类我能算的。` });
         askNext(); scrollChat();
       }
 
@@ -428,6 +604,7 @@
         const s = F.SLOTS[k] || F.PARAM_SLOTS[k];
         delete st.pending[k];
         if (v === '' || v == null) { delete st.facts[k]; delete st.manual[k]; return; }
+        if (flagOn('P39') && s.type === 'number' && !(+v >= 0)) { flash('请填 0 或正数'); return; }   // 同属 P39（第 146 轮随机测试）：负数、非数字原来照存，算出负的赔偿金
         st.facts[k] = s.type === 'number' ? +v : v;
         st.manual[k] = true; st.sources[k] = '你改的'; st.lastTrigger = '你改了「' + s.label + '」';
       }
@@ -486,7 +663,12 @@
         if (!st.selected.length && mine.length) { for (const id of mine) if (!E.conflicts([...st.selected, id]).length) st.selected.push(id); }
         if (!st.selected.length) {
           const pref = { '2N': ['illegal_termination'], N: ['economic_compensation'], 'N+notice': ['economic_compensation', 'notice_pay'] }[(analysis.value.severance || {}).type] || [];
-          const ids = analysis.value.claims.map(c => c.id).filter(id => id !== 'reinstatement');
+          // 变量 P6：只默认勾选用户自己说过的请求（劳动关系以外的要件都已满足）。否则没提过的「拖欠工资」会被勾上又因缺金额卡住下一步，
+          // 没说过没签合同的也会被算进二倍工资。其余请求仍在清单里，用户可以自己勾
+          const ids = analysis.value.claims.filter(c => !flagOn('P6') || heardClaim(c)).map(c => c.id).filter(id => id !== 'reinstatement')
+            .filter(id => !(flagOn('P45') && (st.facts.other_issues || []).includes('over_age')) || id === 'unpaid_wages')
+            .filter(id => !(flagOn('P49') && (st.facts.other_issues || []).includes('part_time')) || id === 'unpaid_wages')
+            .filter(() => !(flagOn('P50') && (st.facts.other_issues || []).includes('domestic')));   // 变量 P50：家庭雇的保姆不走仲裁，一项都不默认勾   // 同属 P49：非全日制只默认勾拖欠工资   // 同属 P45：超龄的只默认勾拖欠工资（能仲裁的那项），其余留给用户自己勾
           const pick = [];
           for (const id of [...pref.filter(id => ids.includes(id)), ...ids]) if (!pick.includes(id) && !E.conflicts([...pick, id]).length) pick.push(id);
           st.selected = pick;
@@ -629,6 +811,7 @@
             if (data && data.summary && !/元/.test(data.summary)) r.note = String(data.summary);
           }
           if (data && typeof data.doc_date === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(data.doc_date)) r.doc_date = data.doc_date;
+          else if (data && typeof data.doc_date === 'string' && flagOn('P39')) { const d = parseDate(data.doc_date); if (d) r.doc_date = d; }   // P39：「2025年3月1日」这类写法也收
           if (kind !== 'auto' && data && data.summary && !r.note && !/元/.test(data.summary)) r.note = String(data.summary);
           if (data && data.doc_ok === false) r.note = `这张看起来不像「${tag}」，请确认上传的文件。`;
           const before = Object.fromEntries(W.CALC_KEYS.map(k => [k, st.facts[k]]));
@@ -661,11 +844,12 @@
         }
         const before = Object.fromEntries(chosen.value.map(c => [c.id, { tier: c.tier, amount: c.calc && c.calc.amount }]));
         const beforeIds = analysis.value.claims.map(c => c.id);
-        const options = ALL_EVIDENCE;
+        const options = ALL_EVIDENCE, asksBefore = st.asks.length;
         ui.supp = ''; ui.busy = true;
         const r = await extract(text, st.facts, null, options);
         if (st.facts.city) delete r.facts.city;
         const { changed, party, ticked } = ingest(r, '你补充的');
+        const dropped = dropIssues(text);
         ui.busy = false;
         const diffs = [];
         const now = analysis.value.claims;
@@ -677,7 +861,10 @@
         }
         for (const id of Object.keys(before)) if (!now.some(c => c.id === id)) diffs.push(`${R.CLAIMS[id].title}：按补充的事实已不成立`);
         if (claimDiff.value) diffs.push('请求清单的变化请在页面顶部确认');
+        if (dropped.length) diffs.push(`已去掉「${dropped.join('、')}」`);
         if (party.length) diffs.push(`申请书里的${party.join('、')}已帮你填上`);
+        // 变量 P42：补充的话和已确认的事实不一致时，原来只在页面顶部多一张选择卡，这条补充下面什么都不说
+        if (flagOn('P42') && st.asks.length > asksBefore) diffs.push(`${st.asks.slice(asksBefore).map(a => a.label).join('、')}和之前确认的不一致，请在页面顶部选以哪个为准`);
         st.supplements.push({ text, at: new Date().toISOString(), recap: recapOf(changed), ticked, diffs });
         st.evPurpose = {};   // 事实变了，证明内容要重新整理
         if (st.page === 'P5') askMissingEvidence();
@@ -762,6 +949,35 @@
         return out;
       });
       // ---------- 行动链：能不能申请、提交包、提交指引、时间线（全部由 engine/procedure.js 的代码给出） ----------
+      // 变量 P1：对话中途就给粗估。按已说的事实由代码算（不经模型），有待确认的参数时不出数
+      const chatEstimate = computed(() => {
+        // 有待核对的参数时也先算（cheryl 12-04：先算好再请她核对，并说明怎么算的），但写明用的是「我听到的」哪几个数
+        if (!st.chat.some(m => m.role === 'user')) return null;
+        // 只算用户说过的请求，互斥的只留前一个（12-08 第 8 轮：原来会把没提过的代通知金、二倍工资也算进粗估）
+        const cs = [];
+        const pt = flagOn('P49') && (st.facts.other_issues || []).includes('part_time');
+        const sc = flagOn('P52') && (st.facts.other_issues || []).includes('subcontract');   // 变量 P52：包工头、挂靠、转包的只算欠的工资
+        if (flagOn('P50') && (st.facts.other_issues || []).includes('domestic')) return null;   // 变量 P50：家庭雇的保姆不能申请劳动仲裁，不给粗估，看提示卡   // 变量 P49：兼职、小时工只算欠的工资，辞退赔偿、二倍工资不进粗估
+        for (const c of analysis.value.claims) if (c.calc && c.calc.amount > 0 && heardClaim(c) && !((pt || sc) && c.id !== 'unpaid_wages') && !E.conflicts([...cs.map(x => x.id), c.id]).length) cs.push(c);
+        if (!cs.length) return null;
+        const heard = pendingKeys.value.map(k => (F.SLOTS[k] ? F.SLOTS[k].label.replace(/（元）/, '') : k) + ' ' + (/^\d+(\.\d+)?$/.test(String(st.facts[k])) ? E.yuan(+st.facts[k]) + ' 元' : st.facts[k])).join('、');
+        // 变量 P26：月薪高、当地社平工资又没数时，提醒可能封顶（3 倍社平、最多 12 年），粗估可能偏高
+        const capWarn = flagOn('P26') && +st.facts.monthly_wage >= 20000 && cs.some(c => (c.calc.notes || []).some(n => /未核对高收入封顶/.test(n)));
+        return { total: cs.reduce((a, c) => a + c.calc.amount, 0), parts: cs.map(c => `${c.title} ${E.yuan(c.calc.amount)} 元`).join(' + '), formulas: cs.map(c => c.title + '：' + c.calc.formula), heard, capWarn, ptNote: pt, scNote: sc && !pt,
+          // 同属 P33（第 183 轮）：协商解除协议已经签了、公司也给了钱，粗估不是「还能再要」的数，写明
+          signedNote: flagOn('P33') && st.facts.signed_exit_doc === 'yes' && +st.facts.company_offer > 0 ? { offer: +st.facts.company_offer, more: +st.facts.company_offer >= cs.reduce((a, c) => a + c.calc.amount, 0) } : null };
+      });
+      // 变量 P4：分析页顶部的一句话结论（都由代码从已有结果拼出来，不调用模型）
+      const answerSplit = computed(() => ['基本稳', '需补证', '有争议'].filter(k => totals.value[k]).map(k => `${k} ${E.yuan(totals.value[k])} 元`).join(' · '));
+      const answerLines = computed(() => {
+        const out = [], e = eligible.value;
+        const lim = e.items.find(i => i.label === '时效');
+        out.push({ ok: '可以申请劳动仲裁，不收费', risk: '可以申请，但有几点要注意（展开下方「能不能申请」）', route: '部分事项不走仲裁，见下方说明' }[e.level] + (lim && lim.note && /截止/.test(lim.note) ? '；' + (lim.note.match(/截止 ?[\d-]+/) || [''])[0] : ''));
+        const weak = chosen.value.find(c => c.tier !== '基本稳' && c.toSolid && c.toSolid.length);
+        if (weak) out.push('最该先补：' + weak.toSolid[0].replace(/^补上/, ''));
+        if (totals.value.lacking && totals.value.lacking.length) out.push('还算不出：' + totals.value.lacking.map(l => l.title).join('、') + '（在下面补个大概数就能算）');
+        return out;
+      });
       const eligible = computed(() => P.eligibility({ facts: st.facts, routes: analysis.value.routes, limitation: analysis.value.limitation, today: today(), arbitration: arbitration.value }));
       const respondents = computed(() => (st.facts.other_issues || []).includes('dispatch') ? 2 : 1);   // 劳务派遣：派遣单位和用工单位
       const copyCount = computed(() => P.copies(appFormat.value.copy_rule, respondents.value));
@@ -898,12 +1114,30 @@
           { title: '提交', note: '选仲裁委，选是否同意调解', rows: [['仲裁委', arbitration.value], ['是否同意调解', '按你的意愿选；同意调解不影响仲裁']] },
         ];
       });
+      // 变量 T9：打包和导出 Word 用的 JSZip 等到第一次导出时再加载，首屏少下载约 28KB（压缩后）
+      function needZip() {
+        if (window.JSZip) return Promise.resolve();
+        return new Promise((ok, no) => { const el = document.createElement('script'); el.src = 'web/vendor/jszip.min.js'; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+      }
       async function copyText(t) {
         try { await navigator.clipboard.writeText(String(t || '')); flash('已复制'); }
         catch (e) { flash('这里不能自动复制，请长按文字选择复制'); }
       }
       // 证据文件按清单顺序命名后打包（01-劳动合同-1.jpg …），线上上传或打印都用这个顺序
+      // 变量 T13：部署到自己服务器后没有 artifact 的下载能力，改用浏览器自带的下载；
+      // 微信内置浏览器不让网页下载文件，提示换浏览器打开（Word、日历再给一份可复制的文字）
+      const inWeChat = /MicroMessenger/i.test(navigator.userAgent);
+      async function downloader() {
+        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        if (dl || !flagOn('T13')) return dl;
+        return { save: async ({ filename, data }) => {
+          if (inWeChat) { flash('微信里不能直接下载文件：点右上角「···」选「在浏览器打开」，再点一次'); const e = new Error('wechat'); e.code = 'wechat'; throw e; }
+          const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename;
+          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        } };
+      }
       async function saveEvidenceZip() {
+        await needZip();
         const zip = new JSZip(); let n = 0;
         for (const [i, it] of evItems.value.entries()) {
           for (const [j, f] of (files[it.group.group + '|' + it.tag] || []).entries()) {
@@ -912,14 +1146,14 @@
           }
         }
         if (!n) { flash('还没有上传证据文件。刷新页面后，之前上传的文件不会保留，需要重新上传'); return; }
-        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        const dl = await downloader();
         if (!dl) { flash('当前环境不能下载文件'); return; }
         try { await dl.save({ filename: '证据文件（按清单顺序）.zip', data: await zip.generateAsync({ type: 'blob' }) }); flash('已交给浏览器保存'); }
-        catch (e) { if (!(e && e.code === 'declined')) flash('打包下载没有成功'); }
+        catch (e) { if (!(e && (e.code === 'declined' || e.code === 'wechat'))) flash('打包下载没有成功'); }
       }
       async function saveIcs(list, filename) {
         const text = P.ics(Array.isArray(list) ? list : events.value, '劳动仲裁');
-        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        const dl = await downloader();
         if (dl) { try { await dl.save({ filename: typeof filename === 'string' ? filename : '劳动仲裁时间线.ics', data: new Blob([text], { type: 'text/calendar' }) }); flash('已交给浏览器保存，用手机日历打开即可提醒'); return; } catch (e) { if (e && e.code === 'declined') return; } }
         ui.exportText = text;
       }
@@ -928,7 +1162,8 @@
       const partyDone = computed(() => ({ applicant: !partyMissing.value.some(m => /^申请人(姓名|性别|身份证号|住址)$/.test(m)), respondent: !partyMissing.value.some(m => /^被申请人/.test(m)) }));
       const suggestMiss = computed(() => W.suggestedMissing(st.app));
       // 补正引导问题：来自报告里「对方可能怎么说」，只帮用户想起来，不要求逐条回答
-      const guideQs = computed(() => chosen.value.flatMap(c => c.defenses).slice(0, 4).map(d => `对方可能说「${d.says}」，当时是什么情况？`));
+      // 变量 P21：手机上 4 个长按钮占满一屏，先只给 2 个
+      const guideQs = computed(() => chosen.value.flatMap(c => c.defenses).slice(0, flagOn('P21') ? 2 : 4).map(d => `对方可能说「${d.says}」，当时是什么情况？`));
       // 申请书缺项时，告诉用户哪份材料能自动补上
       const fillHint = m => /^申请人(姓名|性别|身份证号|住址)$/.test(m) ? '在证据页传身份证可自动填写' : /^被申请人/.test(m) ? '在证据页传营业执照或劳动合同可自动填写' : '';
       // 识别卡上点「对」：这份材料读出的参数转为已确认
@@ -942,8 +1177,20 @@
         if (!(o > 0) || pendingKeys.value.length || !totals.value.total) return null;
         return { offer: o, legal: totals.value.total, conservative: totals.value.conservative !== totals.value.total ? totals.value.conservative : null, gap: totals.value.total - o };
       });
-      const SHARE_URL = 'https://claude.ai/artifact/JrxuKu61QJL81aLoFQqM44';
+      // 变量 T12：部署在自己服务器上时，分享出去的是本站地址，不是测试预览链接
+      const SHARE_URL = flagOn('T12') && window.LA_API_BASE ? location.origin + '/' : 'https://claude.ai/artifact/JrxuKu61QJL81aLoFQqM44';
       const SHARE_TEXT = '帮一个朋友，少走一次弯路：劳动仲裁助手，说说发生了什么，就能算出能要多少钱、帮你写好仲裁申请书。';
+      // 变量 P2：分享图（web/share.js 画图，只用代码算出的金额，不含个人信息）
+      async function shareCard() {
+        if (!window.LA.share) return;
+        const items = chosen.value.filter(c => c.calc && c.calc.amount != null).map(c => [c.title.replace(/劳动合同|书面劳动合同/g, '').slice(0, 14), c.calc.amount]);
+        // 变量 P24：大字总额不含「有争议」的部分，单列「另有争议（未计入）」，免得分享出去的数看着比能稳拿的大
+        const t = totals.value, cut = flagOn('P24') && t['有争议'] && t.total - t['有争议'] > 0;
+        const canvas = window.LA.share.draw({ city: st.facts.city, total: cut ? t.total - t['有争议'] : t.total, split: ['基本稳', '需补证', '有争议'].filter(k => t[k]).map(k => [cut && k === '有争议' ? '另有争议（未计入）' : k, t[k]]), items, version: R.VERSION, url: SHARE_URL });
+        ui.shareImg = canvas.toDataURL('image/png');
+        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        if (dl) { try { await dl.save({ filename: '劳动仲裁测算.png', data: await window.LA.share.toBlob(canvas) }); flash('已交给浏览器保存'); } catch (e) { /* 下方弹层可长按保存 */ } }
+      }
       async function shareApp() {
         if (navigator.share) { try { await navigator.share({ title: '劳动仲裁助手', text: SHARE_TEXT, url: SHARE_URL }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
         copyText(SHARE_TEXT + ' ' + SHARE_URL);
@@ -1019,7 +1266,14 @@
           { id: 'sec-other', title: '其他材料和份数', status: `共 ${materialList.value.length} 样，按清单打印`, ok: false },
         ];
       });
-      function jump(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      // 变量 P43：准备材料页三块（申请书、证据、其他材料）一次只展开一块，点总清单或标题切换；默认展开第一块没做完的（原来三块全铺开，手机上 6 屏）
+      const prepDefault = () => (prepRows.value.find(r => !r.ok) || prepRows.value[0]).id;
+      watch(() => st.page, p => { if (p === 'P5' && !ui.prepOpen) ui.prepOpen = prepDefault(); });
+      function prepShow(id) { return !flagOn('P43') || (ui.prepOpen || prepDefault()) === id; }
+      function jump(id) {
+        if (flagOn('P43') && /^sec-(app|ev|other)$/.test(id)) ui.prepOpen = id;
+        nextTick(() => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      }
       function exportMediation() { if (validate(3)) save('劳动人事争议调解申请书.docx', mediationDoc()); }
       async function draft() {
         ui.busy = true;
@@ -1078,6 +1332,7 @@
         return `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="img${n}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="img${n}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
       }
       async function docx(blocks) {
+        await needZip();
         const zip = new JSZip();
         const rels = [];
         let n = 0;
@@ -1090,11 +1345,22 @@
           }
           parts.push(b.pageBreak ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : b.table ? table(b.table, b.plain, b.widths, b.labels, b.center) : para(b));
         }
+        // 变量 T2：AI 生成内容标识（人工智能生成合成内容标识办法第 4、5 条，2025-09-01 施行）：导出文件末尾加一行显式提示，元数据里加隐式标识
+        const aigc = flagOn('T2');
+        if (aigc) parts.push(para({ text: '（本文件部分文字由 AI 辅助整理，金额由程序按法定公式计算，内容已由本人核对。）' }));
         const body = parts.join('');
         zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
         zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
         zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
         zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1418" w:bottom="1440" w:left="1588" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+        if (aigc) {
+          const meta = JSON.stringify({ Label: '1', ContentProducer: '劳动仲裁助手（生成式人工智能服务登记号待填）', ProduceID: st.id + '-' + Date.now(), ReservedCode1: '', ContentPropagator: '', PropagateID: '', ReservedCode2: '' }).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+          zip.file('docProps/custom.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="AIGC"><vt:lpwstr>${meta}</vt:lpwstr></property></Properties>`);
+          const ct = await zip.file('[Content_Types].xml').async('string');
+          zip.file('[Content_Types].xml', ct.replace('</Types>', '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/></Types>'));
+          const rr = await zip.file('_rels/.rels').async('string');
+          zip.file('_rels/.rels', rr.replace('</Relationships>', '<Relationship Id="rIdAigc" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/></Relationships>'));
+        }
         return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
       }
       function evidenceDoc() {
@@ -1246,7 +1512,8 @@
         return parts.flatMap((p, i) => i ? [{ pageBreak: true }, ...p] : p);
       }
       async function save(filename, blocks) {
-        const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+        const dl = await downloader();
+        if (dl) await needZip().catch(() => {});
         if (dl && window.JSZip) {
           try { await dl.save({ filename, data: await docx(blocks) }); flash('已交给浏览器保存'); return; }
           catch (e) { if (e && (e.code === 'declined' || e.code === 'rate_limited')) return; }
@@ -1264,6 +1531,33 @@
         // 拿到结果以后，生效日、付款期限、执行期限由代码算好给问答引用（问答不自己算天数）
         ...(outcomeView.value.stage !== 'none' ? { outcome: { effective: outcomeView.value.effective, pay_by: outcomeView.value.payBy, enforce_by: outcomeView.value.enforceBy, sue_by: outcomeView.value.sueBy || null, unpaid: E.yuan(outcomeView.value.unpaid) + ' 元' } } : {}),
       }));
+      // 变量 P37：常见问法先按意图词找（「打仲裁要钱吗」原来按字面像「仲裁要多久」，答非所问），找不到再按字面相似度，且不把「仲裁」「公司」这类每题都有的词算进去
+      const FAQ_INTENT = [
+        ['FAQ-resignletter', /辞职信|辞职报告|写[^。]{0,4}辞职|主动离职申请/], ['FAQ-injury', /(工伤|受伤|生病|住院|医疗期)[^。]{0,10}(辞退|开除|解除|不要我|被开|裁)|(辞退|开除|解除)[^。]{0,10}(工伤|受伤|生病|住院|医疗期)/], ['FAQ-change', /调岗|降薪|降工资|减薪|调到[^。]{0,6}(去|外地)|换岗/], ['FAQ-ncalc', /N[^。]{0,4}(怎么|如何)算|补偿[^。]{0,4}(怎么|如何)算|封顶|三倍|3倍|基本工资算|按[^。]{0,4}基本工资/],   // 同属 P37（第 232 轮）
+        ['FAQ-sue-fee', /(起诉|法院)[^。]*(钱|费)|(钱|费)[^。]*(起诉|法院)/], ['FAQ-enforce-deadline', /执行[^。]*(期限|多久|时间|过期)/],
+        ['FAQ-probation', /试用期[^。]{0,8}(辞退|开除|解除|不要我|被开|补偿|赔)/], ['FAQ-pregnant', /(怀孕|孕期|产假|哺乳期)[^。]{0,8}(辞退|开除|解除|不要我|被开|裁)|(辞退|开除|解除)[^。]{0,6}(怀孕|孕期)/], ['FAQ-parttime', /(兼职|小时工|钟点工|非全日制)[^。]{0,8}(辞退|开除|赔|补偿|不要我|被开)/], ['FAQ-overtime', /加班费|加班[^。]{0,4}(钱|工资|能要|怎么算)/], ['FAQ-deposit', /押金|保证金|扣[^。]{0,4}(身份证|证件|毕业证)/], ['FAQ-social', /放弃社保|社保补贴|(没|不)(给我?)?(交|缴|买)社保|社保[^。]{0,4}(没交|没缴|断缴|不交|没买)/],
+        ['FAQ-cert', /(不给|不开|不出具|没给|没开|拒绝)[^。]{0,6}(离职|解除)证明|(离职|解除)证明[^。]{0,6}(不给|不开|没给|没开|拒绝)/], ['FAQ-nocontract', /没(签|有)[^。]{0,4}合同/], ['FAQ-venue', /去哪|哪里(申请|仲裁|交)|哪个(仲裁委|地方)|在外地|管辖|网上(申请|交|提交)|线上/], ['FAQ-reject', /不受理|不予受理|不立案/], ['FAQ-absent', /(公司|对方)[^。]{0,4}(不来|不到|缺席)/], ['FAQ-overdue', /(仲裁|裁决|结案|开庭)[^。]{0,8}((拖|太)[^。]{0,4}(久|长)|催|超(过)?期|还没(结果|出|判))/],   // 第 138 轮
+        ['FAQ-enforce', /不给钱|不执行|不履行|不付钱|赖账|不赔|拿不到钱/], ['FAQ-effective', /生效/],
+        ['FAQ-appeal', /不服|输了|败诉|还能起诉|再起诉|上诉/], ['FAQ-fee', /要钱|花钱|收费|费用|多少钱|交钱/], ['FAQ-lawyer', /律师/],
+        ['FAQ-limit', /多久内|多久之内|时效|过期|超过一年|还来得及|多久可以申请|多长时间内|多久前/], ['FAQ-employed', /在职|还在上班|没离职/],
+        ['FAQ-duration', /多久|多长时间|几天|几个月/], ['FAQ-evidence-company', /证据[^。]*(公司|拿不到)/],
+        ['FAQ-hearing', /开庭[^。]*(不去|去不了|没空|没时间|缺席)|不去开庭/], ['FAQ-advance', /先(拿|给|付)|先予执行|生活困难/],
+        ['FAQ-recording', /录音|偷录/], ['FAQ-mediation', /调解/], ['FAQ-newjob', /(入职|去|上班|找)[^。]*新(公司|单位|工作)/],
+        ['FAQ-background', /找工作|背调|黑名单|影响[^。]*(工作|入职)/], ['FAQ-notify', /公司[^。]*(知道|通知)|什么时候[^。]*知道/], ['FAQ-negotiate', /(先|和|跟)公司谈|私了|协商/],
+      ];
+      function faqMatch(q) {
+        const p37 = flagOn('P37'), list = kbEntries.value.filter(e => /^FAQ-/.test(e.id));
+        if (p37) { const hit = FAQ_INTENT.find(([id, re]) => re.test(q) && list.some(e => e.id === id)); if (hit) return list.find(e => e.id === hit[0]); }
+        const grams = t => { const g = new Set(); let x = String(t).replace(/[\s，。？?！!、]/g, ''); if (p37) x = x.replace(/劳动仲裁|仲裁|公司|怎么办|怎么|吗|呢/g, '|'); for (let i = 0; i < x.length - 1; i++) if (!x.slice(i, i + 2).includes('|')) g.add(x.slice(i, i + 2)); return g; };
+        const qg = grams(q);
+        let best = null, score = 0;
+        for (const e of list) {
+          const tg = grams(e.title); let n = 0; for (const g of tg) if (qg.has(g)) n++;
+          const sc = tg.size ? n / tg.size : 0;
+          if (sc > score) { score = sc; best = e; }
+        }
+        return score >= 0.5 ? best : null;
+      }
       async function askQA(q) {
         const question = String(q || ui.qaInput).trim();
         if (!question || ui.qaBusy) return;
@@ -1280,11 +1574,14 @@
           Object.assign(it, { a: res.answer, sources: res.sources.map(id => (entries.find(e => e.id === id) || {}).title).filter(Boolean), pending: res.pending });
         } catch (e) {
           it.a = e && e.code === 'not_granted' ? '你没有授权使用 Claude，问答用不了。' : '当前环境用不了问答，可以拨打当地 12333 咨询。';
+          // 变量 P10：模型用不了时，按字面相似度从常见问题里找现成回答原样给出（不经模型，不会编数字）
+          const hit = flagOn('P10') && faqMatch(question);
+          if (hit) Object.assign(it, { a: '（问答模型暂时用不了，下面是常见问题里的现成回答）' + hit.text, sources: [hit.title], pending: hit.review === 'pending' ? [hit.title] : [] });
         }
         ui.qaBusy = false;
       }
       // 推荐问题跟着所在环节走：交完申请以后问的是开庭、裁决和执行
-      const QA_CHIPS = computed(() => ['P9', 'P10'].includes(st.page) ? ['开庭不去会怎样', '裁决书什么时候生效', '不服裁决怎么办', '强制执行有期限吗'] : ['仲裁要花钱吗', '要不要请律师', '仲裁要多久', '证据都在公司手里怎么办', '赢了公司不给钱怎么办']);
+      const QA_CHIPS = computed(() => ['P9', 'P10'].includes(st.page) ? ['开庭不去会怎样', '裁决书什么时候生效', '不服裁决怎么办', '强制执行有期限吗'] : ['仲裁要花钱吗', '要不要请律师', '仲裁要多久', ...(flagOn('P5') ? ['会影响以后找工作吗'] : []), ...(flagOn('P17') ? ['申请仲裁公司什么时候知道'] : []), '证据都在公司手里怎么办', '赢了公司不给钱怎么办']);
 
       const evTimeline = computed(() => A.evidenceTimeline(st.recognized));
 
@@ -1301,6 +1598,7 @@
           d.onPartial(({ text }) => { ui.dictPartial = text; });
           d.onFinal(({ text }) => { if (ui.dictTarget === 'reply') ui.reply += text; else ui.recText += text; ui.dictPartial = ''; });
           d.onState(({ state }) => { ui.dictating = state === 'listening'; if (!ui.dictating) ui.dictPartial = ''; });
+          if (d.onError) d.onError(() => flash('语音没转成文字，可以再说一次或直接打字'));
         }
         d.start().catch(e => { ui.dictating = false; flash(e && e.code === 'not_granted' ? '没有授权语音输入，可以打字或用手机键盘的话筒' : '语音输入没有启动，请再点一次'); });
       }
@@ -1329,7 +1627,7 @@
       }
 
       // 风险提醒：代码算的（时效、冲突、证据档位）+ 模型找的前后矛盾（两处原话都要在记录里）
-      const codeRiskList = computed(() => A.codeRisks({ eligibility: eligible.value, asks: st.asks, claims: chosen.value, display }));
+      const codeRiskList = computed(() => A.codeRisks({ eligibility: eligible.value, asks: st.asks, claims: chosen.value, display, facts: st.facts }));
       const recordKey = computed(() => JSON.stringify([record.value.user_words, record.value.materials, record.value.confirmed_facts]));
       async function checkRisks() {
         if (ui.riskBusy) return;
@@ -1442,19 +1740,24 @@
 
       function flash(t) { ui.toast = t; setTimeout(() => { ui.toast = ''; }, 2500); }
 
-      const examples = ['被辞退', '公司让签协议', '拖欠工资', '没签合同', '加班没给钱', '没交社保'];
+      // 变量 P15：首屏不再放「加班没给钱」「没交社保」两个还算不了的入口
+      const examples = flagOn('P15') ? ['被辞退', '公司让签协议', '拖欠工资', '没签合同'] : ['被辞退', '公司让签协议', '拖欠工资', '没签合同', '加班没给钱', '没交社保'];
       const EXAMPLE_TEXT = { 被辞退: '我被公司辞退了，', 公司让签协议: '公司让我签离职协议，给的补偿是', 拖欠工资: '公司拖欠我工资，', 没签合同: '公司一直没和我签劳动合同，', 加班没给钱: '经常加班但公司没给加班费，', 没交社保: '公司没给我交社保，' };
       function useExample(k) { ui.reply += EXAMPLE_TEXT[k]; }
       function fillSample() { ui.reply = '在苏州做了3年4个月仓库主管，月薪9000，上个月被口头通知明天别来了，没给理由，没签过劳动合同，工资每月微信转账'; }
 
       const tierClass = t => ({ 基本稳: 'solid', 需补证: 'need', 有争议: 'dispute' }[t]);
       const statusClass = s => ({ 已满足: 'ok', 初步满足: 'partial', 还需证据: 'need', 不满足: 'no' }[s]);
+      // 输入框提示写地区表里的数和来源，避免有数据时还显示「待补」（变量 D1）
+      const stdHint = k => { const w = stdOf(st.facts.city); if (!w || !w[k]) return flagOn('D4') && k === 'avg_wage' && w ? `待补：搜「${w.city} ${w.year} 年城镇非私营单位平均工资」（市统计局每年 6–7 月公布），填年数 ÷ 12` : '该地标准待补，可自行填写'; return `地区表：${w[k]} 元${k === 'min_wage' && w.min_wage_tier ? '，' + w.min_wage_tier : ''}；不对就改`; };
       const stdOrigin = k => { const w = stdOf(st.facts.city, st.avgWage, st.minWage); return w ? w.origin[k] : '待补'; };
       const pct = k => totals.value.total ? (totals.value[k] / totals.value.total * 100) + '%' : '0%';
 
-      return { cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
+      // 变量 P14：大字模式
+      function setBigText(v) { ui.bigText = v; document.documentElement.classList.toggle('big', v); try { localStorage.setItem('la_big', v ? '1' : '0'); } catch (e) { /* ignore */ } }
+      return { setBigText, flagList: window.LA.flags ? window.LA.flags.LIST : {}, setFlag: (id, v) => { window.LA.flags.set(id, v); location.reload(); }, setAllFlags: v => { for (const id of Object.keys(window.LA.flags.LIST)) if (id !== 'T1' && id !== 'P11') window.LA.flags.set(id, v); location.reload(); }, modelFiling: window.LA_MODEL_FILING ? '生成式人工智能服务上线编号：' + window.LA_MODEL_FILING : '正式上线前：所用境内模型名称和登记编号会公示在这里', chatEstimate, shareCard, answerSplit, answerLines, flag: flagOn, stdHint, cloudOn, cloudImprove, setOffer, offerCmp, shareApp, saveDeadlineIcs, genHearing, hearingStale, negoMoney, negoDeadline, genNegotiation, negoStale, record, kbEntries, askQA, QA_CHIPS, evTimeline, toggleDictation, extractQuotes, confirmQuotes, codeRiskList, checkRisks, risksStale, st, ui, R, E, F, G, PAGES, model, allCities, std, stdCity, stdOrigin, imgCaps, files, upload, kindOfTag: D.kindOfTag, analysis, chosen, conflicts, totals, next, prog, factRows, evidenceGroups, arbitration,
         answer, pick, notSure, editFact, toAnalysis, pendingKeys, confirmParams, gate, supplement, organizeEvidence, evItems, src, resolveAsk, confirmRec, guideQs, fillHint, suggestMiss, partyMissing, partyDone, claimCheck, uploadInChat, eligible, institution, platformSteps, copyText, saveEvidenceZip, copyCount, materialList, checkItems, events, limitNear, mailRisky, triageOn, uploadReceipt, saveIcs, saveEvidenceCopies, evImages, pickMulti, toggleMulti, hearingSteps, outcomeRows, outcomeView, enforceList, RESULT_LABEL, setAwarded, toggleNotAccepted, uploadAward, enforcementDoc, saveEnforceIcs, serviceAddressDoc, powerOfAttorneyDoc, printListDoc, printPackage, hasRecording, reasonProblems, appFormat, route, W, toggleClaim, toggleEvidence, go, newCase, openCase, deleteCase, startRename, renameCase, appNext, exportApp, draft, requestLines,
-        resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS,
+        resumeCard, copyHelp, saveHelp, pageName, claimDiff, confirmClaimDiff, factKey, factOther, prepRows, prepShow, jump, exportEvidence, genOutline, outlineStale, claimAmount, readHearingDoc, finalHint, exportMediation, mediationDoc, evidenceDrop, evChecklist, askMissingEvidence, HELP_CHANNELS: P.HELP_CHANNELS, inWeChat,
         save, evidenceDoc, applicationDoc, examples, useExample, fillSample, tierClass, statusClass, pct, display, labelOf, today };
     },
   }).mount('#app');
