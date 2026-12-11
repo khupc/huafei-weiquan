@@ -171,9 +171,12 @@ test('地区表：覆盖全部省级单位，市级覆盖优先于省级默认',
   assert.strictEqual(G.standardsFor('深圳', '2026-03-01').avg_wage, 12000);
   assert.strictEqual(G.standardsFor('深圳', '2026-03-01').origin.avg_wage, '市级');
   assert.strictEqual(G.standardsFor('深圳', '2026-03-01').overtime_in_base, '是');
-  assert.strictEqual(G.standardsFor('广州', '2026-03-01').origin.avg_wage, '省级');
-  assert.strictEqual(G.standardsFor('广州', '2025-03-01').origin.avg_wage, '待补');
-  assert.strictEqual(G.standardsFor('苏州', '2026-03-01').origin.avg_wage, '待补');
+  assert.strictEqual(G.standardsFor('佛山', '2026-03-01').origin.avg_wage, '省级');
+  assert.strictEqual(G.standardsFor('佛山', '2025-03-01').origin.avg_wage, '待补');
+  assert.strictEqual(G.standardsFor('无锡', '2026-03-01').origin.avg_wage, '待补');
+  // 核对清单整理的数据：待核的标「待核」
+  assert.strictEqual(G.standardsFor('沈阳', '2026-03-01').origin.avg_wage, '市级，待核');
+  assert.strictEqual(G.standardsFor('苏州', '2026-03-01').origin.avg_wage, '市级');
 });
 
 test('保守值按天切：跨过切点的月份只算切点之后的工作日', () => {
@@ -310,4 +313,68 @@ test('争议点排查的是非题合成一道多选题；只剩一道时照常�
   const n2 = F.nextSlot({ ...f, signed_exit_doc: 'no', hr_role: 'no' }, {});
   assert.strictEqual(n2.key, 'refused_to_sign');
   assert.strictEqual(F.nextSlot({ ...f, signed_exit_doc: 'no', hr_role: 'no', refused_to_sign: 'no' }, {}).key, 'labor_proof');
+});
+
+test('提交路线按城市定，没核实的城市走窗口并标未核实', () => {
+  const G = require('../rules/regions.js');
+  const r = c => G.routeOf(G.standardsFor(c, '2026-11-01').application_format);
+  assert.strictEqual(r('上海').type, 'window');
+  assert.ok(!r('上海').unverified);
+  assert.strictEqual(r('广州').type, 'online_then_mail');
+  assert.strictEqual(r('福州').type, 'online_then_window');
+  assert.strictEqual(r('北京').type, 'online');
+  assert.strictEqual(r('沈阳').type, 'window');
+  assert.ok(r('沈阳').unverified);
+  assert.ok(r('广州').steps.length >= 4);
+  assert.strictEqual(G.standardsFor('福州', '2026-11-01').application_format.copy_rule.plus, 1);
+});
+
+test('第二、三轮核实：杭州全程网上，成都扫码确认，南京网上后去窗口，省级后加的字段城市也能拿到', () => {
+  const G = require('../rules/regions.js');
+  const f = c => G.standardsFor(c, '2026-12-04').application_format;
+  const r = c => G.routeOf(f(c));
+  assert.strictEqual(r('杭州').type, 'online');
+  assert.strictEqual(r('成都').type, 'online_then_window');
+  assert.ok(r('成都').steps.some(s => s.includes('扫码')));
+  assert.strictEqual(r('南京').type, 'online_then_window');
+  assert.strictEqual(r('重庆').type, 'online');
+  // 江苏省级调解规则：南京有城市覆盖，也要拿到；苏州用自己的调解征询
+  assert.ok(f('南京').pre_mediation.includes('不是必经'));
+  assert.ok(f('苏州').pre_mediation.includes('调解征询'));
+  // 甘肃管辖是省级字段，兰州有窗口覆盖，也要拿到
+  assert.ok(f('兰州').jurisdiction.includes('登记机关级别'));
+  assert.ok(f('兰州').institution);
+  assert.ok(f('济南').hearing_note.includes('30 日'));
+  assert.ok(f('北京').hearing_note.includes('30 日'));
+  assert.ok(f('上海').court_note.includes('青浦'));
+  assert.strictEqual(f('成都').copy_rule.plus, 2);
+});
+
+test('只差月工资时不报 0：按当地最低工资给保底数，totals 列出还算不出的请求', () => {
+  const std = { min_wage: 2540, avg_wage: 12000 };
+  const f = { separation: 'company_terminated', start_date: '2022-03-01', end_date: '2026-10-31', signed_contract: 'yes', wages_owed: 'yes' };
+  const a = E.analyze(f, std, {}, '2026-12-04');
+  const it = a.claims.find(c => c.id === 'illegal_termination');
+  assert.strictEqual(it.calc.amount, null);
+  assert.strictEqual(it.calc.floor, 2540 * 5 * 2);
+  assert.match(it.calc.floorFormula, /最低工资 2,?540/);
+  const t = E.totals(a.claims.filter(c => ['illegal_termination', 'unpaid_wages'].includes(c.id)));
+  assert.strictEqual(t.total, 0);
+  assert.strictEqual(t.floor, 25400);
+  assert.deepStrictEqual(t.lacking.map(l => l.id), ['illegal_termination', 'unpaid_wages']);
+  // 没有最低工资数据时不编数
+  const b = E.analyze(f, null, {}, '2026-12-04').claims.find(c => c.id === 'illegal_termination');
+  assert.strictEqual(b.calc.floor, undefined);
+});
+
+test('口语范围金额「七八千」取小的那个', () => {
+  assert.strictEqual(F.keywordExtract('每月到手七八千', '2026-12-04').monthly_wage, 7000);
+});
+
+test('第 1 步复述：代码把读到的事实拼成一句人话，只说这次读到的', () => {
+  const f = { city: '北京', start_date: '2022-03-01', end_date: '2026-10-31', separation: 'company_terminated', termination_form: 'oral', termination_reason: 'none', signed_contract: 'no', monthly_wage: 8000, wages_owed: 'yes', wages_owed_months: 3, wages_owed_amount: 24000 };
+  const s = F.restate(f, Object.keys(f));
+  assert.strictEqual(s, '你在北京上班，2022 年 3 月入职，2026 年 10 月 31 日被公司辞退，是当面口头说的，没给理由，一直没签书面劳动合同，月工资约 8,000 元，公司还欠你工资（3 个月，共 24,000 元）');
+  assert.strictEqual(F.restate(f, ['separation']), '你被公司辞退');
+  assert.strictEqual(F.restate(f, []), '');
 });

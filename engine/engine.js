@@ -282,6 +282,15 @@
 
   const CALC = { illegal_termination: illegalTermination, economic_compensation: compensation, notice_pay: noticePay, double_wage: doubleWage, unpaid_wages: unpaidWages };
 
+  // 只差月工资时不报 0：按当地最低工资先算一个「至少」的数（工资不能低于最低工资；经济补偿基数也按最低工资保底）
+  function withFloor(fn, facts, std, today) {
+    const r = fn(facts, std, today);
+    if (!r || r.amount != null || r.lack.length !== 1 || r.lack[0] !== '月工资' || !(std && std.min_wage)) return r;
+    const f = fn({ ...facts, monthly_wage: std.min_wage, monthly_overtime: 0 }, std, today);
+    if (f.amount == null) return r;
+    return { ...r, floor: f.amount, floorFormula: `月工资先按当地最低工资 ${yuan(std.min_wage)} 元算：${f.formula}` };
+  }
+
   // 主入口：facts + 地区标准 + 证据勾选 → 请求卡片列表
   function analyze(facts, std, evidence, today) {
     today = today || iso(new Date());
@@ -295,7 +304,7 @@
       const disputes = rule.disputed_when.map(k => DISPUTE[k](facts, today, std)).filter(Boolean);
       const missingEvidence = def.key_evidence.filter(g => !hasEvidence(evidence, g)).map(g => R.EVIDENCE.find(x => x.group === g).title);
       const solidGaps = rule.solid_requires.map(k => SOLID[k](facts, evidence)).filter(Boolean);
-      const calc = def.amount === false ? null : CALC[id](facts, std, today);
+      const calc = def.amount === false ? null : withFloor(CALC[id], facts, std, today);
       let tier = '基本稳';
       if (disputes.length) tier = '有争议';
       else if (missingEvidence.length || solidGaps.length || elements.some(e => e.status !== '已满足') || (calc && calc.amount == null)) tier = '需补证';
@@ -367,13 +376,19 @@
   }
 
   function totals(claims) {
-    const t = { 基本稳: 0, 需补证: 0, 有争议: 0, conservative: 0 };
+    // floor：算不出的请求按最低工资保底的数；lacking：还算不出金额的请求，不能当 0 报给用户
+    const t = { 基本稳: 0, 需补证: 0, 有争议: 0, conservative: 0, floor: 0, lacking: [] };
+    for (const c of claims) if (c.calc && c.calc.amount == null) {
+      t.lacking.push({ id: c.id, title: c.title, lack: c.calc.lack, floor: c.calc.floor });
+      t.floor += c.calc.floor || 0;
+    }
     for (const c of claims) if (c.calc && c.calc.amount) {
       t[c.tier] += c.calc.amount;
       t.conservative += c.calc.conservative != null ? c.calc.conservative : c.calc.amount;
     }
     t.total = round2(t.基本稳 + t.需补证 + t.有争议);
     t.conservative = round2(t.conservative);
+    t.floor = round2(t.floor);
     return t;
   }
 

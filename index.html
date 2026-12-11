@@ -327,6 +327,22 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
                 </div>
               </div>
             </details>
+            <!-- 定管辖的题放在第 1 步顺手问：只问这个城市需要的（区、分流题） -->
+            <div v-if="st.facts.city && (appFormat.districts || appFormat.triage)" class="stack" id="p1-jur">
+              <p class="sub">去哪个仲裁委交，{{ st.facts.city }}要看下面这一两点：</p>
+              <div v-if="appFormat.triage && !appFormat.triage.districts" class="stack">
+                <p class="sub">{{ appFormat.triage.question }}</p>
+                <div class="row"><button class="chip" :class="{on: st.facts.city_level === 'yes'}" @click="editFact('city_level', 'yes')">是</button><button class="chip" :class="{on: st.facts.city_level === 'no'}" @click="editFact('city_level', 'no')">不是</button><button class="chip" :class="{on: st.facts.city_level === 'unsure'}" @click="editFact('city_level', 'unsure')">不清楚</button></div>
+              </div>
+              <label v-if="appFormat.districts && !(appFormat.triage && !appFormat.triage.districts && st.facts.city_level === 'yes')" class="f">你在哪个区上班
+                <select id="district-p1" :value="st.facts.district || ''" @change="e => editFact('district', e.target.value)"><option value="">请选择</option><option v-for="(v, d) in appFormat.districts" :value="d">{{ d }}{{ /[区县市]$/.test(d) ? '' : '区' }}</option></select></label>
+              <div v-if="appFormat.triage && appFormat.triage.districts && triageOn" class="stack">
+                <p class="sub">{{ appFormat.triage.question }}</p>
+                <div class="row"><button class="chip" :class="{on: st.facts.city_level === 'yes'}" @click="editFact('city_level', 'yes')">是</button><button class="chip" :class="{on: st.facts.city_level === 'no'}" @click="editFact('city_level', 'no')">不是</button><button class="chip" :class="{on: st.facts.city_level === 'unsure'}" @click="editFact('city_level', 'unsure')">不清楚</button></div>
+              </div>
+              <p v-if="st.facts.city_level === 'unsure'" class="sub">先按区里的仲裁委写，交之前打 {{ appFormat.hotline || '12333' }} 问一句就行。</p>
+              <p class="sub">现在算出来是：<b>{{ arbitration }}</b>。不确定可以先跳过，到「怎么交」那步还能改。</p>
+            </div>
             <p v-if="Object.keys(st.userClaims).length" class="sub">你想要的：{{ Object.entries(st.userClaims).map(([id, v]) => (R.CLAIMS[id] ? R.CLAIMS[id].title : id) + (v != null ? ' ' + E.yuan(v) + ' 元' : '')).join('、') }}。下一步会逐项核对。</p>
             <button class="btn block" @click="toAnalysis(true)">关键事实没问题，确认</button>
           </div>
@@ -396,7 +412,8 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         </div>
         <div v-if="claimCheck.amounts[c.id]" class="row"><span class="sub grow">你自己算的</span><span>{{ E.yuan(claimCheck.amounts[c.id].mine) }} 元</span></div>
         <div v-if="claimCheck.amounts[c.id] && !pendingKeys.length && !claimCheck.amounts[c.id].same && claimCheck.amounts[c.id].code != null" class="warn">和按法定公式算的不一样，请在下面的「金额测算明细」里对照公式核对月工资、工作年限等参数。</div>
-        <div v-if="c.calc" class="row"><span class="sub grow">估算可主张</span><span class="amount">{{ pendingKeys.length ? '确认参数后计算' : c.calc.amount != null ? E.yuan(c.calc.amount) + ' 元' : '缺' + c.calc.lack.join('、') }}</span></div>
+        <div v-if="c.calc" class="row"><span class="sub grow">估算可主张</span><span class="amount">{{ pendingKeys.length ? '确认参数后计算' : c.calc.amount != null ? E.yuan(c.calc.amount) + ' 元' : c.calc.floor ? '至少 ' + E.yuan(c.calc.floor) + ' 元' : '缺' + c.calc.lack.join('、') }}</span></div>
+        <div v-if="c.calc && c.calc.amount == null && c.calc.floor && !pendingKeys.length" class="sub">还缺{{ c.calc.lack.join('、') }}，先按当地最低工资算的保底数，补上后重算。</div>
         <div v-for="d in c.disputes" class="warn">争议点：{{ d }}</div>
         <details>
           <summary>依据的法条（{{ c.laws.length }} 条）</summary>
@@ -454,6 +471,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
           <div class="row"><b class="grow">{{ c.title }}</b><span class="amount">{{ c.calc ? (c.calc.amount != null ? E.yuan(c.calc.amount) + ' 元' : '—') : '不涉及金额' }}</span></div>
           <div v-if="c.calc && c.calc.formula" class="formula">{{ c.calc.formula }}</div>
           <div v-if="c.calc && c.calc.lack" class="formula">还缺：{{ c.calc.lack.join('、') }}</div>
+          <div v-if="c.calc && c.calc.floorFormula" class="formula">保底：{{ c.calc.floorFormula }}</div>
           <div v-if="c.calc && c.calc.conservative != null" class="formula">保守值：{{ E.yuan(c.calc.conservative) }} 元（{{ c.calc.conservativeNote }}）</div>
           <div v-for="n in (c.calc && c.calc.notes) || []" class="formula">注：{{ n }}</div>
           <div v-if="std && std.local_notes && std.local_notes[c.id]" class="formula">{{ stdCity }}口径：{{ std.local_notes[c.id] }}</div>
@@ -470,7 +488,17 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <section class="card stack">
         <span class="eyebrow">预计可主张总额 · {{ st.facts.city }}</span>
         <div v-if="pendingKeys.length" class="sub">有参数待确认，确认后显示金额。</div>
-        <div v-else class="big">{{ E.yuan(totals.total) }} <small style="font-size:16px">元</small></div>
+        <div v-else-if="totals.total" class="big">{{ E.yuan(totals.total) }} <small style="font-size:16px">元</small></div>
+        <!-- 算不出的不当 0：说清还差什么，能保底的按当地最低工资给「至少」的数，并就地补上 -->
+        <div v-if="!pendingKeys.length && totals.lacking.length" class="stack" id="lacking">
+          <b>{{ totals.total ? '另有 ' + totals.lacking.length + ' 项还算不出：' : '还算不出准确金额，不是 0：' }}{{ totals.lacking.map(l => l.title + '（缺' + l.lack.join('、') + '）').join('；') }}</b>
+          <p v-if="totals.floor" class="sub">月工资先按{{ stdCity }}最低工资算，这几项至少能主张 <b class="amount">{{ E.yuan(totals.floor) }} 元</b>。实际工资更高的，金额会更多。</p>
+          <label v-if="totals.lacking.some(l => l.lack.includes('月工资'))" class="f">月工资说个大概就行（元，税前，奖金补贴都算）
+            <input id="lack-wage" type="number" inputmode="decimal" @change="e => editFact('monthly_wage', e.target.value)" placeholder="如 8000"></label>
+          <label v-if="totals.lacking.some(l => l.lack.includes('欠付金额'))" class="f">大概欠了多少工资（元）
+            <input id="lack-owed" type="number" inputmode="decimal" @change="e => editFact('wages_owed_amount', e.target.value)" placeholder="如 15000"></label>
+          <p class="sub">记不清可以查：工资条、银行卡流水、「个人所得税」App 的收入纳税明细；也可以把截图发给我，在「准备材料」页读出来。</p>
+        </div>
         <div v-if="!pendingKeys.length" class="tri"><i :style="{width: pct('基本稳')}"></i><i :style="{width: pct('需补证')}"></i><i :style="{width: pct('有争议')}"></i></div>
         <div v-if="!pendingKeys.length" class="legend"><b style="color:var(--solid)">基本稳 {{ E.yuan(totals['基本稳']) }}</b><b style="color:var(--need)">需补证 {{ E.yuan(totals['需补证']) }}</b><b style="color:var(--dispute)">有争议 {{ E.yuan(totals['有争议']) }}</b></div>
         <p v-if="!pendingKeys.length && totals.conservative !== totals.total" class="sub">按更不利的口径算，保守值为 {{ E.yuan(totals.conservative) }} 元。</p>
@@ -504,6 +532,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <template v-if="ui.tab === 'path'">
           <ol class="path"><li v-for="s in R.PATH"><b>{{ s.step }}</b><small>{{ s.time }} · {{ s.note }}</small></li></ol>
           <p class="sub">建议申请的仲裁委：{{ arbitration }}（劳动合同履行地；也可以去公司所在地）。劳动仲裁不收费。</p>
+          <p class="sub">{{ st.facts.city }}的提交方式：{{ route.label }}{{ route.unverified ? '（这个城市还没核实，先打 12333 问能不能网上交）' : '' }}。具体步骤在「怎么交」那一步。</p>
         </template>
       </section>
       <!-- 对方可能怎么说：只做提示，回应和补充统一放到证据页的补正对话里，想到啥说啥 -->
@@ -817,6 +846,15 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <div v-if="appFormat.pre_mediation" class="warn">{{ appFormat.pre_mediation }}</div>
         <p class="sub">工作地和公司所在地的仲裁委都可以受理；默认推荐工作地。</p>
       </section>
+      <!-- 提交路线：按城市定（rules/regions.js ROUTES），只列这条路线要做的事 -->
+      <section class="card stack" id="route">
+        <h2>怎么交：{{ route.label }}</h2>
+        <p v-if="route.unverified" class="warn">这个城市的提交方式还没核实，下面按到窗口提交写。去之前先打 {{ appFormat.hotline || '12333' }} 问一句：能不能网上交、要交几份。</p>
+        <ol class="stack" style="padding-left:1.4em;margin:0"><li v-for="s in route.steps" :key="s">{{ s }}</li></ol>
+        <p v-if="route.type !== 'window' && route.type !== 'any_window'" class="sub">入口：<template v-if="appFormat.online">{{ appFormat.online.name }}<template v-if="appFormat.online.url">，<a :href="appFormat.online.url" target="_blank" rel="noopener">{{ appFormat.online.url }}</a></template>。</template><template v-else>{{ appFormat.online_note || '先打 12333 问当地网上入口。' }}</template></p>
+        <p v-if="route.note" class="sub">{{ route.note }}</p>
+        <p v-if="!route.unverified" class="sub">来源：{{ route.source }}，核对日期 {{ route.checked }}。{{ route.pending ? '这条来自报道或转载，没找到官方原文，以当地通知为准。' : '' }}</p>
+      </section>
       <!-- 推荐线上的地区：平台填写对照表（按平台步骤顺序，每项可复制） -->
       <section v-if="appFormat.online && appFormat.online.recommend" class="card stack" id="platform">
         <h2>推荐线上提交</h2>
@@ -835,24 +873,32 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <button id="dl-evidence-zip" class="btn ghost block" @click="saveEvidenceZip">下载证据文件（按清单顺序命名打包）</button>
         <p class="sub"><b>交完之后：</b>{{ appFormat.online.after.join('') }}</p>
       </section>
-      <section class="card stack">
-        <h2>{{ appFormat.online && appFormat.online.recommend ? '其他提交方式' : '三种提交方式' }}</h2>
+      <details class="card stack" id="other-ways" :open="route.unverified">
+        <summary><b>{{ route.unverified ? '三种提交方式' : '其他提交方式和说明' }}</b></summary>
         <div class="calc-line"><b>现场提交（最稳妥）</b><span class="formula">带上打印好的整套材料和身份证原件，到窗口递交。<b>一定要索要收件回执</b>并拍照：材料不齐的，仲裁委会当场或 5 个工作日内一次性告诉你要补什么（办案规则第 29 条）。</span></div>
         <div class="calc-line stack"><b>{{ appFormat.mail_formal ? '邮寄（当地正式路线）' : '邮寄（先打电话确认这个仲裁委接受邮寄）' }}</b><span class="formula">{{ appFormat.mail || '法律只要求书面申请，没有禁止邮寄，接不接受由各仲裁委自己定。寄到哪里，打电话问清楚。' }}</span>
           <div v-if="mailRisky" class="warn">离时效届满不到 30 天，不推荐邮寄：邮寄那天算不算申请日没有明确规定。请本人或委托代理人到窗口提交。</div>
           <span class="formula">① 用 EMS 等能查物流的方式寄，保留寄件凭证和材料清单。② 寄出后打电话确认对方收到没有、受理没有。</span></div>
         <div class="calc-line"><b>线上</b><span class="formula" v-if="appFormat.online && appFormat.online.recommend">见上方「推荐线上提交」。</span><span class="formula" v-else-if="appFormat.online">{{ appFormat.online.name }}：<a :href="appFormat.online.url" target="_blank" rel="noopener">{{ appFormat.online.url }}</a>。按页面提示逐项上传：申请书、证据清单、证据照片、身份证正反面。{{ appFormat.online_note || '' }}</span><span class="formula" v-else-if="appFormat.online_note">{{ appFormat.online_note }}</span><span class="formula" v-else>全国没有统一的线上仲裁入口，当地线上渠道待核。人社部的在线调解平台只办调解，不办仲裁申请。</span></div>
-      </section>
+      </details>
       <section class="card stack">
         <h2>出门前自查</h2>
         <label v-for="(t, i) in checkItems" :key="i" class="check"><input type="checkbox" :checked="st.checked[t]" @change="e => st.checked[t] = e.target.checked"> {{ t }}</label>
       </section>
       <section class="card stack">
         <h2>交完了</h2>
+        <template v-if="['online_then_mail', 'online_then_window', 'online_mail'].includes(route.type)">
+          <p class="sub">网上提交只是第一步，填上日期，我帮你盯{{ route.type === 'online_mail' ? '' : '审核和' }}{{ route.type === 'online_then_window' ? '去窗口' : '寄出' }}的时间。</p>
+          <div class="params">
+            <label class="f">网上提交日期<input id="pre-date" type="date" v-model="st.submission.preApplied"></label>
+            <label v-if="route.type !== 'online_mail'" class="f">审核通过日期<input id="review-date" type="date" v-model="st.submission.reviewPassed"></label>
+            <label class="f">{{ route.type === 'online_then_window' ? '到窗口核对日期' : '寄出日期' }}<input id="sent-date" type="date" v-model="st.submission.sentOrChecked"></label>
+          </div>
+        </template>
         <p class="sub">拍一下收件回执，我读出日期和编号，开始帮你盯后面的时间。</p>
         <div class="row"><button id="receipt-upload" class="btn ghost" @click="uploadReceipt">拍回执</button><label class="f grow">提交日期<input id="sub-date" type="date" v-model="st.submission.submitted"></label></div>
         <label class="f">收件编号或案号（选填）<input v-model="st.submission.receiptNo"></label>
-        <button class="btn block" :disabled="!st.submission.submitted" @click="go('P9')">看后面的时间线 →</button>
+        <button class="btn block" :disabled="!st.submission.submitted && !st.submission.preApplied" @click="go('P9')">看后面的时间线 →</button>
       </section>
     </template>
 
@@ -862,6 +908,11 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <h2>案件时间线</h2>
         <p class="sub">每收到一份通知，把上面的日期填进来，后面的期限会重新算。工作日只跳过周末，法定节假日调休没算，以通知书为准。</p>
         <div class="params">
+          <template v-if="['online_then_mail', 'online_then_window', 'online_mail'].includes(route.type)">
+            <label class="f">网上提交日期<input type="date" v-model="st.submission.preApplied"></label>
+            <label v-if="route.type !== 'online_mail'" class="f">审核通过日期<input type="date" v-model="st.submission.reviewPassed"></label>
+            <label class="f">{{ route.type === 'online_then_window' ? '到窗口核对日期' : '寄出日期' }}<input type="date" v-model="st.submission.sentOrChecked"></label>
+          </template>
           <label class="f">提交日期<input type="date" v-model="st.submission.submitted"></label>
           <label class="f">受理日期（受理通知书上）<input id="t-accepted" type="date" v-model="st.submission.accepted"></label>
           <label class="f">举证期限（受理通知书上）<input type="date" v-model="st.submission.evidenceDeadline"></label>
@@ -880,6 +931,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
       <section class="card stack" id="hearing-docs">
         <h2>收到的通知和对方答辩书</h2>
         <p class="sub">收到开庭通知或对方的答辩书，拍照发过来。开庭时间会写进时间线，对方的观点用来准备你的回应。</p>
+        <div v-if="appFormat.hearing_note" class="warn">{{ st.facts.city }}：{{ appFormat.hearing_note }}</div>
         <div class="row"><button id="notice-upload" class="btn ghost" :disabled="!!ui.docBusy" @click="readHearingDoc('notice')">{{ ui.docBusy === 'notice' ? '正在读…' : '拍开庭通知' }}</button><button id="defense-upload" class="btn ghost" :disabled="!!ui.docBusy" @click="readHearingDoc('defense')">{{ ui.docBusy === 'defense' ? '正在读…' : '拍对方答辩书' }}</button></div>
         <p v-if="st.submission.hearing" class="sub">开庭：{{ st.submission.hearing }} {{ (st.notice && st.notice.time) || '' }} {{ (st.notice && st.notice.place) || '' }}</p>
         <div v-if="st.defense && st.defense.points.length" class="stack">
@@ -961,6 +1013,7 @@ pre.export { white-space: pre-wrap; font-size: 12px; background: var(--bg); padd
         <h2>{{ { wait_effective: '等它生效', wait_pay: '等公司付钱', enforce: '可以申请强制执行', done: '案子结束了', sued: '转到法院' }[outcomeView.stage] }}</h2>
         <p class="sub">{{ outcomeView.effectiveNote }}</p>
         <p v-for="(t, i) in outcomeView.steps" :key="i">{{ t }}</p>
+        <p v-if="appFormat.court_note && ['wait_effective', 'sued'].includes(outcomeView.stage)" class="warn">{{ appFormat.court_note }}</p>
         <button v-if="['wait_effective', 'wait_pay', 'enforce'].includes(outcomeView.stage)" class="btn ghost block" @click="saveEnforceIcs">期限加到手机日历</button>
       </section>
       <section v-if="['wait_pay', 'enforce'].includes(outcomeView.stage)" class="card stack" id="enforce">

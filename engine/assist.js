@@ -30,7 +30,7 @@
     for (const f of FAQ) out.push({ id: f.id, title: f.q, text: f.a, review: f.review });
     if (region) {
       const f = region.application_format || {};
-      const t = [f.jurisdiction, f.online_note, f.pre_mediation, f.submit_note, f.mail].filter(Boolean).join(' ');
+      const t = [f.jurisdiction, f.online_note, f.pre_mediation, f.submit_note, f.mail, f.hearing_note, f.court_note].filter(Boolean).join(' ');
       if (t) out.push({ id: 'REGION', title: `${region.city}的提交规则`, text: t, review: 'ok' });
     }
     return out;
